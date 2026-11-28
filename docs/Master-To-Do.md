@@ -148,6 +148,14 @@ Purpose: build our own history to test hypotheses (weekday effects, whether the 
 - [ ] **[Operator]** After each Overnight scan and import (after 14:16 AZ), click **History export** so daily scanner snapshots accumulate for the out-of-sample test.
 - [ ] **[Repo]** After 2+ weeks of snapshots: test out of sample whether the scanner rules, V3 Boringness and 5D-vs-20D separate better nights, on the GTC_EXT high-touch outcome as well as the open. Weekday effects: not pursued unless forward data shows them (findings §2).
 
+### 23-hour trading (added 2026-11-28)
+
+Nasdaq plans an overnight session 21:00–04:00 ET (19:00–02:00 AZ, standard time), Monday–Friday. The SEC approved the core rule change on 2026-04-10. The first session is targeted for Sunday 2026-12-06, subject to SIP readiness; the date is not confirmed against Nasdaq's own trader alerts. NYSE timing: Data not found in sources. Risk to Boring Overnight: part of the close-to-open move may trade overnight instead of gapping at the 09:30 open, so pre-launch 20-pair history may not predict post-launch nights. No rule changes before launch evidence.
+- [ ] **[Operator]** After launch: in Schwab's order ticket, check which sessions a GTC_EXT limit sell works in (does it cover 21:00–04:00 ET?). Report the ticket's session options. Data not found in sources.
+- [ ] **[Repo]** Make MCC's GTC_EXT sell window and overnight session boundaries configuration-driven (today 07:00–20:00 ET is fixed), and record each outcome's session window, so the high-touch outcome can include the overnight session if Schwab's order allows it.
+- [ ] **[Repo]** Check whether Alpaca IEX (or any entitled feed) has 21:00–04:00 ET bars. Until a source is entitled, show that session as missing data; never impute it.
+- [ ] **[Repo]** In the out-of-sample test (item above), split nights before and after the launch date. After about 4 weeks of post-launch history exports, compare close-to-open win rate, mean and GTC_EXT high-touch rates before vs after, and report to the operator before any rule change.
+
 ## 2b. Intraday workflow alignment (operator walkthrough 2026-11-16)
 
 Numbered map and gap analysis: [MCC-Workflow-Steps.md](Engineering/MCC-Workflow-Steps.md).
@@ -285,7 +293,7 @@ Numbered map and gap analysis: [MCC-Workflow-Steps.md](Engineering/MCC-Workflow-
   - [x] **[Repo]** With the study window supplied, MCC fresh entry = 5M latch + study READY (not extended). Dropped as entry gates: current 5M bar structure, 1M close > EMA9 / EMA9 > EMA20, 1M MACD/RSI ≥ 50, RSI 78 cap. Kept: opening hold, 1M coverage gate, EOD, held-position management. 1 test; local Debug 567/567. Harness replay: MCC = study (MCC timing) on 1,673/1,674 minutes; against the TOS model both 20, study only 0, MCC only 4 (3 × 5m-bar timing, 1 × hold boundary). `940b8ea`, exact-head CI `45675604537` SUCCESS.
   - [ ] **[Operator]** After the restart, compare 2–3 Red Zone cards with the TOS 1M chart (INTRADAY MOMENTUM → **4 Red Zone**): an EXECUTION READY card should match a READY bubble on the TOS 1M chart within about a minute. MCC uses completed 5m bars, so a READY can appear one bar earlier or later around a 5m close. Report mismatches with symbol, AZ time and both states.
   - [ ] **[Operator]** Optional: on the TOS 1M chart for 2026-11-24, check NVDA 10:32–10:34 AZ, TSLA 07:50–07:53 AZ and TSLA 07:57 AZ against the replay table (TOS uses consolidated bars, so small differences are expected).
-- [ ] **[Operator]** On the 2026-11-27 early close (13:00 ET), note whether the 1M **OVERNIGHT WINDOW OPEN** bubble appears at 12:00 ET (TOS `RegularTradingEnd` honours early closes) or 15:00 ET (it doesn't). Data not found in sources.
+- [ ] **[Operator]** On the next early close, **2026-12-24** (13:00 ET = 11:00 AZ, standard time), note on the TOS 1M chart whether the **OVERNIGHT WINDOW OPEN** bubble appears at 12:00 ET / 10:00 AZ (TOS `RegularTradingEnd` honours early closes) or 15:00 ET / 13:00 AZ (it doesn't). Not observed on 2026-11-27: V14.4.13 drew no 1M bubbles that day (fixed in V14.4.14). Data not found in sources.
 
 ## 6. Data sources, parity and sell-limit gate
 
