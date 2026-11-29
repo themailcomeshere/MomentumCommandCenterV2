@@ -1223,7 +1223,12 @@ $("scannerFile").addEventListener("change",event=>{
   writeRedZoneState(redZoneState);
   let persistenceNote="";
   const importedAtUtc=new Date().toISOString();
-  try{localStorage.setItem("mcc.scannerImport.v1",JSON.stringify({filename:file.name,importedAtUtc,rows:imported}));}
+  const fileModifiedUtc=Number.isFinite(file.lastModified)&&file.lastModified>0?new Date(file.lastModified).toISOString():null;
+  scannerData.importedMeta={filename:file.name,importedAtUtc,fileModifiedUtc};
+  // 2026-11-29: an old scan re-imported (or kept) on a later day adds no new snapshot. Say so at import.
+  const scanCheck=scanFreshness(scannerData.importedMeta);
+  if(importStatus&&scanCheck.stale){importStatus.classList.add("import-warning");importStatus.textContent+=" ⚠ "+scanCheck.message;}
+  try{localStorage.setItem("mcc.scannerImport.v1",JSON.stringify({filename:file.name,importedAtUtc,fileModifiedUtc,rows:imported}));}
   catch(error){persistenceNote=" · browser storage unavailable: "+error.message;}
   renderScannerFieldAvailability(imported,{filename:file.name,importedAtUtc});
   const groupSelect=$("scannerGroup");const option=groupSelect.querySelector('option[value="imported"]')||document.createElement("option");option.value="imported";option.textContent="Imported local CSV";if(!option.parentElement)groupSelect.append(option);groupSelect.value="imported";renderScanner();renderMorningReport();
@@ -1235,6 +1240,7 @@ $("scannerFile").addEventListener("change",event=>{
   const redZoneSymbols=[...($("redZoneGrid")?.querySelectorAll(".redzone-card h3")??[])].map(node=>node.textContent).filter(Boolean);
   $("scannerSource").textContent=`Imported ${imported.length} local rows · scanner table rendered ${renderedRows} · Red Zone rendered ${redZoneCards}/4: ${redZoneSymbols.join(", ")||"none"} · reset ${dismissalResetCount} matching old dismissals${persistenceNote}`;
   void renderOvernightQualification();
+  renderHistoryButton();
  };reader.readAsText(file);
 });
 renderScanner();renderWatchlist();
@@ -1247,7 +1253,9 @@ if(restoredScannerImport?.rows?.length){
  const stamp=restoredScannerImport.importedAtUtc?new Date(restoredScannerImport.importedAtUtc).toLocaleString():"previous session";
  renderScannerFieldAvailability(restoredScannerImport.rows,restoredScannerImport);
  $("scannerSource").textContent=`Restored ${restoredScannerImport.rows.length} local rows from ${restoredScannerImport.filename||"CSV"} · imported ${stamp}`;
- const restoredStatus=$("overnightImportStatus");if(restoredStatus)restoredStatus.textContent=`Current import: ${restoredScannerImport.rows.length} symbols from ${restoredScannerImport.filename||"CSV"} (imported ${stamp}). Import a new file to replace it.`;
+ scannerData.importedMeta={filename:restoredScannerImport.filename||null,importedAtUtc:restoredScannerImport.importedAtUtc||null,fileModifiedUtc:restoredScannerImport.fileModifiedUtc||null};
+ const restoredCheck=scanFreshness(scannerData.importedMeta);
+ const restoredStatus=$("overnightImportStatus");if(restoredStatus){restoredStatus.textContent=`Current import: ${restoredScannerImport.rows.length} symbols from ${restoredScannerImport.filename||"CSV"} (imported ${stamp}). Import a new file to replace it.`+(restoredCheck.stale?" ⚠ "+restoredCheck.message:"");restoredStatus.classList.toggle("import-warning",restoredCheck.stale);}
 }
 
 
@@ -3037,7 +3045,24 @@ window.setInterval(()=>{if(document.visibilityState==="visible")void loadAutoSca
 /// PURPOSE: One click runs the research export (same output as scripts/Export-OvernightHistory.ps1) for the symbols of the
 /// current TOS scanner import. The header button is amber until an export (button or script) exists for today's Eastern
 /// date, then green with the time; blue while running; red on failure. Research only; nothing is traded.
-const historyState={running:false,status:null,error:null,needsImport:false};
+const historyState={running:false,status:null,error:null,needsImport:false,staleArmed:false,staleTimer:null};
+/// <summary>Arizona calendar date (YYYY-MM-DD) of an instant. Called by scanFreshness.</summary>
+function azDateKey(value){try{return new Date(value).toLocaleDateString("en-CA",{timeZone:"America/Phoenix"});}catch{return null;}}
+/// <summary>
+/// Whether the imported TOS scan is from today (Arizona date). The scan date is the leading YYYY-MM-DD of the Thinkorswim
+/// export name, else the file's last-modified time, else the import time. Returns {date, source, stale, message}.
+/// Called at import, on restore after a reload, and by the history button (2026-11-29: 6 of 10 exports re-used old scans).
+/// </summary>
+function scanFreshness(meta){
+ const name=String(meta?.filename||""),m=/^(\d{4}-\d{2}-\d{2})/.exec(name);
+ let date=null,source="UNKNOWN";
+ if(m){date=m[1];source="file name";}
+ else if(meta?.fileModifiedUtc){date=azDateKey(meta.fileModifiedUtc);source="file time";}
+ else if(meta?.importedAtUtc){date=azDateKey(meta.importedAtUtc);source="import time";}
+ const today=azDateKey(Date.now());
+ const stale=!!(date&&today&&date!==today);
+ return {date,source,today,stale,message:stale?"This scan is from "+date+" ("+source+"), not today ("+today+"). Run the Overnight scan in Thinkorswim, export a new CSV, and import it before READY and History export.":""};
+}
 /// <summary>Formats an instant as Arizona time. Called by the history button.</summary>
 function historyAz(iso){try{return new Date(iso).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})+" AZ";}catch{return "";}}
 /// <summary>Sets the history button's colour, text and tooltip from the current state. Called after every status change.</summary>
@@ -3049,6 +3074,14 @@ function renderHistoryButton(){
  if(historyState.needsImport){b.classList.add("history-pending");b.textContent="History export · import a scan first";b.title="Import a TOS scanner CSV first (Import TOS CSV bar), then click again.";return;}
  if(historyState.error){b.classList.add("history-error");b.textContent="History export · failed";b.title=historyState.error;return;}
  const s=historyState.status,latest=s?.latest;
+ const scan=rows?scanFreshness(scannerData.importedMeta):{stale:false};
+ if(historyState.staleArmed){b.classList.add("history-pending");b.textContent="Click again to export the "+scan.date+" scan";b.title="The export will be recorded as an old scan (scannerStale) and the out-of-sample test counts each scan once. Better: import today's scan first.";return;}
+ if(s?.ranToday&&latest&&(latest.scannerStale||latest.repeatOfRunId)){
+  b.classList.add("history-pending");b.textContent="History ✓ old scan · "+historyAz(latest.createdAtUtc);
+  b.title="Today's export used "+(latest.scannerStale?"a scan dated "+latest.scannerFileDate:"the same scanner rows as run "+latest.repeatOfRunId)+", so it adds no new candidate snapshot. Run the Overnight scan in Thinkorswim, export it, and import it (BORING OVERNIGHT, step 1); then click again.";
+  return;
+ }
+ if(!(s?.ranToday&&latest)&&scan.stale){b.classList.add("history-pending");b.textContent="History export · scan is from "+scan.date;b.title=scan.message;return;}
  if(s?.ranToday&&latest){
   b.classList.add("history-done");b.textContent="History ✓ "+historyAz(latest.createdAtUtc);
   const all=(latest.pooled||[]).find(p=>p.buyWeekday==="All");
@@ -3072,11 +3105,18 @@ $("historyExportButton")?.addEventListener("click",async()=>{
  const imported=Array.isArray(scannerData.imported)?scannerData.imported:[];
  if(!imported.length){historyState.needsImport=true;renderHistoryButton();return;}
  historyState.needsImport=false;
- let fileName=null;try{fileName=JSON.parse(localStorage.getItem("mcc.scannerImport.v1")||"null")?.filename||null;}catch{fileName=null;}
+ // 2026-11-29: an old scan needs a second click within 10 seconds, so it is never exported by habit.
+ if(scanFreshness(scannerData.importedMeta).stale&&!historyState.staleArmed){
+  historyState.staleArmed=true;window.clearTimeout(historyState.staleTimer);
+  historyState.staleTimer=window.setTimeout(()=>{historyState.staleArmed=false;renderHistoryButton();},10000);
+  renderHistoryButton();return;
+ }
+ historyState.staleArmed=false;window.clearTimeout(historyState.staleTimer);
+ const fileName=scannerData.importedMeta?.filename||null,fileModifiedUtc=scannerData.importedMeta?.fileModifiedUtc||null;
  const rows=imported.map(row=>{const m=row.overnightMetrics||{};return {symbol:row.symbol,score:row.score==null?null:String(row.score),status:row.status??null,onWin:m.onWin??null,avgOn:m.avgOn??null,medianOn:m.medianOn??null,fiveDayOn:m.fiveDayOn??null,onMomentum:m.onMomentum??null,currentOn:m.currentOn??null,above20Sma:m.above20Sma??null};});
  historyState.running=true;historyState.error=null;renderHistoryButton();
  try{
-  const r=await fetch("/api/research/overnight-history/export",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({symbols:imported.map(x=>x.symbol),scannerFileName:fileName,scannerRows:rows,days:730})});
+  const r=await fetch("/api/research/overnight-history/export",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({symbols:imported.map(x=>x.symbol),scannerFileName:fileName,scannerRows:rows,days:730,scannerFileModifiedUtc:fileModifiedUtc})});
   const body=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(body.error||body.detail||("HTTP "+r.status));
   historyState.running=false;await loadHistoryStatus();

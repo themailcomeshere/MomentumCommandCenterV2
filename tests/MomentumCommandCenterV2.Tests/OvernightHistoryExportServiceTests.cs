@@ -71,6 +71,60 @@ public sealed class OvernightHistoryExportServiceTests : IDisposable
         Assert.Equal(23651, status.Latest.PairRows);
     }
 
+    /// <summary>
+    /// PURPOSE: A scan whose file name is dated earlier is recorded as stale; today's scan is not; exporting the same rows
+    /// again names the earlier run as the repeat (2026-11-29: 6 of 10 real exports re-used old scans).
+    /// WHEN CALLED: By xUnit.
+    /// </summary>
+    [Fact]
+    public async Task Run_RecordsStaleScan_AndRepeatOfEarlierRun()
+    {
+        var service = new OvernightHistoryExportService(_root, Fake);
+        var rows = new List<Dictionary<string, string?>> { new() { ["symbol"] = "TSTA", ["score"] = "61.2" } };
+        var other = new List<Dictionary<string, string?>> { new() { ["symbol"] = "TSTB", ["score"] = "55.0" } };
+
+        var fresh = await service.RunAsync(new HistoryExportRequest(new[] { "TSTA" }, "2026-11-16-WatchListScanner_1311.csv", rows, 730), Now, null, CancellationToken.None);
+        var repeat = await service.RunAsync(new HistoryExportRequest(new[] { "TSTA" }, "2026-11-16-WatchListScanner_1311.csv", rows, 730), Now.AddDays(3), null, CancellationToken.None);
+        var different = await service.RunAsync(new HistoryExportRequest(new[] { "TSTB" }, "2026-11-19-WatchListScanner_1250.csv", other, 730), Now.AddDays(3).AddSeconds(5), null, CancellationToken.None);
+
+        Assert.Equal(new DateOnly(2026, 11, 16), fresh!.ScannerFileDate);
+        Assert.False(fresh.ScannerStale);
+        Assert.Null(fresh.RepeatOfRunId);
+        Assert.True(repeat!.ScannerStale);                              // dated 11-16, exported 11-19
+        Assert.Equal(fresh.RunId, repeat.RepeatOfRunId);
+        Assert.False(different!.ScannerStale);
+        Assert.Null(different.RepeatOfRunId);
+    }
+
+    /// <summary>PURPOSE: The scan date comes from the TOS file name, else the file time, else is unknown (never stale). WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void ScanDate_FileName_ThenFileTime_ElseUnknown()
+    {
+        Assert.Equal((new DateOnly(2026, 11, 24), "FILE_NAME"), OvernightHistoryExportService.ScanDate(@"C:\x\2026-11-24-WatchListScanner.csv", null));
+        Assert.Equal("FILE_MODIFIED", OvernightHistoryExportService.ScanDate("scan.csv", Now).Source);
+        Assert.Equal((null, "UNKNOWN"), OvernightHistoryExportService.ScanDate("scan.csv", null));
+        Assert.False(OvernightHistoryExportService.IsStale(null, Now));
+        Assert.False(OvernightHistoryExportService.IsStale(new DateOnly(2026, 11, 16), Now));
+        Assert.True(OvernightHistoryExportService.IsStale(new DateOnly(2026, 11, 13), Now));
+    }
+
+    /// <summary>PURPOSE: A manifest from before 2026-11-29 (no hash) is matched by hashing its archived scanner file. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public async Task Repeat_IsFound_ForOlderManifestWithoutHash()
+    {
+        var service = new OvernightHistoryExportService(_root, Fake);
+        var rows = new List<Dictionary<string, string?>> { new() { ["symbol"] = "TSTA", ["score"] = "61.2" } };
+        var first = await service.RunAsync(new HistoryExportRequest(new[] { "TSTA" }, "scan.csv", rows, 730), Now, null, CancellationToken.None);
+        var manifestPath = Path.Combine(first!.Folder, "manifest.json");
+        var text = File.ReadAllText(manifestPath);
+        File.WriteAllText(manifestPath, System.Text.RegularExpressions.Regex.Replace(text, "\"scannerRowsSha256\":\\s*\"[0-9a-f]+\",", ""));
+        Assert.DoesNotContain("scannerRowsSha256\": \"", File.ReadAllText(manifestPath));
+
+        var second = await service.RunAsync(new HistoryExportRequest(new[] { "TSTA" }, "scan.csv", rows, 730), Now.AddDays(1), null, CancellationToken.None);
+
+        Assert.Equal(first.RunId, second!.RepeatOfRunId);
+    }
+
     /// <summary>PURPOSE: No symbols is refused. WHEN CALLED: By xUnit.</summary>
     [Fact]
     public async Task Run_WithoutSymbols_IsRefused()

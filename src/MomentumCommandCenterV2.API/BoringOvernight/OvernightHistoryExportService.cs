@@ -8,18 +8,22 @@ namespace MomentumCommandCenterV2.API.BoringOvernight;
 /// <summary>
 /// TYPE: HistoryExportRequest
 /// PURPOSE: Body of POST /api/research/overnight-history/export: the imported scanner symbols, the scanner file name and
-/// its rows (archived as the day's candidate snapshot), and the history length in calendar days (default 730).
+/// its rows (archived as the day's candidate snapshot), the history length in calendar days (default 730), and the
+/// scanner file's last-modified time from the browser (used for the scan date when the file name carries none).
 /// WHEN CALLED: Sent by the Dashboard history-export button.
 /// </summary>
 public sealed record HistoryExportRequest(
     IReadOnlyList<string>? Symbols,
     string? ScannerFileName,
     IReadOnlyList<Dictionary<string, string?>>? ScannerRows,
-    int? Days);
+    int? Days,
+    DateTimeOffset? ScannerFileModifiedUtc = null);
 
 /// <summary>
 /// TYPE: HistoryExportRun
 /// PURPOSE: Summary of one export run (from the Dashboard or scripts/Export-OvernightHistory.ps1), read from its manifest.
+/// ScannerFileDate is the scan's date (file name, else file time); ScannerStale is true when that date is not the run's
+/// date; RepeatOfRunId names an earlier run that archived identical scanner rows. Older manifests have none of these.
 /// WHEN CALLED: Returned by the export and status endpoints.
 /// </summary>
 public sealed record HistoryExportRun(
@@ -33,7 +37,10 @@ public sealed record HistoryExportRun(
     int PairRows,
     string Folder,
     IReadOnlyList<string> Errors,
-    IReadOnlyList<OvernightWeekdayStats> Pooled);
+    IReadOnlyList<OvernightWeekdayStats> Pooled,
+    DateOnly? ScannerFileDate = null,
+    bool ScannerStale = false,
+    string? RepeatOfRunId = null);
 
 /// <summary>
 /// TYPE: HistoryExportStatus
@@ -100,14 +107,19 @@ public sealed class OvernightHistoryExportService(string dataRoot, Func<string, 
             var runDir = Path.Combine(dataRoot, "overnight-history", stamp);
             Directory.CreateDirectory(runDir);
 
-            string? archive = null;
+            var (scanDate, scanDateSource) = ScanDate(request.ScannerFileName, request.ScannerFileModifiedUtc);
+            var scanStale = IsStale(scanDate, nowUtc);
+            string? archive = null, rowsSha = null, repeatOf = null;
             if (request.ScannerRows is { Count: > 0 })
             {
+                var csv = ToCsv(request.ScannerRows);
+                rowsSha = Sha256(csv);
+                repeatOf = FindRunWithSameRows(rowsSha);
                 var archiveDir = Path.Combine(dataRoot, "scanner-exports");
                 Directory.CreateDirectory(archiveDir);
                 var baseName = Path.GetFileNameWithoutExtension(SafeFileName(request.ScannerFileName) ?? "dashboard-import");
                 archive = Path.Combine(archiveDir, $"{baseName}-imported-{stamp}.csv");
-                await File.WriteAllTextAsync(archive, ToCsv(request.ScannerRows), Encoding.UTF8, ct);
+                await File.WriteAllTextAsync(archive, csv, Encoding.UTF8, ct);
             }
 
             var results = new List<OvernightHistoryResult>();
@@ -146,6 +158,11 @@ public sealed class OvernightHistoryExportService(string dataRoot, Func<string, 
                 mccSourceSha = sourceSha,
                 scannerCsv = request.ScannerFileName,
                 scannerArchive = archive,
+                scannerFileDate = scanDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                scannerFileDateSource = scanDateSource,
+                scannerStale = scanStale,
+                scannerRowsSha256 = rowsSha,
+                repeatOfRunId = repeatOf,
                 days,
                 symbolsRequested = symbols.Length,
                 symbolsSucceeded = results.Count,
@@ -160,6 +177,7 @@ public sealed class OvernightHistoryExportService(string dataRoot, Func<string, 
                     missingSessionDates = r.MissingSessionDates, pairsSkippedForMissingSessions = r.PairsSkippedForMissingSessions,
                     firstObservedSessionDate = r.FirstObservedSessionDate, preListingSessions = r.PreListingSessionCount
                 }),
+                scannerNote = "scannerStale = the scan's date (file name, else file time) is not the run's Eastern or local date. repeatOfRunId = an earlier run archived identical scanner rows. The out-of-sample test counts a scan once.",
                 note = "RESEARCH ONLY. Overnight return = next open / buy close - 1 (completed Daily bars, split-adjusted). Pooled stats use consolidated (SIP) symbols only. Weekday effects are hypotheses, not signals. Data stored outside the repository until Alpaca's storage terms are reviewed."
             };
             await File.WriteAllTextAsync(Path.Combine(runDir, "manifest.json"),
@@ -207,14 +225,71 @@ public sealed class OvernightHistoryExportService(string dataRoot, Func<string, 
                 ? p.Deserialize<OvernightWeekdayStats[]>(new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? Array.Empty<OvernightWeekdayStats>()
                 : Array.Empty<OvernightWeekdayStats>();
             var folder = Path.GetDirectoryName(manifestPath) ?? manifestPath;
+            DateOnly? scanDate = DateOnly.TryParseExact(Str("scannerFileDate"), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var sd) ? sd : null;
+            var stale = root.TryGetProperty("scannerStale", out var st) && st.ValueKind == JsonValueKind.True;
             return new HistoryExportRun(Path.GetFileName(folder), createdAt.ToUniversalTime(), EasternDate(createdAt), Str("source") ?? "script",
-                Str("scannerCsv"), Int("symbolsRequested"), Int("symbolsSucceeded"), Int("pairRows"), folder, errors, pooled);
+                Str("scannerCsv"), Int("symbolsRequested"), Int("symbolsSucceeded"), Int("pairRows"), folder, errors, pooled,
+                scanDate, stale, Str("repeatOfRunId"));
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
     }
 
     /// <summary>PURPOSE: Eastern calendar date of an instant. WHEN CALLED: For "ran today".</summary>
     public static DateOnly EasternDate(DateTimeOffset instant) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, Eastern).DateTime);
+
+    /// <summary>
+    /// PURPOSE: The scan's date and where it came from: the leading yyyy-MM-dd of a Thinkorswim export name
+    /// ("2026-11-24-WatchListScanner.csv" = FILE_NAME), else the file's last-modified time on this machine's local date
+    /// (FILE_MODIFIED), else (null, UNKNOWN).
+    /// WHEN CALLED: By RunAsync for every export.
+    /// </summary>
+    public static (DateOnly? Date, string Source) ScanDate(string? fileName, DateTimeOffset? modifiedUtc)
+    {
+        var leaf = string.IsNullOrWhiteSpace(fileName) ? "" : Path.GetFileName(fileName.Trim());
+        if (leaf.Length >= 10 && DateOnly.TryParseExact(leaf[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var named))
+            return (named, "FILE_NAME");
+        if (modifiedUtc is { } m)
+            return (DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(m, TimeZoneInfo.Local).DateTime), "FILE_MODIFIED");
+        return (null, "UNKNOWN");
+    }
+
+    /// <summary>
+    /// PURPOSE: True when a known scan date is neither the run's Eastern date nor its local date (the operator's machine,
+    /// Arizona). An unknown date is never called stale.
+    /// WHEN CALLED: By RunAsync.
+    /// </summary>
+    public static bool IsStale(DateOnly? scanDate, DateTimeOffset nowUtc) =>
+        scanDate is { } d && d != EasternDate(nowUtc) && d != DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowUtc, TimeZoneInfo.Local).DateTime);
+
+    /// <summary>
+    /// PURPOSE: The newest earlier run whose archived scanner rows are identical (same SHA-256): from its manifest's
+    /// scannerRowsSha256, or, for manifests written before 2026-11-29, by hashing its archived scanner file.
+    /// WHEN CALLED: By RunAsync before the new run's files are written.
+    /// </summary>
+    private string? FindRunWithSameRows(string rowsSha)
+    {
+        var root = Path.Combine(dataRoot, "overnight-history");
+        if (!Directory.Exists(root)) return null;
+        foreach (var manifestPath in Directory.EnumerateFiles(root, "manifest.json", SearchOption.AllDirectories).OrderByDescending(p => p, StringComparer.Ordinal))
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(manifestPath));
+                var m = doc.RootElement;
+                string? sha = m.TryGetProperty("scannerRowsSha256", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
+                if (sha is null && m.TryGetProperty("scannerArchive", out var a) && a.ValueKind == JsonValueKind.String && File.Exists(a.GetString()))
+                    sha = Sha256(File.ReadAllText(a.GetString()!));
+                if (string.Equals(sha, rowsSha, StringComparison.Ordinal))
+                    return Path.GetFileName(Path.GetDirectoryName(manifestPath));
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { /* unreadable run: skip */ }
+        }
+        return null;
+    }
+
+    /// <summary>PURPOSE: Lower-case hex SHA-256 of the UTF-8 text. WHEN CALLED: For scanner-row repeat detection.</summary>
+    private static string Sha256(string text) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
 
     /// <summary>PURPOSE: Writes rows (dictionaries) as CSV with the union of their keys as the header. WHEN CALLED: For the scanner snapshot.</summary>
     private static string ToCsv(IReadOnlyList<Dictionary<string, string?>> rows)

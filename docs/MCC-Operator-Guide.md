@@ -160,6 +160,7 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
 13. Click **History export** in the Dashboard header (next to Morning Command Brief). It exports 2-year overnight history and weekday statistics for your imported scan to `D:\source\repos\MCC-Data` (about a minute).
     - **Amber:** not run today. **Blue:** running. **Green "History ✓ time":** done today.
     - Hover for the summary. The script `.\scripts\Export-OvernightHistory.ps1` does the same and also counts. Research only.
+    - **Old scan (added 2026-11-29):** MCC keeps your last import after a reload. If that scan is not from today (the date at the start of the TOS file name, for example `2026-11-24-WatchListScanner.csv`), step **1** shows ⚠ "This scan is from …" and the button reads **History export · scan is from …**. Run the Overnight scan in Thinkorswim, export it, and import it in step **1** first. Exporting the old scan anyway needs a second click within 10 seconds, and the run is marked as an old scan (amber **History ✓ old scan**), because it adds no new snapshot.
 14. V3 parity, until done: open `http://localhost:53360/api/boring-overnight/v3-column?symbol=PRU` and compare with the TOS V3 columns.
 
 **Next day, 05:00–18:00 AZ (GTC_EXT sell window):** the limit order works on its own. The shadow log (**4 READY → Shadow log and Day 2 outcomes**) records whether the limit was touched.
