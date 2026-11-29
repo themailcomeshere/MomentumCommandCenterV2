@@ -28,7 +28,7 @@ This is the authoritative checklist. Each open item appears once. Every item is 
 - [x] Code heads 2026-11-16, all exact-head CI SUCCESS: `d2eebe4` `43962877084` · `83949cf` `43966282027` · `f693f4e` `43966910541` · `0962645` `43967346459` · `1ca8a9d` `43972669673` · `703bf03` `43977782652` (latest). Claude local tests 501/501 in Debug (the Release output was locked by the operator's running MCC).
 - [x] `0a2160f` (opening hold default 15 min, 2026-11-21): exact-head CI run `44989563619` SUCCESS, 557/557 tests, 0 warnings. Earlier `b05bb98` (hold built): CI `44988045554`, 556/556. No local .NET SDK in Claude's session; local Release tests not run by Claude.
 - [x] `0c96252` (5M latch EOD 15:55 ET + studies, 2026-11-22): exact-head CI run `45043823774` SUCCESS, 558/558 tests. No local .NET SDK in Claude's session.
-- [ ] **[Operator]** Stop MCC, run `.\scripts\Get-Latest-And-Test.ps1`, record the SHA and totals (expect `0c96252` or later, 558+), start MCC.
+- [ ] **[Operator]** Stop MCC, run `.\scripts\Get-Latest-And-Test.ps1`, record the SHA and totals (expect `0693755` or later, 567+; later heads to 2026-11-29 are docs-only), start MCC.
 - Browser, runtime, TOS compilation and data-source evidence remain separate gates (below).
 
 ## Priority directive (2026-11-11)
@@ -49,7 +49,7 @@ Schwab and broker reconciliation stay parked at the bottom.
 The full, click-by-click sequence is in the [current handoff](NewChatHandoff-20261117.md).
 
 Daily routine for both workspaces: [MCC-Operator-Guide.md](MCC-Operator-Guide.md). Open items, in order (standard time; subtract 1 hour in daylight time; all from `D:\source\repos\MomentumCommandCenterV2`):
-1. Before 07:30 AZ: `MCC.ps1 stop`, `Get-Latest-And-Test.ps1` (expect 541+, SHA `f847ca3` or later), `MCC.ps1 start`; Ctrl+F5. (2026-11-18: MCC already running `7fb58e9`; `f847ca3` is Dashboard-only, so Ctrl+F5 is enough.)
+1. Before 07:30 AZ: `MCC.ps1 stop`, `Get-Latest-And-Test.ps1` (expect 567+, SHA `0693755` or later), `MCC.ps1 start`; Ctrl+F5. (2026-11-18: MCC already running `7fb58e9`; `f847ca3` is Dashboard-only, so Ctrl+F5 is enough.)
 2. INTRADAY MOMENTUM, from 07:35 AZ: **2.a Automatic momentum scan** shows `COMPLETED`, no FAILED source (§2b). 2026-11-18 08:11 AZ: COMPLETED, 192 universe, 110 evaluated, 21 flagged.
 3. INTRADAY MOMENTUM: TOS watchlist export → **2.b Import TOS CSV** (side-by-side session 2 of 5) (§2b).
 4. INTRADAY MOMENTUM: **4 Red Zone**: check the **Opening hold** bar (default 15 min: no EXECUTION READY until 07:45 AZ in standard time; exits not held) (§2b). Then compare the **5M Permission** line and 1M/5M colours with TOS on 2–3 symbols; **Mark holding** on a stock you own (§2b).
@@ -145,7 +145,7 @@ Purpose: build our own history to test hypotheses (weekday effects, whether the 
 - [x] **[Operator]** First run 2026-11-16 (50 symbols, `64981f8`): 23,651 pairs written; it then stopped with "Argument types do not match" (a PowerShell 5.1 bug in the manifest step, fixed in `1ca8a9d`). The one missing session for every symbol was the 2025-01-09 closure (now in the calendar, V3); LFTO, CSQR, HAWK and NMAX "missing" sessions were pre-listing (now reported separately).
 - [x] **[Repo]** First findings (aggregates only): [Overnight-History-Findings-20261116.md](Research/Overnight-History-Findings-20261116.md). When the scanner's edge gates fired over the past 2 years (these 50 symbols), the next night won 53.4% with a mean of +0.107%, against a base rate of 49.7% / +0.026%. The 20-night 60–80% win rates overstate this (the median 2-year win rate is 49.6%). No per-stock weekday effect: 10 of 250 groups had |t| ≥ 2, about 12 expected by chance. In-sample caveat applies.
 - [x] **[Repo]** (`703bf03`, CI `43977782652`) One-button export: **History export** in the Dashboard header (amber = not run today, blue = running, green = done today with the time, red = failed; amber "import a scan first" without an import). Server-side `POST /api/research/overnight-history/export` + `GET .../export-status`; same files and folders as the script, and the status counts script runs too. Browser-pane check with stubbed APIs: all states; 4 tests. Not yet run against the live API.
-- [ ] **[Operator]** After each Overnight scan and import (after 14:16 AZ), click **History export** so daily scanner snapshots accumulate for the out-of-sample test.
+- [ ] **[Operator]** After each Overnight scan and import (after 14:16 AZ), click **History export** so daily scanner snapshots accumulate for the out-of-sample test. **Run a fresh TOS Overnight scan and export the CSV that same day first.** Check by Claude 2026-11-29: 10 exports exist (`MCC-Data\overnight-history`), but only 4 distinct scans (2026-11-16, 11-17, 11-18, 11-24); the 11-18 CSV was re-exported on 11-19, 11-20, 11-23 and 11-24, and the 11-24 CSV on 11-25 and 11-27. A re-export of an old scan adds no new snapshot.
 - [ ] **[Repo]** After 2+ weeks of snapshots: test out of sample whether the scanner rules, V3 Boringness and 5D-vs-20D separate better nights, on the GTC_EXT high-touch outcome as well as the open. Weekday effects: not pursued unless forward data shows them (findings §2).
 
 ### 23-hour trading (added 2026-11-28)
