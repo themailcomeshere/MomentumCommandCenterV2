@@ -245,7 +245,9 @@ public sealed class OvernightHistoryExportService(string dataRoot, Func<string, 
     /// </summary>
     public static (DateOnly? Date, string Source) ScanDate(string? fileName, DateTimeOffset? modifiedUtc)
     {
-        var leaf = string.IsNullOrWhiteSpace(fileName) ? "" : Path.GetFileName(fileName.Trim());
+        // Split on both separators: a Windows path must parse the same on the Linux CI runner.
+        var trimmed = (fileName ?? "").Trim();
+        var leaf = trimmed[(trimmed.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
         if (leaf.Length >= 10 && DateOnly.TryParseExact(leaf[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var named))
             return (named, "FILE_NAME");
         if (modifiedUtc is { } m)
