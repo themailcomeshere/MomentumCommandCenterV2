@@ -198,6 +198,14 @@ switch ($Command) {
         $env:MCC_SHUTDOWN_TOKEN = $token
         $env:MCC_SOURCE_SHA = $sourceSha
         $env:MCC_LAUNCHED_BY = "scripts/MCC.ps1"
+        # TOS alert email bridge settings are read fresh from the Windows user environment. A terminal opened by an
+        # app that started before they were saved (for example the Claude desktop terminal) still has the old
+        # environment, and MCC would start with the bridge OFF (2026-11-30). Values are copied, never printed.
+        $userEnvironment = [System.Environment]::GetEnvironmentVariables("User")
+        foreach ($name in @($userEnvironment.Keys | Where-Object { $_ -like "MarketData__TosAlertEmail__*" })) {
+            $savedEnvironment[$name] = [System.Environment]::GetEnvironmentVariable($name, "Process")
+            [System.Environment]::SetEnvironmentVariable($name, [string]$userEnvironment[$name], "Process")
+        }
         $process = Start-Process -FilePath "dotnet" `
             -ArgumentList @("`"$apiDll`"", "--contentRoot", "`"$apiProjectDir`"") `
             -WorkingDirectory $apiProjectDir -WindowStyle Hidden -PassThru `

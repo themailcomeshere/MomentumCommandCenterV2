@@ -212,7 +212,7 @@ What it does: TOS emails you when scanner D (MARKET MOVERS / DISCOVERY) gains a 
    [Environment]::SetEnvironmentVariable("MarketData__TosAlertEmail__Enabled", "true", "User")
    ```
    Change the address in the first line to yours. The defaults are Gmail IMAP (`imap.gmail.com`, port 993), folder INBOX, and checks every 45 s. To turn it off later, set `Enabled` to `false`.
-5. **Close every PowerShell window, open a new one**, then from `D:\source\repos\MomentumCommandCenterV2`: `.\scripts\MCC.ps1 stop`, `.\scripts\Get-Latest-And-Test.ps1`, `.\scripts\MCC.ps1 start`. MCC reads these settings only when it starts.
+5. **Restart MCC** from `D:\source\repos\MomentumCommandCenterV2` (any PowerShell window, including the Claude app's terminal): `.\scripts\MCC.ps1 stop`, `.\scripts\Get-Latest-And-Test.ps1`, `.\scripts\MCC.ps1 start`. MCC reads these settings only when it starts; `MCC.ps1 start` reads them fresh from Windows (since `MCC.ps1` of 2026-11-30), so you do not need to close any window.
 6. **Check it (WORKSPACE = INTRADAY MOMENTUM, panel 2.a):** the line under **Add a symbol (TOS alert)** reads **TOS alert email: ON · checked …**. If it reads **ERROR**, the address or the app password is wrong; repeat step 4 and 5.
 7. **First real alert:** when the next scan D alert email arrives, the line shows **added XYZ** and a blue **✉ XYZ ×** chip appears. If it shows **NO SYMBOL FOUND in "…"**, copy that email's subject and body text to Claude so the ticker pattern can be fixed. Until a real alert email has been checked, the ticker patterns are provisional.
 
