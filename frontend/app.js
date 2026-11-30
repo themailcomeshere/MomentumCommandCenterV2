@@ -400,6 +400,70 @@ function observeRedZoneState(symbol,view){
  return true;
 }
 
+/// MODULE: Red Zone reason colours (2026-11-30, operator request)
+/// PURPOSE: Colours each part of a Red Zone card's reason line. Imported Overnight metrics use MCC's own Boring history
+/// gates (the same checks as renderOvernightQualification: ON win >= 60, 20D avg >= 0.10, 5D > 20D avg, current ON < 3,
+/// above 20 SMA = 1): green = gate met, red = gate not met, grey = DATA? (unknown, never a failed gate). Median, momentum
+/// and score have no MCC gate and stay uncoloured. Other reason text is coloured by wording: red = blocked/failed,
+/// amber = caution (discovery only, unverified, chase/extended), grey = missing data, green = passed. Once the live
+/// assessment arrives (INTRADAY MOMENTUM), the line is the decision sentence coloured by the card's state, the quality
+/// label by class, and the disclaimer in grey. Display only; nothing reads these colours.
+/// <summary>Tone class for one free-text reason part. Called by renderRedZoneReason.</summary>
+function redZoneReasonTone(text){
+ const t=String(text||"");
+ if(/DATA\?|UNKNOWN|unavailable|not loaded|not established|missing|no reason supplied/i.test(t))return "reason-unknown";
+ if(/\bBLOCKED\b|\bFAIL(ED)?\b|\bexcluded\b|do not rank/i.test(t))return "reason-bad";
+ if(/discovery only|unverified|not entry permission|not trade permission|not an overnight qualification|must be checked|require|review|\bCHASE\b|\bEXTENDED\b|\bOFF_HIGH\b/i.test(t))return "reason-caution";
+ if(/\bpassed\b|\bPASS\b/i.test(t))return "reason-good";
+ return "";
+}
+/// <summary>Builds the coloured reason line for one Red Zone card. Called when the Red Zone renders.</summary>
+function renderRedZoneReason(host,item){
+ const parts=[];
+ const m=item?.overnightMetrics,text=String(item?.reason||"");
+ const num=value=>{const raw=String(value??"").trim();if(!raw||/^(loading|data\?|—|n\/a)$/i.test(raw))return null;const n=Number(raw.replace("%","").replace(/,/g,""));return Number.isFinite(n)?n:null;};
+ if(m&&/^ON win /.test(text)){
+  const avg=num(m.avgOn);
+  const gate=(label,value,test,rule)=>{const n=num(value);const met=n===null?null:test(n);parts.push({text:label+" "+(n===null?"DATA?":value),tone:met===null?"reason-unknown":met?"reason-good":"reason-bad",title:met===null?"DATA? — unknown, not a failed gate. MCC gate: "+rule:(met?"Meets":"Fails")+" MCC Boring history gate: "+rule});};
+  gate("ON win",m.onWin,n=>n>=60,"ON win % ≥ 60");
+  gate("20D avg",m.avgOn,n=>n>=0.10,"AVG ON % ≥ 0.10");
+  parts.push({text:"median "+(num(m.medianOn)===null?"DATA?":m.medianOn),tone:num(m.medianOn)===null?"reason-unknown":"",title:"No MCC gate; shown for context."});
+  gate("5D",m.fiveDayOn,n=>avg!==null&&n>avg,"5D ON % > AVG ON % (20D)");
+  parts.push({text:"momentum "+(num(m.onMomentum)===null?"DATA?":m.onMomentum),tone:num(m.onMomentum)===null?"reason-unknown":"",title:"No MCC gate; shown for context."});
+  gate("current ON",m.currentOn,n=>n<3,"Current ON % < 3");
+  gate("above 20 SMA",m.above20Sma,n=>n===1,"Above 20 SMA = 1");
+ }else{
+  for(const piece of (text||"No reason supplied.").split(/\s+·\s+|(?<=\.)\s+(?=\S)/)){if(piece.trim())parts.push({text:piece.trim(),tone:redZoneReasonTone(piece),title:""});}
+ }
+ setRedZoneReasonParts(host,parts);
+}
+/// <summary>Writes reason parts ({text, tone, title}) as coloured spans joined by " · ". Called by both reason builders.</summary>
+function setRedZoneReasonParts(host,parts){
+ const nodes=[];
+ parts.filter(part=>part&&String(part.text||"").trim()).forEach((part,index)=>{
+  if(index>0){const sep=document.createElement("span");sep.className="reason-sep";sep.textContent=" · ";nodes.push(sep);}
+  const span=document.createElement("span");span.textContent=String(part.text).trim();if(part.tone)span.className=part.tone;if(part.title)span.title=part.title;nodes.push(span);
+ });
+ host.replaceChildren(...nodes);
+}
+/// <summary>
+/// Reason colour for the live decision sentence, from the card's state tone: ready/runner = green, prepare/waning =
+/// amber, sell = red, data = grey, wait = uncoloured. Called by updateRedZoneCardAssessment.
+/// </summary>
+function redZoneDecisionTone(tone){return {ready:"reason-good",runner:"reason-good",prepare:"reason-caution",waning:"reason-caution",sell:"reason-bad",data:"reason-unknown"}[tone]||"";}
+/// <summary>
+/// Reason colour for the Opportunity Quality label: HIGH = green; MODERATE and WATCH — DEVELOPING = amber; LOW,
+/// TIMING — EXTENDED and BLOCKED = red; DATA? = grey. Called by updateRedZoneCardAssessment.
+/// </summary>
+function redZoneQualityTone(label){
+ const t=String(label||"").toUpperCase();
+ if(/DATA\?|UNKNOWN/.test(t))return "reason-unknown";
+ if(/HIGH/.test(t))return "reason-good";
+ if(/LOW|EXTENDED|BLOCKED|EXCLUDED/.test(t))return "reason-bad";
+ if(/MODERATE|DEVELOPING/.test(t))return "reason-caution";
+ return "";
+}
+
 let restoredScannerImport=null;
 try{
  const saved=JSON.parse(localStorage.getItem("mcc.scannerImport.v1")||"null");
@@ -1338,7 +1402,7 @@ async function updateRedZoneCardAssessment(symbol,statusNode,scoreNode,extension
   if($("mode")?.value==="overnight"){
    statusNode.textContent="BORING OVERNIGHT · RESEARCH";scoreNode.textContent="Intraday V2 permission: NOT USED";scoreNode.className="redzone-score score-unknown";
    extensionNode.hidden=true;freshnessNode.hidden=true;participationNode.hidden=true;
-   reasonNode.textContent="Reviewed under Boring Overnight rules. Intraday EXECUTION READY is not evaluated in this mode.";
+   setRedZoneReasonParts(reasonNode,[{text:"Reviewed under Boring Overnight rules. Intraday EXECUTION READY is not evaluated in this mode.",tone:"reason-note"}]);
    gateNode.textContent="Intraday 5M Permission / 1M execution: NOT USED · Overnight qualification is separate.";
    const q=new URLSearchParams({symbol,timeframe:"5m",from:new Date(Date.now()-5*86400000).toISOString(),to:new Date().toISOString(),providerName:"Alpaca"}),r=await fetch("/api/market-data/bars?"+q,{cache:"no-store"}),d=await r.json();if(!r.ok)throw Error(d.detail||d.error||("HTTP "+r.status));
    drawPriceLine(chartNode,(d.bars||[]).filter(b=>Number.isFinite(Number(b.close))).sort((x,y)=>new Date(x.timestamp)-new Date(y.timestamp)),symbol);return;
@@ -1370,9 +1434,15 @@ async function updateRedZoneCardAssessment(symbol,statusNode,scoreNode,extension
     " · range "+formatMetric(qualityMetrics.recentRangeInAtr,2," ATR")+
     " · extension "+formatMetric(qualityMetrics.atrExtension,2," ATR")+
     " · "+(Array.isArray(quality.reasons)?quality.reasons.join(", "):"No reason codes");
-  reasonNode.textContent=(lowParticipation?decisionReason+" Low participation: 5M same-time-of-day RVOL is below the existing V2 threshold.":decisionReason)+
-   " "+qualitySummary+
-   " Provisional diagnostic only; does not override V2 Permission/entry state.";
+  // 2026-11-30 (operator request): the reason line is colour-coded part by part; the words are unchanged.
+  const qualityLabel=quality.status==="DATA?"?"DATA?":String(quality.displayLabel||quality.classification||"UNKNOWN");
+  setRedZoneReasonParts(reasonNode,[
+   {text:decisionReason,tone:redZoneDecisionTone(liveStateView(symbol,data).tone),title:"Colour follows the card's state."},
+   lowParticipation?{text:"Low participation: 5M same-time-of-day RVOL is below the existing V2 threshold.",tone:"reason-caution"}:null,
+   {text:quality.status==="DATA?"?"Opportunity quality: DATA? · required live inputs missing or stale.":"Opportunity quality (diagnostic): "+qualityLabel,tone:redZoneQualityTone(qualityLabel),title:"HIGH green · MODERATE/DEVELOPING amber · LOW/EXTENDED/BLOCKED red · DATA? grey."},
+   quality.status==="DATA?"?null:{text:qualitySummary.slice(("Opportunity quality (diagnostic): "+qualityLabel+" · ").length)},
+   {text:"Provisional diagnostic only; does not override V2 Permission/entry state.",tone:"reason-note"}
+  ]);
   gateNode.textContent="5M Permission: "+permissionLatchText(five,decision)+
    " · 1M execution: "+(decision?.oneMinuteExecution||"UNKNOWN");
   drawPriceLine(chartNode,one.chartBars||[],symbol);
@@ -1383,7 +1453,7 @@ async function updateRedZoneCardAssessment(symbol,statusNode,scoreNode,extension
   freshnessNode.textContent="Freshness: UNKNOWN · "+error.message;
   participationNode.textContent="5M participation: DATA? · live assessment unavailable";
   participationNode.className="redzone-participation unknown";
-  reasonNode.textContent="Live market assessment unavailable. No prior status is being represented as current.";
+  setRedZoneReasonParts(reasonNode,[{text:"Live market assessment unavailable. No prior status is being represented as current.",tone:"reason-unknown"}]);
   gateNode.textContent="5M Permission: UNKNOWN · 1M execution: UNKNOWN";
   chartNode.textContent="Live price unavailable";
  }
@@ -1487,7 +1557,7 @@ function renderMorningReport(){
   const ext=document.createElement("p");ext.textContent="Extension: loading live 1M bars…";
   const fresh=document.createElement("p");fresh.textContent="Freshness: requesting 1M/5M source timestamps…";
   const participation=document.createElement("p");participation.className="redzone-participation unknown";participation.textContent="5M participation: loading same-slot RVOL…";
-  const reason=document.createElement("p");reason.className="redzone-reason";reason.textContent=item.reason||"No reason supplied.";
+  const reason=document.createElement("p");reason.className="redzone-reason";renderRedZoneReason(reason,item);
   const gate=document.createElement("div");gate.className="gate-warning";gate.textContent="5M Permission: loading · 1M execution: loading";
   const chart=document.createElement("div");chart.className="redzone-sparkline";chart.textContent="Loading 1M price…";
   const actions=document.createElement("div");actions.className="redzone-actions";

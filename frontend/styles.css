@@ -775,6 +775,30 @@ th {
     padding-left: 9px;
 }
 
+    /* Reason colours (2026-11-30): green = gate met / passed, red = gate not met / blocked,
+       amber = caution, grey = DATA? (unknown, never a failed gate). Set by renderRedZoneReason. */
+    .redzone-reason .reason-good {
+        color: var(--green);
+    }
+
+    .redzone-reason .reason-bad {
+        color: var(--red);
+    }
+
+    .redzone-reason .reason-caution {
+        color: var(--yellow);
+    }
+
+    .redzone-reason .reason-unknown {
+        color: var(--muted);
+        font-style: italic;
+    }
+
+    .redzone-reason .reason-sep,
+    .redzone-reason .reason-note {
+        color: var(--muted);
+    }
+
 .redzone-participation {
     font-size: 11px !important;
     font-weight: 750;
