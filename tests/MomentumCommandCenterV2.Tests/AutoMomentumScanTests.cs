@@ -162,6 +162,55 @@ public sealed class AutoMomentumScanTests
         Assert.Null(merged["CCC"].Volume);
     }
 
+    /// <summary>
+    /// PURPOSE: Operator-added symbols join the universe: a listed one keeps its volume and gains OPERATOR_ADDED; a new
+    /// one has no day volume (never filled in). Its evaluated row carries the ADDED tag. WHEN CALLED: By xUnit.
+    /// </summary>
+    [Fact]
+    public void AddOperatorSymbols_JoinsUniverse_AndRowIsTaggedAdded()
+    {
+        var universe = AutoMomentumScanService.MergeUniverse(
+            new[] { new AutoScanScreenerRow("AAA", 900_000, 5000, null, null) }, Array.Empty<AutoScanScreenerRow>(), Array.Empty<AutoScanScreenerRow>());
+
+        var merged = AutoMomentumScanService.AddOperatorSymbols(universe, new[] { "AAA", "NEWX" });
+
+        Assert.Equal(900_000, merged["AAA"].Volume);
+        Assert.Equal(new[] { "MOST_ACTIVE_VOLUME", "OPERATOR_ADDED" }, merged["AAA"].Sources);
+        Assert.Null(merged["NEWX"].Volume);
+        Assert.Equal(new[] { "OPERATOR_ADDED" }, merged["NEWX"].Sources);
+
+        var row = new AutoScanUniverseRow("NEWX", 13m, "iex_latest_trade", null, 12.38m, "sip_delayed_daily", 5m, merged["NEWX"].Sources);
+        var candidate = AutoMomentumScanService.Evaluate(row, RisingBars(), false, SessionOpen.AddMinutes(5 * 60 + 2));
+        Assert.Contains("ADDED", candidate.Tags);
+    }
+
+    /// <summary>
+    /// PURPOSE: Today's added list: no duplicates, kept on disk across restarts, removable, capped at 25, and empty
+    /// again on the next Eastern date. WHEN CALLED: By xUnit.
+    /// </summary>
+    [Fact]
+    public void AddedList_PersistsPerSession_DedupesAndCaps()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "mcc-autoscan-added-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            AutoMomentumScanService Service() => new(new AlpacaAutoScanClient(new HttpClient(), new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build()),
+                null!, Microsoft.Extensions.Logging.Abstractions.NullLogger<AutoMomentumScanService>.Instance, dir);
+            var now = SessionOpen.AddMinutes(30);
+
+            Service().AddSymbol("abcd", now);
+            var list = Service().AddSymbol("ABCD", now);                       // a new instance reads the saved file
+            Assert.Equal(new[] { "ABCD" }, list.Symbols.Select(s => s.Symbol));
+
+            Assert.Empty(Service().RemoveSymbol("ABCD", now).Symbols);
+            for (var i = 0; i < AutoMomentumScanService.MaxAddedSymbols; i++) Service().AddSymbol("T" + i, now);
+            Assert.Throws<InvalidOperationException>(() => Service().AddSymbol("FULL", now));
+
+            Assert.Empty(Service().GetAdded(now.AddDays(1)).Symbols);         // next session starts empty
+        }
+        finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
+    }
+
     /// <summary>PURPOSE: The comparison separates found, seen-not-flagged and never-seen TOS symbols. WHEN CALLED: By xUnit.</summary>
     [Fact]
     public void Compare_SplitsTosSymbolsByWhatMccSaw()

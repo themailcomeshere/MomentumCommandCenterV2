@@ -54,6 +54,12 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
    - The table shows symbols passing your scans 1 / 2A / 2B / PIV / D. Hover a ✓ / · / ? chip for the conditions.
    - Order: scans passed, then **From open** (% move since today's open). A **CHASE** row (red tag, dimmed) ranks last: **GAP_FADING** = up 10%+ on the day but below today's open (the move happened before the open, like SLS on 2026-11-17); **OFF_HIGH** = 10%+ below today's high.
    - Click **Feed Red Zone** to send the top 4 to the Red Zone.
+   - **Add one symbol from a TOS alert (added 2026-11-30):** when your TOS scanner D (MARKET MOVERS / DISCOVERY) alert names a new stock, type its ticker in **Add a symbol (TOS alert)** (above the 2.a status line) and click **Add to scan** (or press Enter). MCC scans it at once (10–30 seconds) and every 2 minutes for the rest of today.
+     - The line under the box says **FLAGGED by MCC** (it passed one of MCC's five scans) or **not flagged yet** with the reason (no scan passes, no fresh 5m bar, price outside $3–$501, or on your Exclusions list).
+     - Flagged: it ranks in the table like any other row (tag ADDED) and can reach the Red Zone through **Feed Red Zone**. Not flagged: it shows dimmed at the bottom of the table with "· added"; hover for the reason.
+     - Its **Day vol** is DATA? unless Alpaca's most-active or gainer lists include it, so scans that need day volume may show **?**.
+     - Click its yellow chip (for example **ABCD ×**) to remove it. The list starts empty each trading day.
+     - To put a stock straight into the Red Zone instead, use **4.2 Add a symbol → Pin to Red Zone**.
 4. **2.b Import TOS CSV** (bar below 2.a):
    - After your TOS scans, export the TOS Watchlist and import it here.
    - This records the side-by-side comparison with 2.a; once per session is enough.

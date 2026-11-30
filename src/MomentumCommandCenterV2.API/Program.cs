@@ -651,6 +651,33 @@ app.MapGet("/api/scanner/auto-momentum", async (bool? refresh, AutoMomentumScanS
 .WithSummary("Automatic momentum scan (operator TOS scans 1, 2A, 2B, Momentum Pivot, D) on free Alpaca data")
 .WithDescription("Returns the latest automatic scan run. refresh=true runs a new scan when the latest is older than 60 seconds. The background worker runs every MarketData:AutoScan:IntervalSeconds (default 120) during the regular session. Universe: Alpaca most-actives (volume, trades) and top gainers; live price from IEX; prior close from completed delayed-SIP Daily bars; 5m bar conditions on IEX (volume conditions approximate). Discovery only: never READY or an order instruction.");
 
+app.MapGet("/api/scanner/auto-momentum/added", (AutoMomentumScanService scanService) =>
+    Results.Ok(scanService.GetAdded(DateTimeOffset.UtcNow)))
+.WithSummary("Symbols the operator added to today's automatic scan");
+
+app.MapPost("/api/scanner/auto-momentum/added", async (AutoScanAddRequest request, AutoMomentumScanService scanService, CancellationToken ct) =>
+{
+    var symbol = (request.Symbol ?? "").Trim().ToUpperInvariant();
+    if (!IsValidSymbol(symbol)) return Results.BadRequest(new { error = "Enter one valid ticker symbol (letters, digits, '.' or '-')." });
+    AutoScanAddedList added;
+    try { added = scanService.AddSymbol(symbol, DateTimeOffset.UtcNow); }
+    catch (InvalidOperationException ex) { return Results.Conflict(new { error = ex.Message }); }
+    catch (IOException ex) { return Results.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "Could not save the added symbol", detail: ex.Message); }
+    // Scan now so the new symbol shows its five scan results without waiting for the next 2-minute run.
+    var run = await scanService.RunIfDueAsync(TimeSpan.Zero, ct);
+    return Results.Ok(new { added, run });
+})
+.WithSummary("Add one symbol (for example from a TOS scanner alert) to today's automatic scan, then scan")
+.WithDescription("The symbol joins the automatic-scan universe for the current Eastern session (tag ADDED) and is evaluated by the same five scans every run; it is flagged only when a scan passes on a fresh bar and it is not excluded. At most 25 per session; the list resets on a new date. Discovery only.");
+
+app.MapDelete("/api/scanner/auto-momentum/added/{symbol}", (string symbol, AutoMomentumScanService scanService) =>
+{
+    if (!IsValidSymbol(symbol)) return Results.BadRequest(new { error = "Invalid symbol." });
+    try { return Results.Ok(scanService.RemoveSymbol(symbol, DateTimeOffset.UtcNow)); }
+    catch (IOException ex) { return Results.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "Could not save the added-symbol list", detail: ex.Message); }
+})
+.WithSummary("Remove one operator-added symbol from today's automatic scan");
+
 app.MapPost("/api/scanner/auto-momentum/tos-comparison", async (AutoScanComparisonRequest request, AutoMomentumScanService scanService, CancellationToken ct) =>
 {
     var symbols = (request.Symbols ?? Array.Empty<string>()).Select(x => (x ?? "").Trim().ToUpperInvariant()).Where(x => x.Length > 0).Distinct().ToArray();
@@ -2341,6 +2368,13 @@ static List<DateTimeOffset> FindGaps(IReadOnlyList<MarketBar> bars, TimeSpan int
 /// WHEN CALLED: Sent by the Dashboard after a TOS CSV import in INTRADAY MOMENTUM.
 /// </summary>
 public sealed record AutoScanComparisonRequest(IReadOnlyList<string>? Symbols, string? FileName);
+
+/// <summary>
+/// TYPE: AutoScanAddRequest
+/// PURPOSE: Body of POST /api/scanner/auto-momentum/added: one ticker to add to today's automatic scan.
+/// WHEN CALLED: Sent by the Dashboard's 2.a "Add to scan" control.
+/// </summary>
+public sealed record AutoScanAddRequest(string? Symbol);
 
 /// <summary>
 /// TYPE: IntradaySettingsUpdate

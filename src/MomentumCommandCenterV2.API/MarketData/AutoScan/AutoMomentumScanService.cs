@@ -57,6 +57,21 @@ public sealed record AutoScanComparison(
     int ScanRunsThatSession);
 
 /// <summary>
+/// TYPE: AutoScanAddedSymbol
+/// PURPOSE: One symbol the operator added to today's automatic-scan universe (for example from a Thinkorswim scanner
+/// alert), with when it was added.
+/// WHEN CALLED: Stored and returned by the added-symbol methods of <see cref="AutoMomentumScanService"/>.
+/// </summary>
+public sealed record AutoScanAddedSymbol(string Symbol, DateTimeOffset AddedAtUtc);
+
+/// <summary>
+/// TYPE: AutoScanAddedList
+/// PURPOSE: The operator-added symbols for one Eastern session date (the file holds one session; a new date starts empty).
+/// WHEN CALLED: Read and written as auto-scan-added-symbols.json; returned by the added-symbol endpoints.
+/// </summary>
+public sealed record AutoScanAddedList(DateOnly SessionDate, IReadOnlyList<AutoScanAddedSymbol> Symbols);
+
+/// <summary>
 /// TYPE: AutoMomentumScanService
 /// PURPOSE: Runs the operator's TOS intraday scans automatically on free Alpaca data, keeps the latest result, appends a
 /// compact log of each run, and records side-by-side comparisons with the operator's TOS watchlist imports.
@@ -71,7 +86,15 @@ public sealed class AutoMomentumScanService
     private readonly ILogger<AutoMomentumScanService> _logger;
     private readonly string _scanLogPath;
     private readonly string _comparisonPath;
+    private readonly string _addedPath;
+    private readonly object _addedLock = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>The source label for operator-added symbols in the universe and the ADDED tag on their rows.</summary>
+    public const string OperatorAddedSource = "OPERATOR_ADDED";
+
+    /// <summary>Most symbols the operator can add per session (keeps the 150-symbol bar request bounded).</summary>
+    public const int MaxAddedSymbols = 25;
     private AutoScanRun? _latest;
 
     /// <summary>
@@ -90,6 +113,81 @@ public sealed class AutoMomentumScanService
         Directory.CreateDirectory(dir);
         _scanLogPath = Path.Combine(dir, "auto-momentum-scans.jsonl");
         _comparisonPath = Path.Combine(dir, "auto-momentum-tos-comparisons.jsonl");
+        _addedPath = Path.Combine(dir, "auto-scan-added-symbols.json");
+    }
+
+    /// <summary>
+    /// PURPOSE: The symbols the operator added for the current Eastern session; empty on a new date or if the file is
+    /// missing or unreadable.
+    /// WHEN CALLED: By RunAsync and GET /api/scanner/auto-momentum/added.
+    /// </summary>
+    public AutoScanAddedList GetAdded(DateTimeOffset nowUtc)
+    {
+        var today = AutoMomentumScanRules.EasternDate(nowUtc);
+        lock (_addedLock)
+        {
+            try
+            {
+                if (File.Exists(_addedPath) && JsonSerializer.Deserialize<AutoScanAddedList>(File.ReadAllText(_addedPath), Json) is { } saved && saved.SessionDate == today)
+                    return saved;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "Could not read the added-symbol list; starting empty.");
+            }
+            return new AutoScanAddedList(today, Array.Empty<AutoScanAddedSymbol>());
+        }
+    }
+
+    /// <summary>
+    /// PURPOSE: Adds one symbol to today's list (no duplicate; at most <see cref="MaxAddedSymbols"/>). Throws
+    /// InvalidOperationException when the list is full.
+    /// WHEN CALLED: By POST /api/scanner/auto-momentum/added.
+    /// </summary>
+    public AutoScanAddedList AddSymbol(string symbol, DateTimeOffset nowUtc)
+    {
+        var ticker = symbol.Trim().ToUpperInvariant();
+        lock (_addedLock)
+        {
+            var current = GetAdded(nowUtc);
+            if (current.Symbols.Any(s => s.Symbol == ticker)) return current;
+            if (current.Symbols.Count >= MaxAddedSymbols)
+                throw new InvalidOperationException($"Today's added list is full ({MaxAddedSymbols} symbols). Remove one first.");
+            var next = current with { Symbols = current.Symbols.Append(new AutoScanAddedSymbol(ticker, nowUtc)).ToList() };
+            File.WriteAllText(_addedPath, JsonSerializer.Serialize(next, Json));
+            return next;
+        }
+    }
+
+    /// <summary>PURPOSE: Removes one symbol from today's list. WHEN CALLED: By DELETE /api/scanner/auto-momentum/added/{symbol}.</summary>
+    public AutoScanAddedList RemoveSymbol(string symbol, DateTimeOffset nowUtc)
+    {
+        var ticker = symbol.Trim().ToUpperInvariant();
+        lock (_addedLock)
+        {
+            var current = GetAdded(nowUtc);
+            var next = current with { Symbols = current.Symbols.Where(s => s.Symbol != ticker).ToList() };
+            File.WriteAllText(_addedPath, JsonSerializer.Serialize(next, Json));
+            return next;
+        }
+    }
+
+    /// <summary>
+    /// PURPOSE: Adds the operator's symbols to a screener universe: a symbol already listed gets OPERATOR_ADDED appended
+    /// to its sources; a new one joins with no consolidated day volume (DATA?; nothing is filled in).
+    /// WHEN CALLED: By RunAsync and unit tests.
+    /// </summary>
+    public static Dictionary<string, (long? Volume, IReadOnlyList<string> Sources)> AddOperatorSymbols(
+        Dictionary<string, (long? Volume, IReadOnlyList<string> Sources)> universe, IEnumerable<string> added)
+    {
+        var merged = new Dictionary<string, (long? Volume, IReadOnlyList<string> Sources)>(universe, StringComparer.OrdinalIgnoreCase);
+        foreach (var symbol in added)
+        {
+            merged[symbol] = merged.TryGetValue(symbol, out var existing)
+                ? (existing.Volume, existing.Sources.Contains(OperatorAddedSource) ? existing.Sources : existing.Sources.Append(OperatorAddedSource).ToList())
+                : (null, new[] { OperatorAddedSource });
+        }
+        return merged;
     }
 
     /// <summary>PURPOSE: The most recent completed run, or null before the first run. WHEN CALLED: By GET /api/scanner/auto-momentum.</summary>
@@ -133,7 +231,8 @@ public sealed class AutoMomentumScanService
             var byVolume = await _client.GetMostActivesAsync("volume", 100, log, ct);
             var byTrades = await _client.GetMostActivesAsync("trades", 100, log, ct);
             var gainers = await _client.GetGainersAsync(50, log, ct);
-            var universe = MergeUniverse(byVolume, byTrades, gainers);
+            // 2026-11-30: symbols the operator added today (e.g. from a TOS scanner alert) are always scanned.
+            var universe = AddOperatorSymbols(MergeUniverse(byVolume, byTrades, gainers), GetAdded(nowUtc).Symbols.Select(s => s.Symbol));
             if (universe.Count == 0)
                 return Empty("NO_UNIVERSE", "Every screener request failed or returned no symbols. See sources.", nowUtc, sessionDate, regular, log);
 
@@ -159,7 +258,10 @@ public sealed class AutoMomentumScanService
             }).ToList();
 
             // 3. 5m IEX bars for symbols whose live price is inside the widest scan price range ($3–$501).
-            var barSymbols = rows.Where(r => r.LastPrice is >= 3m and <= 501m).Select(r => r.Symbol).Take(150).ToArray();
+            // Operator-added symbols go first so the 150-symbol cap never drops them.
+            var barSymbols = rows.Where(r => r.LastPrice is >= 3m and <= 501m)
+                .OrderByDescending(r => r.Sources.Contains(OperatorAddedSource))
+                .Select(r => r.Symbol).Take(150).ToArray();
             var bars = barSymbols.Length == 0
                 ? new Dictionary<string, List<AutoScanBar>>()
                 : await _client.GetIexFiveMinuteBarsAsync(barSymbols, nowUtc.AddDays(-6), nowUtc, log, ct);
@@ -216,6 +318,7 @@ public sealed class AutoMomentumScanService
         double? age = indicators.LatestBarTimestamp is null ? null : (nowUtc - (indicators.LatestBarTimestamp.Value + TimeSpan.FromMinutes(5))).TotalSeconds;
         var fresh = age is not null && age <= 600 && indicators.LatestBarTimestamp is not null &&
                     AutoMomentumScanRules.EasternDate(indicators.LatestBarTimestamp.Value) == AutoMomentumScanRules.EasternDate(nowUtc);
+        if (row.Sources.Contains(OperatorAddedSource)) tags.Add("ADDED");
         if (!fresh) tags.Add("STALE_BARS");
         if (excluded) tags.Add("EXCLUDED_WATCHLIST");
         var passCount = AutoMomentumScanRules.MomentumPassCount(scanners);
@@ -339,7 +442,7 @@ public sealed class AutoMomentumScanService
 
     private const string Notes =
         "Discovery only, not READY or an order instruction. Thresholds are the operator's TOS scans as written (docs/Scanners). " +
-        "Universe = Alpaca most-actives (volume, trades; top 100 each) + top 50 gainers: stocks outside those lists are not scanned. " +
+        "Universe = Alpaca most-actives (volume, trades; top 100 each) + top 50 gainers + symbols the operator added today (ADDED; their day volume is DATA? unless a screener lists them): other stocks are not scanned. " +
         "Day volume is consolidated (screener); bar volume conditions use IEX 5m bars and are approximate (IEX_VOLUME_APPROX). " +
         "Only completed 5m bars are used; Thinkorswim also evaluates the forming bar. All five scans use 5m bars (Scanner 1 confirmed by the operator 2026-11-16).";
 }

@@ -627,6 +627,9 @@ async function refreshDecisionExplanation(){
    oneMinuteTimestamp.title="The candle timestamp is its start time. MCC intentionally evaluates the last completed 1-minute bar; the current in-progress minute is excluded.";
   }
   if(dailyVwap)dailyVwap.textContent=one.vwap==null?"DATA?":"$"+Number(one.vwap).toFixed(5);
+  // 2026-11-30: the tile details kept Boring Overnight wording in INTRADAY MOMENTUM; say what the intraday value is.
+  const vwapDetailNode=$("dailyVwapDetail");if(vwapDetailNode)vwapDetailNode.textContent="Today's session VWAP from 09:30 ET (Alpaca IEX volume) · compare with the white RthVWAPLine on the TOS 1m chart";
+  const rvolDetailNode=$("rvolDetail");if(rvolDetailNode)rvolDetailNode.textContent="5M same-time-of-day relative volume (V2 participation check)";
   if(atr14)atr14.textContent=one.atr==null?"DATA?":"$"+Number(one.atr).toFixed(5);
   if(rvol)rvol.textContent=five.relativeVolume==null?"UNKNOWN":Number(five.relativeVolume).toFixed(2)+"×";
   if(extension)extension.textContent=one.extensionAtr==null?"DATA?":Number(one.extensionAtr).toFixed(2)+" ATR";
@@ -2991,6 +2994,8 @@ $("overnightReadyShadowRefresh")?.addEventListener("click",async()=>{
 /// optionally feeds the Red Zone, and records side-by-side comparisons with TOS watchlist imports. Discovery only.
 const AUTO_SCAN_FEED_KEY="mcc.autoScanFeedsRedZone.v1";
 let latestAutoScan=null;
+/// 2026-11-30 (operator request): symbols added from a TOS scanner alert join today's automatic scan (server list).
+let autoScanAdded=[];
 /// <summary>Formats an instant as Arizona time. Called by the automatic-scan renderers.</summary>
 function autoScanAz(value){const d=new Date(value);return Number.isNaN(d.getTime())?"time unknown":d.toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit",second:"2-digit"})+" AZ";}
 /// <summary>True when the operator chose to feed the Red Zone from the automatic scan (browser preference). Called on load and after each scan.</summary>
@@ -3038,7 +3043,9 @@ function renderAutoScan(run){
  const statusChip=document.createElement("span");statusChip.className="scan-status-chip "+autoScanStatusClass(run.status,scanAgeMin,run.regularSession);
  statusChip.textContent=run.status+(run.regularSession!==false&&scanAgeMin>5&&run.status==="COMPLETED"?" · STALE "+Math.round(scanAgeMin)+" min":"");
  status.replaceChildren("Last scan "+autoScanAz(run.completedAtUtc)+" ",statusChip,(run.statusDetail?" ("+run.statusDetail+")":"")+" · universe "+run.universeCount+" · bars evaluated "+run.evaluatedCount+" · flagged "+run.flaggedCount+" · prior close: "+run.priorCloseSource+(errors.length?" · "+errors.length+" source error(s): see Sources":""));
- const flagged=(run.candidates||[]).filter(c=>c.flagged).slice(0,40);
+ const addedSet=new Set(autoScanAdded.map(s=>s.symbol));
+ // Flagged rows first (up to 40), then your added symbols that are not flagged, so you can see why.
+ const flagged=[...(run.candidates||[]).filter(c=>c.flagged).slice(0,40),...(run.candidates||[]).filter(c=>!c.flagged&&addedSet.has(c.universe?.symbol))];
  if(!flagged.length){table.replaceChildren(Object.assign(document.createElement("p"),{className:"muted small",textContent:"No symbol passes a scan right now (fresh bars, not excluded)."}));}
  else{
   const t=document.createElement("table");t.className="auto-scan-table";
@@ -3047,7 +3054,8 @@ function renderAutoScan(run){
   flagged.forEach((c,i)=>{
    const tr=document.createElement("tr"),u=c.universe;
    const cell=(text,cls)=>{const td=document.createElement("td");if(cls)td.className=cls;td.textContent=text;tr.append(td);return td;};
-   cell(String(i+1));const sym=cell(u.symbol);sym.style.fontWeight="800";
+   const rankCell=cell(c.flagged?String(i+1):"—");const sym=cell(u.symbol);sym.style.fontWeight="800";
+   if(!c.flagged){tr.classList.add("auto-scan-added-row");tr.title="Added by you · not flagged: "+autoScanNotFlaggedReason(c);rankCell.title=tr.title;}
    cell(u.lastPrice==null?"DATA?":"$"+Number(u.lastPrice).toFixed(2),"num");
    cell(u.percentChange==null?"DATA?":(Number(u.percentChange)>=0?"+":"")+Number(u.percentChange).toFixed(2)+"%","num");
    cell(c.percentFromOpen==null?"DATA?":(Number(c.percentFromOpen)>=0?"+":"")+Number(c.percentFromOpen).toFixed(2)+"%","num");
@@ -3070,6 +3078,62 @@ function renderAutoScan(run){
  }
  if(sources)sources.textContent=(run.sources||[]).map(s=>s.source+" ["+s.feed+"]: "+(s.ok?"OK, "+s.items+" items":"FAILED "+(s.httpStatus??"")+" "+(s.error||""))).join(" · ")+" — "+(run.notes||"");
 }
+/// <summary>
+/// Plain reason an added symbol is not flagged: on the Exclusions list; no IEX price in the $3–$501 scan range (no 5m
+/// bars requested); no fresh completed 5m bar from today; or no scan passes. Called by renderAutoScan and the add control.
+/// </summary>
+function autoScanNotFlaggedReason(c){
+ if(!c)return "not in the last scan yet";
+ if(c.excluded)return "on your Exclusions list (hard block)";
+ const price=c.universe?.lastPrice;
+ if((c.tags||[]).includes("STALE_BARS"))return price==null?"no IEX price, so no 5m bars were requested":(Number(price)<3||Number(price)>501)?"price $"+Number(price).toFixed(2)+" is outside the $3–$501 scan range":"no fresh completed 5m bar from today (outside the session, or IEX had no trade)";
+ return "no scan passes on the latest completed 5m bar";
+}
+/// <summary>Shows today's added symbols as removable chips. Called after loading, adding or removing.</summary>
+function renderAutoScanAdded(){
+ const host=$("autoScanAddedList");if(!host)return;
+ host.replaceChildren(...autoScanAdded.map(s=>{
+  const b=document.createElement("button");b.type="button";b.className="auto-scan-added-chip";b.textContent=s.symbol+" ×";
+  b.title="Added "+autoScanAz(s.addedAtUtc)+". Click to remove it from today's scan.";
+  b.addEventListener("click",()=>void removeAutoScanSymbol(s.symbol));
+  return b;
+ }));
+}
+/// <summary>Loads today's added symbols. Called on load.</summary>
+async function loadAutoScanAdded(){
+ try{const r=await fetch("/api/scanner/auto-momentum/added",{cache:"no-store",headers:{Accept:"application/json"}});if(!r.ok)return;const body=await r.json();autoScanAdded=Array.isArray(body.symbols)?body.symbols:[];renderAutoScanAdded();if(latestAutoScan)renderAutoScan(latestAutoScan);}catch{/* MCC not reachable: keep the list */}
+}
+/// <summary>Removes one added symbol. Called by its chip.</summary>
+async function removeAutoScanSymbol(symbol){
+ const status=$("autoScanAddStatus");
+ try{
+  const r=await fetch("/api/scanner/auto-momentum/added/"+encodeURIComponent(symbol),{method:"DELETE",headers:{Accept:"application/json"}});
+  const body=await r.json().catch(()=>({}));if(!r.ok)throw new Error(body.error||body.detail||("HTTP "+r.status));
+  autoScanAdded=Array.isArray(body.symbols)?body.symbols:[];renderAutoScanAdded();if(latestAutoScan)renderAutoScan(latestAutoScan);
+  if(status)status.textContent=symbol+" removed from today's scan.";
+ }catch(error){if(status)status.textContent="Could not remove "+symbol+": "+error.message;}
+}
+$("autoScanAddForm")?.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const input=$("autoScanAddSymbol"),button=$("autoScanAddButton"),status=$("autoScanAddStatus");
+ const symbol=String(input?.value||"").trim().toUpperCase();
+ if(!/^[A-Z0-9.\-]{1,10}$/.test(symbol)){if(status)status.textContent="Type one ticker, for example ABCD.";return;}
+ if(button)button.disabled=true;
+ if(status)status.textContent="Adding "+symbol+" and scanning… (10–30 seconds)";
+ try{
+  const r=await fetch("/api/scanner/auto-momentum/added",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({symbol})});
+  const body=await r.json().catch(()=>({}));
+  if(r.status===404||r.status===405)throw new Error("this MCC version has no add-to-scan yet. Restart MCC (MCC.ps1 stop, Get-Latest-And-Test.ps1, MCC.ps1 start), then Ctrl+F5");
+  if(!r.ok)throw new Error(body.error||body.detail||("HTTP "+r.status));
+  autoScanAdded=Array.isArray(body.added?.symbols)?body.added.symbols:autoScanAdded;renderAutoScanAdded();
+  if(body.run){latestAutoScan=body.run;renderAutoScan(body.run);applyAutoScanFeed();}
+  const c=(body.run?.candidates||[]).find(x=>x.universe?.symbol===symbol);
+  const passed=(c?.scanners||[]).filter(s=>s.result==="PASS").map(s=>s.code);
+  if(status)status.textContent=c?.flagged?symbol+" added · FLAGGED by MCC (passed "+passed.join(", ")+"). Discovery only; check the Red Zone and TOS.":symbol+" added · not flagged yet: "+autoScanNotFlaggedReason(c)+". MCC rescans it every 2 minutes during the session.";
+  if(input)input.value="";
+ }catch(error){if(status)status.textContent="Could not add "+symbol+": "+error.message;}
+ finally{if(button)button.disabled=false;}
+});
 /// <summary>Loads the latest automatic scan (refresh=true asks the server to run one if the last is over 60 s old). Called on load, by Scan now and every 60 s.</summary>
 async function loadAutoScan(refresh=false){
  if($("mode")?.value==="overnight")return;
@@ -3108,7 +3172,7 @@ $("autoScanFeedRedZone")?.addEventListener("click",()=>{
  applyAutoScanFeed();
 });
 $("scannerGroup")?.addEventListener("change",()=>applyAutoScanFeed());
-void loadAutoScan(false);void loadAutoScanComparison();
+void loadAutoScanAdded();void loadAutoScan(false);void loadAutoScanComparison();
 window.setInterval(()=>{if(document.visibilityState==="visible")void loadAutoScan(false);},60000);
 
 /// MODULE: Daily overnight-history export button (2026-11-16)
