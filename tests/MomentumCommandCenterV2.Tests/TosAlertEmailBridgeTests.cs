@@ -31,6 +31,8 @@ public sealed class TosAlertEmailBridgeTests : IDisposable
     [InlineData("thinkorswim alert", "Symbols added to scan D - MARKET MOVERS / DISCOVERY: ABCD, EFGH", "ABCD,EFGH")]
     [InlineData("New symbols: BRK.B, XYZ", "", "BRK.B,XYZ")]
     [InlineData("Scan alert", "ANET has been added to your scan results.", "ANET")]
+    // Real TOS subject format, first seen in the operator's mailbox 2026-11-30 10:34 AZ.
+    [InlineData("Alert: New symbols: ADTN, AI, CVNA, GDS were added to Scan D - MARKET MOVERS / DISCOVERY", "", "ADTN,AI,CVNA,GDS")]
     public void ExtractSymbols_FindsAddedTickers(string subject, string body, string expected)
     {
         Assert.Equal(expected.Split(','), TosAlertEmailParser.ExtractSymbols(subject, body));

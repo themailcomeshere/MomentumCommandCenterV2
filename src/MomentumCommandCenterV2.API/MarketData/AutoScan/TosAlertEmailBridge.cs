@@ -87,9 +87,9 @@ public interface ITosAlertMailbox
 
 /// <summary>
 /// TYPE: TosAlertEmailParser
-/// PURPOSE: Finds the ticker symbols a Thinkorswim scan alert email reports as ADDED. PROVISIONAL until checked against
-/// a real alert email (format: Data not found in sources): it accepts "XYZ was added …", "added to … : XYZ, ABC" and
-/// "Symbol(s): XYZ" in the subject or body, ignores removal-only alerts, and drops alert/scan words. A configured
+/// PURPOSE: Finds the ticker symbols a Thinkorswim scan alert email reports as ADDED. Real TOS subject (operator mailbox,
+/// 2026-11-30): "Alert: New symbols: A, B, C were added to Scan D - MARKET MOVERS / DISCOVERY". Also accepts
+/// "XYZ was added …", "added to … : XYZ, ABC" and "Symbol(s): XYZ" in the subject or body, in order of appearance, ignores removal-only alerts, and drops alert/scan words. A configured
 /// SymbolPattern (named group "sym") replaces these patterns.
 /// WHEN CALLED: By <see cref="TosAlertEmailBridge"/> for each email, and by unit tests.
 /// </summary>
@@ -130,11 +130,18 @@ public static class TosAlertEmailParser
             return found;
         }
 
-        foreach (Match m in WasAdded.Matches(text)) Take(m.Groups["sym"].Value);
+        // Candidates from every pattern are ordered by their position in the text, so the real TOS subject
+        // "New symbols: A, B, C were added to Scan D …" gives A, B, C (not C first from the "C were added" match).
+        var candidates = new List<(int Index, string Value)>();
+        foreach (Match m in WasAdded.Matches(text)) candidates.Add((m.Groups["sym"].Index, m.Groups["sym"].Value));
         foreach (var regex in new[] { AddedList, SymbolList })
             foreach (Match m in regex.Matches(text))
-                foreach (var part in m.Groups["list"].Value.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries))
-                    Take(part);
+            {
+                var list = m.Groups["list"];
+                foreach (Match part in Regex.Matches(list.Value, @"[^,\s]+"))
+                    candidates.Add((list.Index + part.Index, part.Value));
+            }
+        foreach (var candidate in candidates.OrderBy(c => c.Index)) Take(candidate.Value);
         return found;
     }
 
