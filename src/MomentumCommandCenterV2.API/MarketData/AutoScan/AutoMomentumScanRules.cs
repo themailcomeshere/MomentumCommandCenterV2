@@ -77,6 +77,23 @@ public sealed record AutoScanScannerResult(
     IReadOnlyList<AutoScanCondition> Conditions);
 
 /// <summary>
+/// TYPE: AutoScanHotComponent
+/// PURPOSE: One input to the Hot score: its raw value (null = unknown, scores nothing and is not counted) and the
+/// points it earned out of MaxPoints.
+/// WHEN CALLED: Built by <see cref="AutoMomentumScanRules.HotScore"/>.
+/// </summary>
+public sealed record AutoScanHotComponent(string Key, string Label, decimal? Value, decimal Points, decimal MaxPoints);
+
+/// <summary>
+/// TYPE: AutoScanHotScore
+/// PURPOSE: The provisional "how exciting is this mover" score, 0–100 (HOT-0.1, operator decision 2026-11-30: show the
+/// score, do not reorder). Score is null (band DATA?) with fewer than two known inputs. Display and logging only: it
+/// never changes the 2.a order, the Red Zone 4, a flag or a V2 state. Not a probability and not calibrated.
+/// WHEN CALLED: Built once per 2.a candidate by <see cref="AutoMomentumScanRules.HotScore"/>.
+/// </summary>
+public sealed record AutoScanHotScore(string Version, int? Score, string Band, int InputsUsed, IReadOnlyList<AutoScanHotComponent> Components);
+
+/// <summary>
 /// TYPE: AutoMomentumScanRules
 /// PURPOSE: Reproduces the operator's Thinkorswim intraday scans (docs/Scanners: 1 Momentum Hunter, 2A Momentum Bullish,
 /// 2B Breakout Trigger, Momentum Pivot, D Market Movers Discovery) on completed 5m regular-session bars.
@@ -179,6 +196,46 @@ public static class AutoMomentumScanRules
     {
         var price = row.LastPrice ?? x.Close;
         return price is null || x.SessionOpen is not > 0m ? null : Math.Round((price.Value / x.SessionOpen.Value - 1m) * 100m, 2);
+    }
+
+    /// <summary>Hot score version. Change it whenever an input, scale or band changes, so logged scores stay comparable.</summary>
+    public const string HotVersion = "HOT-0.1";
+
+    /// <summary>
+    /// PURPOSE: Provisional Hot score (0–100) from four inputs, 25 points each, scaled linearly between a floor (0 points)
+    /// and a cap (25 points):
+    ///  - RVOL: latest 5m bar volume / 20-bar average (IEX, approximate), 1.0x → 3.0x;
+    ///  - From open: % move since today's regular-session open, 0% → +8%;
+    ///  - % change: vs the prior completed close, 0% → +15%;
+    ///  - Day volume: consolidated (screener), 250,000 → 10,000,000 on a log scale.
+    /// Score = points earned / points possible from the KNOWN inputs × 100; an unknown input is left out, never
+    /// estimated. Fewer than two known inputs → null (DATA?). Bands: HOT ≥ 70, WARM 40–69, COOL &lt; 40. Floors, caps,
+    /// equal weights and bands are first guesses, not fitted to outcomes (docs/Opportunity-Quality-and-Ranking.md:
+    /// weights only after historical comparison); % change and From open overlap on stocks that did not gap. The CHASE
+    /// tag stays separate.
+    /// WHEN CALLED: Once per candidate by AutoMomentumScanService.Evaluate, and by unit tests.
+    /// </summary>
+    public static AutoScanHotScore HotScore(AutoScanUniverseRow row, AutoScanIndicators x)
+    {
+        decimal? rvol = x.Volume is null || x.AverageVolume20 is not > 0m ? null : Math.Round(x.Volume.Value / x.AverageVolume20.Value, 2);
+        var fromOpen = PercentFromOpen(row, x);
+        var dayVolume = row.ConsolidatedDayVolume;
+        const decimal max = 25m;
+        static decimal Scale(decimal value, decimal floor, decimal cap) => Math.Clamp((value - floor) / (cap - floor), 0m, 1m) * 25m;
+        decimal? volumePoints = dayVolume is > 0
+            ? (decimal)Math.Clamp((Math.Log10(dayVolume.Value) - Math.Log10(250_000)) / (Math.Log10(10_000_000) - Math.Log10(250_000)), 0d, 1d) * max
+            : null;
+        var components = new[]
+        {
+            new AutoScanHotComponent("rvol", "5m RVOL (IEX, approx.) 1.0x→3.0x", rvol, rvol is null ? 0m : Math.Round(Scale(rvol.Value, 1m, 3m), 1), max),
+            new AutoScanHotComponent("fromOpen", "From open 0%→+8%", fromOpen, fromOpen is null ? 0m : Math.Round(Scale(fromOpen.Value, 0m, 8m), 1), max),
+            new AutoScanHotComponent("percentChange", "% change 0%→+15%", row.PercentChange, row.PercentChange is null ? 0m : Math.Round(Scale(row.PercentChange.Value, 0m, 15m), 1), max),
+            new AutoScanHotComponent("dayVolume", "Day volume 250K→10M (log)", dayVolume, volumePoints is null ? 0m : Math.Round(volumePoints.Value, 1), max),
+        };
+        var known = components.Where(c => c.Value is not null).ToList();
+        if (known.Count < 2) return new AutoScanHotScore(HotVersion, null, "DATA?", known.Count, components);
+        var score = (int)Math.Round(known.Sum(c => c.Points) / known.Sum(c => c.MaxPoints) * 100m, MidpointRounding.AwayFromZero);
+        return new AutoScanHotScore(HotVersion, score, score >= 70 ? "HOT" : score >= 40 ? "WARM" : "COOL", known.Count, components);
     }
 
     /// <summary>

@@ -18,7 +18,8 @@ public sealed record AutoScanCandidate(
     bool Excluded,
     double? LatestBarAgeSeconds,
     IReadOnlyList<string>? ChaseReasons = null,
-    decimal? PercentFromOpen = null);
+    decimal? PercentFromOpen = null,
+    AutoScanHotScore? Hot = null);
 
 /// <summary>
 /// TYPE: AutoScanRun
@@ -414,7 +415,7 @@ public sealed class AutoMomentumScanService
         if (chase.Count > 0) tags.Add("CHASE");
         tags.AddRange(chase);
         return new AutoScanCandidate(row, indicators, scanners, tags, passCount, anyPass && fresh && !excluded, excluded, age,
-            chase, AutoMomentumScanRules.PercentFromOpen(row, indicators));
+            chase, AutoMomentumScanRules.PercentFromOpen(row, indicators), AutoMomentumScanRules.HotScore(row, indicators));
     }
 
     /// <summary>
@@ -515,8 +516,17 @@ public sealed class AutoMomentumScanService
         var entry = new AutoScanLogEntry(run.CompletedAtUtc, run.SessionDate, run.RegularSession, run.Status,
             run.Candidates.Select(c => c.Universe.Symbol).ToList(),
             run.Candidates.Where(c => c.Flagged).Select(c => c.Universe.Symbol).ToList(),
-            run.Candidates.Where(c => c.Flagged).ToDictionary(c => c.Universe.Symbol, c => string.Join(' ', c.Tags)));
+            run.Candidates.Where(c => c.Flagged).ToDictionary(c => c.Universe.Symbol, c => string.Join(' ', c.Tags)),
+            run.Candidates.Where(c => c.Flagged && c.Hot is not null).ToDictionary(c => c.Universe.Symbol, HotLog));
         await AppendLineAsync(_scanLogPath, JsonSerializer.Serialize(entry, Json), ct);
+    }
+
+    /// <summary>PURPOSE: The compact Hot score log record for one candidate. WHEN CALLED: By AppendScanLogAsync and tests.</summary>
+    public static AutoScanHotLog HotLog(AutoScanCandidate c)
+    {
+        decimal? Value(string key) => c.Hot?.Components.FirstOrDefault(x => x.Key == key)?.Value;
+        return new AutoScanHotLog(c.Hot?.Version ?? AutoMomentumScanRules.HotVersion, c.Hot?.Score, c.Universe.LastPrice ?? c.Indicators.Close,
+            Value("rvol"), Value("fromOpen"), c.Universe.PercentChange, c.Universe.ConsolidatedDayVolume);
     }
 
     /// <summary>PURPOSE: Appends one line to a JSONL file. WHEN CALLED: By the log writers.</summary>
@@ -546,7 +556,17 @@ public sealed record AutoScanLogEntry(
     string Status,
     IReadOnlyList<string> Universe,
     IReadOnlyList<string> Flagged,
-    IReadOnlyDictionary<string, string> FlaggedTags);
+    IReadOnlyDictionary<string, string> FlaggedTags,
+    IReadOnlyDictionary<string, AutoScanHotLog>? FlaggedHot = null);
+
+/// <summary>
+/// TYPE: AutoScanHotLog
+/// PURPOSE: The Hot score of one flagged symbol at one scan run, with its inputs and the price at that moment, so the
+/// score can later be compared with what the price did next (calibration before any reordering). Lines written before
+/// 2026-11-30 have no FlaggedHot and read back as null.
+/// WHEN CALLED: Written by AutoMomentumScanService after each run.
+/// </summary>
+public sealed record AutoScanHotLog(string Version, int? Score, decimal? Price, decimal? Rvol, decimal? FromOpen, decimal? PercentChange, long? DayVolume);
 
 /// <summary>
 /// TYPE: AutoMomentumScanWorker

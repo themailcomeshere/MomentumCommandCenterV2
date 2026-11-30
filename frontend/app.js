@@ -1551,7 +1551,9 @@ function renderMorningReport(){
   const top=document.createElement("div");top.className="redzone-card-top";
   const rank=document.createElement("span");rank.className="rank-pill";rank.textContent="#"+(index+1);
   const status=document.createElement("span");status.className="chip";status.textContent=item.status||"DATA?";
-  top.append(rank,status);
+  // 2026-11-30: the 2.a Hot score for this symbol, shown only (the card order does not use it).
+  const hotChip=hotScoreChip(autoScanCandidateFor(item.symbol)?.hot);hotChip.dataset.symbol=String(item.symbol||"").toUpperCase();
+  top.append(rank,status,hotChip);
   const symbol=document.createElement("h3");symbol.textContent=item.symbol||"UNKNOWN";
   const banner=document.createElement("div");banner.className="redzone-state-banner state-tone-data";banner.setAttribute("aria-live","polite");
   const bannerLabel=document.createElement("strong");bannerLabel.textContent="LOADING STATE…";const bannerHint=document.createElement("span");bannerHint.textContent="Requesting live 1M/5M assessment.";banner.append(bannerLabel,bannerHint);
@@ -3070,13 +3072,14 @@ function renderAutoScan(run){
  if(!flagged.length){table.replaceChildren(Object.assign(document.createElement("p"),{className:"muted small",textContent:"No symbol passes a scan right now (fresh bars, not excluded)."}));}
  else{
   const t=document.createElement("table");t.className="auto-scan-table";
-  t.innerHTML="<thead><tr><th>#</th><th>Symbol</th><th>Last</th><th>% chg</th><th title='% move since today&#39;s regular-session open (today&#39;s momentum). Rows tagged CHASE rank after fresh candidates.'>From open</th><th>Day vol</th><th>1</th><th>2A</th><th>2B</th><th>PIV</th><th>D</th><th>Tags</th></tr></thead>";
+  t.innerHTML="<thead><tr><th>#</th><th>Symbol</th><th title='Provisional Hot score 0–100 (RVOL, move from open, % change, day volume). Shown only: the order does not use it. Hover a chip for its inputs.'>Hot</th><th>Last</th><th>% chg</th><th title='% move since today&#39;s regular-session open (today&#39;s momentum). Rows tagged CHASE rank after fresh candidates.'>From open</th><th>Day vol</th><th>1</th><th>2A</th><th>2B</th><th>PIV</th><th>D</th><th>Tags</th></tr></thead>";
   const body=document.createElement("tbody");
   flagged.forEach((c,i)=>{
    const tr=document.createElement("tr"),u=c.universe;
    const cell=(text,cls)=>{const td=document.createElement("td");if(cls)td.className=cls;td.textContent=text;tr.append(td);return td;};
    const rankCell=cell(c.flagged?String(i+1):"—");const sym=cell(u.symbol);sym.style.fontWeight="800";
    if(!c.flagged){tr.classList.add("auto-scan-added-row");tr.title="Added by you · not flagged: "+autoScanNotFlaggedReason(c);rankCell.title=tr.title;}
+   const hotCell=document.createElement("td");hotCell.append(hotScoreChip(c.hot,"No Hot score from this MCC version. Restart MCC."));tr.append(hotCell);
    cell(u.lastPrice==null?"DATA?":"$"+Number(u.lastPrice).toFixed(2),"num");
    cell(u.percentChange==null?"DATA?":(Number(u.percentChange)>=0?"+":"")+Number(u.percentChange).toFixed(2)+"%","num");
    cell(c.percentFromOpen==null?"DATA?":(Number(c.percentFromOpen)>=0?"+":"")+Number(c.percentFromOpen).toFixed(2)+"%","num");
@@ -3098,6 +3101,40 @@ function renderAutoScan(run){
   t.append(body);table.replaceChildren(t);
  }
  if(sources)sources.textContent=(run.sources||[]).map(s=>s.source+" ["+s.feed+"]: "+(s.ok?"OK, "+s.items+" items":"FAILED "+(s.httpStatus??"")+" "+(s.error||""))).join(" · ")+" — "+(run.notes||"");
+ refreshRedZoneHotChips();
+}
+/// <summary>
+/// Builds the Hot score chip (HOT-0.1, operator decision 2026-11-30: show the score, do not reorder). The tooltip lists
+/// each input with its value and points; unknown inputs show DATA? and are left out of the score. Called by the 2.a
+/// table and the Red Zone cards.
+/// </summary>
+function hotScoreChip(hot,missingText){
+ const chip=document.createElement("span");
+ if(!hot){chip.className="hot-chip data";chip.textContent="Hot DATA?";chip.title=missingText||"No Hot score: this symbol is not in the latest 2.a automatic scan.";return chip;}
+ const band=String(hot.band||"DATA?");
+ chip.className="hot-chip "+(band==="HOT"?"hot":band==="WARM"?"warm":band==="COOL"?"cool":"data");
+ chip.textContent=hot.score==null?"Hot DATA?":(band==="HOT"?"🔥 ":"")+"Hot "+hot.score;
+ const fmt=c=>c.value==null?"DATA?":c.key==="rvol"?Number(c.value).toFixed(2)+"x":c.key==="dayVolume"?Number(c.value).toLocaleString("en-US"):(Number(c.value)>=0?"+":"")+Number(c.value).toFixed(2)+"%";
+ chip.title=(hot.version||"HOT")+" · "+(hot.score==null?"fewer than 2 known inputs":band+" "+hot.score+"/100 from "+hot.inputsUsed+" of 4 inputs")+"\n"+
+  (hot.components||[]).map(c=>c.label+": "+fmt(c)+(c.value==null?" (left out)":" → "+Number(c.points).toFixed(1)+"/"+Number(c.maxPoints))).join("\n")+
+  "\nProvisional and uncalibrated: shown only. It does not change the 2.a order, the Red Zone 4 or any state. HOT ≥ 70 · WARM 40–69 · COOL < 40.";
+ return chip;
+}
+/// <summary>
+/// The latest 2.a candidate for a symbol, or null. The Red Zone first renders while app.js is still loading, before
+/// latestAutoScan is declared (temporal dead zone), so that case returns null instead of stopping the script.
+/// Called by the Red Zone cards and refreshRedZoneHotChips.
+/// </summary>
+function autoScanCandidateFor(symbol){
+ const ticker=String(symbol||"").toUpperCase();
+ let run=null;try{run=latestAutoScan;}catch{return null;}
+ return (run?.candidates||[]).find(c=>String(c.universe?.symbol||"").toUpperCase()===ticker)||null;
+}
+/// <summary>Replaces each Red Zone card's Hot chip with the latest 2.a score. Called after every 2.a scan render.</summary>
+function refreshRedZoneHotChips(){
+ document.querySelectorAll(".redzone-card .hot-chip[data-symbol]").forEach(old=>{
+  const chip=hotScoreChip(autoScanCandidateFor(old.dataset.symbol)?.hot);chip.dataset.symbol=old.dataset.symbol;old.replaceWith(chip);
+ });
 }
 /// <summary>
 /// Plain reason an added symbol is not flagged: on the Exclusions list; no IEX price in the $3–$501 scan range (no 5m

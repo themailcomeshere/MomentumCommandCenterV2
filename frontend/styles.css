@@ -4529,6 +4529,12 @@ details.optin-details[open]{padding-bottom:10px}
 /* 2.a automatic scan: chase tags and demoted rows (2026-11-18) */
 .auto-scan-tag.chase{background:rgba(255,107,107,.18);color:#ff9a9a}
 .auto-scan-chase-row td{opacity:.62}
+/* 2026-11-30: provisional Hot score chip (2.a table and Red Zone cards); shown only, never an order or a signal. */
+.hot-chip{display:inline-block;padding:1px 7px;border-radius:999px;border:1px solid;font-size:.78rem;font-weight:800;white-space:nowrap;cursor:help}
+.hot-chip.hot{border-color:#ff7a45;background:rgba(255,122,69,.16);color:#ffa07a}
+.hot-chip.warm{border-color:#e6b84a;background:rgba(230,184,74,.12);color:#f0cc72}
+.hot-chip.cool{border-color:#6f8fb3;background:rgba(111,143,179,.12);color:#a9c1dc}
+.hot-chip.data{border-color:#6b7280;background:transparent;color:#9ca3af;font-weight:600}
 
 /* 4.1 ranking in a collapsible box above the Red Zone cards (2026-11-30). */
 .pool-ranking-details{margin:8px 0;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
