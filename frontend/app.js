@@ -1639,6 +1639,21 @@ $("refreshRedZone")?.addEventListener("click",()=>{
  renderMorningReport();refreshFocusedPriceChart();
  $("redZoneManageStatus").textContent="Red Zone refreshed from the currently selected scanner group. Use Refresh Alpaca market movers to retrieve new provider discoveries.";
 });
+/// <summary>
+/// A "Back to the Red Zone 4" button: closes the 4.1 ranking box (results are kept; click its title to reopen) and
+/// scrolls to the four Red Zone cards. Called twice per ranking (top and bottom of the list).
+/// </summary>
+function poolRankingBackButton(){
+ const b=document.createElement("button");b.type="button";b.className="quiet-button pool-ranking-back";b.textContent="↓ Back to the Red Zone 4 (hide ranking)";
+ // Instant scroll after the box closes, to the closed box's title (the 4 cards sit just below it); the 160 px offset
+ // keeps it clear of the sticky header.
+ b.addEventListener("click",()=>{const d=$("opportunityPoolRankingDetails");if(d)d.open=false;const anchor=d||$("redZoneGrid");if(anchor)window.scrollTo({top:Math.max(0,anchor.getBoundingClientRect().top+window.scrollY-160),behavior:"auto"});});
+ return b;
+}
+$("opportunityPoolRankingDetails")?.addEventListener("toggle",event=>{
+ const summary=$("opportunityPoolRankingSummary");if(!summary||!/click to (hide|show)$/.test(summary.textContent))return;
+ summary.textContent=summary.textContent.replace(/click to (hide|show)$/,event.currentTarget.open?"click to hide":"click to show");
+});
 $("rankOpportunityPool")?.addEventListener("click",async()=>{
  const status=$("opportunityPoolRankingStatus"),host=$("opportunityPoolRanking"),button=$("rankOpportunityPool");
  const imported=Array.isArray(scannerData.imported)?scannerData.imported:[];
@@ -1652,6 +1667,10 @@ $("rankOpportunityPool")?.addEventListener("click",async()=>{
  if(button)button.disabled=true;
  if(status)status.textContent="Assessing "+symbols.length+" candidate(s) with bounded API concurrency. This may take a while.";
  if(host)host.replaceChildren();
+ // 2026-11-30 (operator request): the ranking sits in a collapsible box so the 4 Red Zone cards are one click away.
+ const details=$("opportunityPoolRankingDetails"),summary=$("opportunityPoolRankingSummary");
+ if(details){details.hidden=false;details.open=true;}
+ if(summary)summary.textContent="4.1 Quality ranking · running…";
  try{
   const response=await fetch("/api/market-data/opportunity-quality/rank?symbols="+encodeURIComponent(symbols.join(",")),{cache:"no-store",headers:{Accept:"application/json"}});
   const payload=await response.json();
@@ -1677,9 +1696,11 @@ $("rankOpportunityPool")?.addEventListener("click",async()=>{
   });
   const legend=document.createElement("p");legend.className="small reason-chips reason-legend";
   [["blocked","Blocks"],["data","Data missing / stale / after hours"],["caution","Caution"],["good","Supportive"]].forEach(([tone,label])=>{const chip=document.createElement("span");chip.className="reason-chip reason-"+tone;chip.textContent=label;legend.append(chip);});
-  if(host)host.replaceChildren(...(cards.length?[legend,...cards]:[Object.assign(document.createElement("p"),{className:"muted small",textContent:"No ranking results returned."})]));
+  const backTop=poolRankingBackButton(),backBottom=poolRankingBackButton();
+  if(host)host.replaceChildren(backTop,...(cards.length?[legend,...cards]:[Object.assign(document.createElement("p"),{className:"muted small",textContent:"No ranking results returned."})]),backBottom);
+  if(summary)summary.textContent="4.1 Quality ranking · "+ranked.length+" ranked at "+new Date().toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})+" AZ · click to "+(details?.open===false?"show":"hide");
   if(status)status.textContent="Ranked "+ranked.length+" of "+imported.length+" imported symbols ("+(payload.excludedCount??0)+" excluded, "+(payload.dataUnknownCount??0)+" DATA?"+(payload.exclusionListChecked===false?"; EXCLUSION LIST NOT CHECKED: "+(payload.exclusionError||"unknown error"):"")+"). Pool scope: top "+symbols.length+" by imported Overnight Score. Diagnostic ordering only; not calibrated, not market-wide, and never overrides 5M/1M eligibility. DATA? candidates remain visible.";
- }catch(error){if(status)status.textContent="Opportunity Quality ranking failed: "+error.message;}
+ }catch(error){if(status)status.textContent="Opportunity Quality ranking failed: "+error.message;if(summary)summary.textContent="4.1 Quality ranking · failed (see the line above)";}
  finally{if(button)button.disabled=false;}
 });
 /// PURPOSE: Colour tone for an Opportunity Quality reason code (blocked, data, caution, good, neutral).

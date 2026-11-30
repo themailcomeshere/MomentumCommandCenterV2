@@ -80,7 +80,7 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
      - **RUNNER WANING / PREPARE TO SELL** yellow;
      - **SELL / GET OUT** solid red;
      - **DATA?** dashed.
-   - **4.1 Rank quality pool · top 50**: a live quality ranking of the imported list.
+   - **4.1 Rank quality pool · top 50**: a live quality ranking of the imported list. It opens in a box above the 4 Red Zone cards (it does not change the cards). Click **↓ Back to the Red Zone 4 (hide ranking)** (top or bottom of the list) to fold it and jump to the cards; click the yellow **4.1 Quality ranking · … click to show** line to open it again (added 2026-11-30).
    - **4.2 Add a symbol → Pin to Red Zone**: keep a symbol on screen.
    - Each card's gate line reads **5M Permission: YES (TOS latch since h:mm AZ)** or **NO · reason**. This is the same latch as your TOS 5m study: once granted, it stays YES through a pullback until 2 bars close below VWAP with EMA9 under EMA20. The **V2 5M score n/6** above it is alignment only.
    - **Mode: Automatic / Manual**: switch between the automatic top 4 and your pins.
