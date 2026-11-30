@@ -5,7 +5,8 @@ namespace MomentumCommandCenterV2.API.BoringOvernight;
 /// PURPOSE: Which qualification rules apply (operator decision 2026-11-16).
 /// Full = original rules (5M permission YES and 5M structure BULLISH required).
 /// ReadyFinalHour = READY in the final regular hour: 5M permission/structure are informational notes; intraday data
-/// must still be fresh and present; the V2 end-of-day "Exit/SELL" (from 15:55 ET) is a note, not a stock signal.
+/// must still be fresh and present; the V2 end-of-day "Exit/SELL" (from 15:55 ET) is a note, not a stock signal; the 1M
+/// extension is a note, never a warning or a missing input (operator decision 2026-11-30).
 /// ReadyLate = READY in the late window (regular close to close + 60 min): only Daily data must be fresh; intraday
 /// 1M/5M, extension and volume checks are not evaluated after the close and are shown as notes.
 /// WHEN CALLED: Passed to <see cref="BoringOvernightEvaluator.Evaluate"/>.
@@ -151,13 +152,24 @@ public static class BoringOvernightEvaluator
                  r.OneMinuteState.Contains("BLOCK", StringComparison.OrdinalIgnoreCase))
             blockers.Add("1M state indicates SELL/GET OUT/BLOCK; do not qualify an entry.");
 
-        if (r.ExtensionAtr is null)
+        if (momentumRequired)
         {
-            if (late) notes.Add("1M extension not evaluated after the regular close.");
-            else missing.Add("extensionAtr");
+            if (r.ExtensionAtr is null) missing.Add("extensionAtr");
+            else if (r.ExtensionAtr.Value >= 2.0)
+                warnings.Add("1M extension is at or above the 2.0 ATR danger threshold.");
         }
-        else if (r.ExtensionAtr.Value >= 2.0)
-            warnings.Add("1M extension is at or above the 2.0 ATR danger threshold.");
+        else
+        {
+            // Operator decision 2026-11-30: the 1M extension (distance from session VWAP in 1-minute ATR units) is a note
+            // for Boring Overnight READY, never a gate. On a quiet afternoon the 1-minute ATR is tiny and the value swings
+            // (SBLK 2.80 -> 4.51 ATR in 4 minutes on 2026-11-30), so it said nothing about an overnight hold.
+            notes.Add(r.ExtensionAtr switch
+            {
+                null => late ? "1M extension not evaluated after the regular close." : "1M extension unavailable (informational).",
+                >= 2.0 => $"1M extension {r.ExtensionAtr.Value:0.00} ATR, at or above 2.0 (informational; not a Boring Overnight READY gate).",
+                _ => $"1M extension {r.ExtensionAtr.Value:0.00} ATR (informational)."
+            });
+        }
 
         if (r.CurrentVolumeVsAverage is null)
         {

@@ -95,7 +95,7 @@ public static class BoringOvernightReadyEvaluator
             var qualification = BoringOvernightEvaluator.Evaluate(request, qualificationMode);
             qualificationNotes.AddRange(qualification.Notes ?? Array.Empty<string>());
             var detail = qualification.Status == "READY"
-                ? "All qualification hard gates passed (price >= $5 and above SMA20, ADV20, overnight win rate and averages, data freshness, 1M not SELL). 5M momentum is informational."
+                ? "All qualification hard gates passed (price >= $5 and above SMA20, ADV20, overnight win rate and averages, data freshness, 1M not SELL). 5M momentum and the 1M extension are informational."
                 : string.Join(" ", qualification.Reasons);
             var state = qualification.Status switch
             {

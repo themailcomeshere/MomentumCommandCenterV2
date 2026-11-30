@@ -154,7 +154,8 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
 10. **Read the card label:**
     - **READY (SHADOW — not yet validated)**: every gate passes;
     - **· LIMIT UNTESTED**: the limit is your +0.5% heuristic, not a tested target;
-    - **WAITING FOR BUY WINDOW** (blue): outside the buy windows, and the only missing inputs are ones the live session fills (1-minute state, extension, volume, a live trade for the sell limit). Nothing is wrong; check again in the window;
+    - **WAITING FOR BUY WINDOW** (blue): outside the buy windows, and the only missing inputs are ones the live session fills (1-minute state, volume, a live trade for the sell limit). Nothing is wrong; check again in the window;
+    - **ℹ notes** under the gates (5M permission, 5M structure, **1M extension**) are information only and never stop READY (1M extension: operator decision 2026-11-30, because the 1-minute value swings within minutes on a quiet afternoon);
     - **NOT READY / BLOCKED / DATA?**: read the red or grey gates; the arrows (→) say what to do. **BLOCKED** always shows first (for example negative news you labelled MATERIAL_RISK). **DATA?** now means a real gap (for example missing history).
 11. **Act in Schwab:**
     - buy with a limit order;

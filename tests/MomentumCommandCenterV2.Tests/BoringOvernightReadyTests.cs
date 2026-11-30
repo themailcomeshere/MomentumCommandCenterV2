@@ -66,15 +66,35 @@ public sealed class BoringOvernightReadyTests
         Assert.NotEmpty(missing.RequiredActions);
     }
 
-    /// <summary>Qualification WATCH (extension at 2.5 ATR) is NOT_READY and the warning is shown.</summary>
+    /// <summary>Qualification WATCH (volume at 3.5x its average) is NOT_READY and the warning is shown.</summary>
     [Fact]
     public void QualificationWarningIsNotReady()
     {
         var snapshot = Snapshot(InWindow.AddMinutes(-2));
-        snapshot = snapshot with { EvaluationRequest = snapshot.EvaluationRequest with { ExtensionAtr = 2.5 } };
+        snapshot = snapshot with { EvaluationRequest = snapshot.EvaluationRequest with { CurrentVolumeVsAverage = 3.5 } };
         var result = BoringOvernightReadyEvaluator.Evaluate(Inputs() with { Snapshot = snapshot });
         Assert.Equal("NOT_READY", result.Status);
-        Assert.Contains(result.Warnings, w => w.Contains("2.0 ATR"));
+        Assert.Contains(result.Warnings, w => w.Contains("3x"));
+    }
+
+    /// <summary>
+    /// Operator decision 2026-11-30: the 1M extension is a note for Boring Overnight READY. 2.5 ATR (and a missing value)
+    /// no longer stops READY; the note shows the value. The Full qualification mode still warns. Synthetic data.
+    /// WHEN CALLED: By xUnit.
+    /// </summary>
+    [Theory]
+    [InlineData(2.5, "1M extension 2.50 ATR, at or above 2.0")]
+    [InlineData(null, "1M extension unavailable")]
+    public void ExtensionIsANoteNotAGate(double? extension, string note)
+    {
+        var snapshot = Snapshot(InWindow.AddMinutes(-2));
+        snapshot = snapshot with { EvaluationRequest = snapshot.EvaluationRequest with { ExtensionAtr = extension } };
+        var result = BoringOvernightReadyEvaluator.Evaluate(Inputs() with { Snapshot = snapshot });
+        Assert.Equal("READY", result.Status);
+        Assert.Contains(result.QualificationNotes!, n => n.StartsWith(note, StringComparison.Ordinal));
+
+        var full = BoringOvernightEvaluator.Evaluate(snapshot.EvaluationRequest);
+        Assert.NotEqual("READY", full.Status);
     }
 
     /// <summary>An excluded symbol is BLOCKED; an unreadable exclusion list is DATA?.</summary>
