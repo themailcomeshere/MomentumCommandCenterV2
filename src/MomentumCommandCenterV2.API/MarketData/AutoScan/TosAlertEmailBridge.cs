@@ -62,7 +62,16 @@ public sealed record TosAlertEmailMessage(string Id, DateTimeOffset ReceivedUtc,
 /// memory only (last 20) for the 2.a status line; email text is never stored on disk.
 /// WHEN CALLED: Created by <see cref="TosAlertEmailBridge.ProcessAsync"/>.
 /// </summary>
-public sealed record TosAlertEmailEntry(DateTimeOffset ReceivedUtc, string Subject, IReadOnlyList<string> Found, IReadOnlyList<string> Added, string Outcome);
+public sealed record TosAlertEmailEntry(
+    DateTimeOffset ReceivedUtc,
+    string Subject,
+    IReadOnlyList<string> Found,
+    IReadOnlyList<string> Added,
+    string Outcome,
+    IReadOnlyList<string>? Replaced = null,
+    int AlreadyScanned = 0,
+    int AlreadyListed = 0,
+    int Waiting = 0);
 
 /// <summary>
 /// TYPE: TosAlertEmailStatus
@@ -233,7 +242,7 @@ public sealed class TosAlertEmailBridge(TosAlertEmailOptions options, ITosAlertM
         {
             var mailbox = options.Configured ? MaskUser(options.Username) + " @ " + options.Host + "/" + options.Folder : "not set up";
             return new TosAlertEmailStatus(options.Enabled, options.Configured, mailbox, options.PollSeconds, _lastCheck, _lastError, _recent.ToList(),
-                "Provisional ticker patterns until a real TOS alert email is checked. Only today's emails are applied. Discovery only.");
+                "Reads the TOS subject 'New symbols: … were added to Scan D …'. Skips tickers MCC already scans; when the 25 places are full, the newest replaces the oldest email ticker MCC has evaluated (unflagged first). Typed symbols are never replaced. Only today's emails are applied. Discovery only.");
         }
     }
 
@@ -262,18 +271,24 @@ public sealed class TosAlertEmailBridge(TosAlertEmailOptions options, ITosAlertM
                 }
                 var found = TosAlertEmailParser.ExtractSymbols(m.Subject, m.Body, options.SymbolPattern);
                 var added = new List<string>();
-                var outcome = found.Count == 0 ? "NO_SYMBOL_FOUND" : "OK";
+                var replaced = new List<string>();
+                int alreadyScanned = 0, alreadyListed = 0, waiting = 0;
                 foreach (var symbol in found)
                 {
-                    var before = scan.GetAdded(nowUtc).Symbols.Any(s => s.Symbol == symbol);
-                    try
+                    var result = scan.AddFromEmail(symbol, nowUtc);
+                    switch (result.Outcome)
                     {
-                        scan.AddSymbol(symbol, nowUtc, "TOS_EMAIL");
-                        if (!before) { added.Add(symbol); addedNow.Add(symbol); }
+                        case "ADDED":
+                            added.Add(symbol); addedNow.Add(symbol);
+                            if (result.Replaced is not null) replaced.Add(result.Replaced);
+                            break;
+                        case "ALREADY_SCANNED": alreadyScanned++; break;
+                        case "ALREADY_LISTED": alreadyListed++; break;
+                        default: waiting++; break;
                     }
-                    catch (InvalidOperationException ex) { outcome = "LIST_FULL: " + ex.Message; break; }
                 }
-                entries.Add(new TosAlertEmailEntry(m.ReceivedUtc, subject, found, added, outcome));
+                var outcome = found.Count == 0 ? "NO_SYMBOL_FOUND" : added.Count > 0 ? "OK" : waiting > 0 ? "FULL_WAITING" : "NOTHING_NEW";
+                entries.Add(new TosAlertEmailEntry(m.ReceivedUtc, subject, found, added, outcome, replaced, alreadyScanned, alreadyListed, waiting));
             }
             await mailbox.MarkSeenAsync(messages.Select(m => m.Id).ToList(), ct);
             lock (_statusLock)

@@ -110,19 +110,100 @@ public sealed class TosAlertEmailBridgeTests : IDisposable
         Assert.False(bridge.Status().Configured);
     }
 
+    /// <summary>
+    /// PURPOSE: "Already scanned" means the latest run of this session fetched 5m bars for the symbol because a screener
+    /// listed it; an operator-only row, a symbol without bars, or another session's run does not count. WHEN CALLED: By xUnit.
+    /// </summary>
+    [Fact]
+    public void ScannedByScreeners_NeedsScreenerSourceBarsAndSameSession()
+    {
+        var today = AutoMomentumScanRules.EasternDate(Now);
+        var run = Run(Now.AddMinutes(-1), new[] { "AAA", "OPR" },
+            Candidate("AAA", false, "MOST_ACTIVE_VOLUME"), Candidate("OPR", false, AutoMomentumScanService.OperatorAddedSource), Candidate("NOB", false, "TOP_GAINER"));
+
+        Assert.True(AutoMomentumScanService.ScannedByScreeners(run, "aaa", today));
+        Assert.False(AutoMomentumScanService.ScannedByScreeners(run, "OPR", today));
+        Assert.False(AutoMomentumScanService.ScannedByScreeners(run, "NOB", today));
+        Assert.False(AutoMomentumScanService.ScannedByScreeners(run, "AAA", today.AddDays(1)));
+        Assert.False(AutoMomentumScanService.ScannedByScreeners(null, "AAA", today));
+    }
+
+    /// <summary>
+    /// PURPOSE: A full list gives up the oldest evaluated, unflagged email ticker first, then the oldest flagged one;
+    /// an email ticker no scan has evaluated yet is kept unless a typed add needs the place; typed symbols are never
+    /// chosen. WHEN CALLED: By xUnit.
+    /// </summary>
+    [Fact]
+    public void PickReplacement_OldestUnflaggedEvaluatedEmailTickerFirst()
+    {
+        var list = new List<AutoScanAddedSymbol>
+        {
+            new("TYPED", Now.AddMinutes(-30), "MANUAL"),
+            new("FLAG", Now.AddMinutes(-20), "TOS_EMAIL"),
+            new("OLD", Now.AddMinutes(-10), "TOS_EMAIL"),
+            new("NEWER", Now.AddMinutes(-8), "TOS_EMAIL"),
+            new("UNSEEN", Now.AddMinutes(-1), "TOS_EMAIL"),
+        };
+        var run = Run(Now.AddMinutes(-5), Array.Empty<string>(),
+            Candidate("TYPED", false, "OPERATOR_ADDED"), Candidate("FLAG", true, "OPERATOR_ADDED"),
+            Candidate("OLD", false, "OPERATOR_ADDED"), Candidate("NEWER", false, "OPERATOR_ADDED"));
+
+        Assert.Equal("OLD", AutoMomentumScanService.PickReplacement(list, run, Now, false)?.Symbol);
+        Assert.Equal("FLAG", AutoMomentumScanService.PickReplacement(list.Where(s => s.Symbol is not "OLD" and not "NEWER").ToList(), run, Now, false)?.Symbol);
+        var onlyUnseen = list.Where(s => s.Symbol is "TYPED" or "UNSEEN").ToList();
+        Assert.Null(AutoMomentumScanService.PickReplacement(onlyUnseen, run, Now, false));
+        Assert.Equal("UNSEEN", AutoMomentumScanService.PickReplacement(onlyUnseen, run, Now, true)?.Symbol);
+        Assert.Null(AutoMomentumScanService.PickReplacement(list.Where(s => s.Symbol == "TYPED").ToList(), run, Now, true));
+    }
+
+    /// <summary>
+    /// PURPOSE: With no scan yet, a full list of email tickers makes the next email ticker wait, while a typed add
+    /// still gets in by replacing the oldest email ticker; a list of only typed symbols refuses a typed add. WHEN CALLED: By xUnit.
+    /// </summary>
+    [Fact]
+    public void FullList_EmailWaits_TypedReplacesOldestEmail()
+    {
+        var scan = Scan();
+        for (var i = 0; i < AutoMomentumScanService.MaxAddedSymbols; i++)
+            Assert.Equal("ADDED", scan.AddFromEmail("E" + (char)('A' + i), Now.AddMinutes(-30 + i)).Outcome);
+
+        Assert.Equal("FULL_WAITING", scan.AddFromEmail("LATE", Now).Outcome);
+        Assert.Equal("ALREADY_LISTED", scan.AddFromEmail("EA", Now).Outcome);
+
+        var after = scan.AddSymbol("MINE", Now);
+        Assert.Equal(AutoMomentumScanService.MaxAddedSymbols, after.Symbols.Count);
+        Assert.DoesNotContain(after.Symbols, s => s.Symbol == "EA");
+        Assert.Contains(after.Symbols, s => s.Symbol == "MINE" && s.Source == "MANUAL");
+
+        var typedOnly = Scan(Path.Combine(_dir, "typed"));
+        for (var i = 0; i < AutoMomentumScanService.MaxAddedSymbols; i++) typedOnly.AddSymbol("T" + (char)('A' + i), Now);
+        Assert.Throws<InvalidOperationException>(() => typedOnly.AddSymbol("ONE", Now));
+    }
+
+    /// <summary>PURPOSE: A run with the given bar symbols and candidates. WHEN CALLED: By tests.</summary>
+    private static AutoScanRun Run(DateTimeOffset started, IReadOnlyList<string> barSymbols, params AutoScanCandidate[] candidates) =>
+        new("COMPLETED", null, started, started.AddSeconds(20), AutoMomentumScanRules.EasternDate(started), true, candidates.Length,
+            barSymbols.Count, candidates.Count(c => c.Flagged), "test", Array.Empty<AutoScanSourceStatus>(), candidates, "test", barSymbols);
+
+    /// <summary>PURPOSE: A minimal candidate row (synthetic). WHEN CALLED: By tests.</summary>
+    private static AutoScanCandidate Candidate(string symbol, bool flagged, string source) =>
+        new(new AutoScanUniverseRow(symbol, 10m, "iex_latest_trade", 1_000_000, 9.5m, "sip_delayed_daily", 5.26m, new[] { source }),
+            new AutoScanIndicators(0, null, null, null, null, null, null, null, null, null, null, null, null, null, 0),
+            Array.Empty<AutoScanScannerResult>(), Array.Empty<string>(), flagged ? 1 : 0, flagged, false, null);
+
     /// <summary>PURPOSE: Test options (synthetic login). WHEN CALLED: By tests.</summary>
     private static TosAlertEmailOptions Options() =>
         new(true, "imap.example.test", 993, true, "mcc.alerts@example.test", "secret", "INBOX", null, null, 45, null);
 
     /// <summary>PURPOSE: A scan service with blank Alpaca keys (no network) and a temporary folder. WHEN CALLED: By tests.</summary>
-    private AutoMomentumScanService Scan()
+    private AutoMomentumScanService Scan(string? dir = null)
     {
         var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["MarketData:Alpaca:ApiKey"] = "",
             ["MarketData:Alpaca:ApiSecret"] = ""
         }).Build();
-        return new AutoMomentumScanService(new AlpacaAutoScanClient(new HttpClient(), config), null!, NullLogger<AutoMomentumScanService>.Instance, _dir);
+        return new AutoMomentumScanService(new AlpacaAutoScanClient(new HttpClient(), config), null!, NullLogger<AutoMomentumScanService>.Instance, dir ?? _dir);
     }
 
     /// <summary>

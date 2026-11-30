@@ -38,7 +38,17 @@ public sealed record AutoScanRun(
     string PriorCloseSource,
     IReadOnlyList<AutoScanSourceStatus> Sources,
     IReadOnlyList<AutoScanCandidate> Candidates,
-    string Notes);
+    string Notes,
+    IReadOnlyList<string>? BarSymbols = null);
+
+/// <summary>
+/// TYPE: AutoScanEmailAddResult
+/// PURPOSE: What happened to one ticker from a TOS alert email: ADDED (Replaced = the email ticker it pushed out, if
+/// any), ALREADY_LISTED, ALREADY_SCANNED (MCC's own screeners already fetch its 5m bars), or FULL_WAITING (all 25 places
+/// hold symbols MCC has not evaluated yet, or that the operator typed).
+/// WHEN CALLED: Returned by <see cref="AutoMomentumScanService.AddFromEmail"/>.
+/// </summary>
+public sealed record AutoScanEmailAddResult(string Outcome, string? Replaced = null);
 
 /// <summary>
 /// TYPE: AutoScanComparison
@@ -140,9 +150,11 @@ public sealed class AutoMomentumScanService
     }
 
     /// <summary>
-    /// PURPOSE: Adds one symbol to today's list (no duplicate; at most <see cref="MaxAddedSymbols"/>). Throws
-    /// InvalidOperationException when the list is full.
-    /// WHEN CALLED: By POST /api/scanner/auto-momentum/added (source MANUAL) and the TOS alert email bridge (TOS_EMAIL).
+    /// PURPOSE: Adds one symbol to today's list (no duplicate; at most <see cref="MaxAddedSymbols"/>). When the list is
+    /// full, a typed (MANUAL) symbol replaces an email-added one (see <see cref="PickReplacement"/>, unevaluated ones
+    /// allowed as a last resort); typed symbols are never replaced. Throws InvalidOperationException when all places
+    /// hold typed symbols.
+    /// WHEN CALLED: By POST /api/scanner/auto-momentum/added (source MANUAL) and tests.
     /// </summary>
     public AutoScanAddedList AddSymbol(string symbol, DateTimeOffset nowUtc, string source = "MANUAL")
     {
@@ -151,12 +163,84 @@ public sealed class AutoMomentumScanService
         {
             var current = GetAdded(nowUtc);
             if (current.Symbols.Any(s => s.Symbol == ticker)) return current;
-            if (current.Symbols.Count >= MaxAddedSymbols)
-                throw new InvalidOperationException($"Today's added list is full ({MaxAddedSymbols} symbols). Remove one first.");
-            var next = current with { Symbols = current.Symbols.Append(new AutoScanAddedSymbol(ticker, nowUtc, source)).ToList() };
-            File.WriteAllText(_addedPath, JsonSerializer.Serialize(next, Json));
-            return next;
+            var symbols = current.Symbols.ToList();
+            if (symbols.Count >= MaxAddedSymbols)
+            {
+                var victim = PickReplacement(symbols, Latest, nowUtc, allowUnevaluated: true)
+                    ?? throw new InvalidOperationException($"Today's added list is full ({MaxAddedSymbols} typed symbols). Remove one first.");
+                symbols.Remove(victim);
+            }
+            return Save(current with { Symbols = symbols.Append(new AutoScanAddedSymbol(ticker, nowUtc, source)).ToList() });
         }
+    }
+
+    /// <summary>
+    /// PURPOSE: Adds one ticker from a TOS alert email (operator decision 2026-11-30, "skip known, keep newest"): skips it
+    /// when already listed or when MCC's own screeners already fetch its 5m bars; when the list is full, it replaces
+    /// the email-added ticker chosen by <see cref="PickReplacement"/>, or waits (FULL_WAITING) when none is replaceable.
+    /// WHEN CALLED: By the TOS alert email bridge for each ticker it reads.
+    /// </summary>
+    public AutoScanEmailAddResult AddFromEmail(string symbol, DateTimeOffset nowUtc)
+    {
+        var ticker = symbol.Trim().ToUpperInvariant();
+        lock (_addedLock)
+        {
+            var current = GetAdded(nowUtc);
+            if (current.Symbols.Any(s => s.Symbol == ticker)) return new("ALREADY_LISTED");
+            var latest = Latest;
+            if (ScannedByScreeners(latest, ticker, current.SessionDate)) return new("ALREADY_SCANNED");
+            var symbols = current.Symbols.ToList();
+            string? replaced = null;
+            if (symbols.Count >= MaxAddedSymbols)
+            {
+                var victim = PickReplacement(symbols, latest, nowUtc, allowUnevaluated: false);
+                if (victim is null) return new("FULL_WAITING");
+                symbols.Remove(victim);
+                replaced = victim.Symbol;
+            }
+            Save(current with { Symbols = symbols.Append(new AutoScanAddedSymbol(ticker, nowUtc, TosEmailSource)).ToList() });
+            return new("ADDED", replaced);
+        }
+    }
+
+    /// <summary>The added-list source for tickers from the TOS alert email bridge.</summary>
+    public const string TosEmailSource = "TOS_EMAIL";
+
+    /// <summary>
+    /// PURPOSE: True when the latest scan of this session fetched 5m bars for the symbol because a screener (not the
+    /// operator's added list) put it in the universe, so adding it would change nothing.
+    /// WHEN CALLED: By <see cref="AddFromEmail"/> and unit tests.
+    /// </summary>
+    public static bool ScannedByScreeners(AutoScanRun? run, string symbol, DateOnly sessionDate)
+    {
+        if (run?.BarSymbols is null || run.SessionDate != sessionDate || !run.BarSymbols.Contains(symbol, StringComparer.OrdinalIgnoreCase)) return false;
+        var candidate = run.Candidates.FirstOrDefault(c => string.Equals(c.Universe.Symbol, symbol, StringComparison.OrdinalIgnoreCase));
+        return candidate is not null && candidate.Universe.Sources.Any(s => s != OperatorAddedSource);
+    }
+
+    /// <summary>
+    /// PURPOSE: Chooses which email-added ticker leaves a full list. Only TOS_EMAIL entries added before now qualify, and
+    /// only once a scan that started after they were added has evaluated them; among those, the oldest one MCC did not
+    /// flag in that scan goes first, then the oldest flagged one. With <paramref name="allowUnevaluated"/> (a typed
+    /// add), the oldest unevaluated email ticker is the last resort. Typed symbols are never chosen. Null = none.
+    /// WHEN CALLED: By <see cref="AddSymbol"/>, <see cref="AddFromEmail"/> and unit tests.
+    /// </summary>
+    public static AutoScanAddedSymbol? PickReplacement(IReadOnlyList<AutoScanAddedSymbol> symbols, AutoScanRun? latest, DateTimeOffset nowUtc, bool allowUnevaluated)
+    {
+        var email = symbols.Where(s => s.Source == TosEmailSource && s.AddedAtUtc < nowUtc).OrderBy(s => s.AddedAtUtc).ToList();
+        AutoScanCandidate? Evaluated(AutoScanAddedSymbol s) => latest is not null && latest.StartedAtUtc >= s.AddedAtUtc
+            ? latest.Candidates.FirstOrDefault(c => string.Equals(c.Universe.Symbol, s.Symbol, StringComparison.OrdinalIgnoreCase))
+            : null;
+        return email.FirstOrDefault(s => Evaluated(s) is { Flagged: false })
+            ?? email.FirstOrDefault(s => Evaluated(s) is { Flagged: true })
+            ?? (allowUnevaluated ? email.FirstOrDefault() : null);
+    }
+
+    /// <summary>PURPOSE: Writes today's added list. WHEN CALLED: Inside the added-list lock.</summary>
+    private AutoScanAddedList Save(AutoScanAddedList list)
+    {
+        File.WriteAllText(_addedPath, JsonSerializer.Serialize(list, Json));
+        return list;
     }
 
     /// <summary>PURPOSE: Removes one symbol from today's list. WHEN CALLED: By DELETE /api/scanner/auto-momentum/added/{symbol}.</summary>
@@ -258,9 +342,12 @@ public sealed class AutoMomentumScanService
             }).ToList();
 
             // 3. 5m IEX bars for symbols whose live price is inside the widest scan price range ($3–$501).
-            // Operator-added symbols go first so the 150-symbol cap never drops them.
+            // Operator-added symbols go first so the 150-symbol cap never drops them. The rest follow by consolidated
+            // day volume (2026-11-30; was alphabetical, so a full added list cut the end of the alphabet).
             var barSymbols = rows.Where(r => r.LastPrice is >= 3m and <= 501m)
                 .OrderByDescending(r => r.Sources.Contains(OperatorAddedSource))
+                .ThenByDescending(r => r.ConsolidatedDayVolume ?? -1)
+                .ThenBy(r => r.Symbol, StringComparer.Ordinal)
                 .Select(r => r.Symbol).Take(150).ToArray();
             var bars = barSymbols.Length == 0
                 ? new Dictionary<string, List<AutoScanBar>>()
@@ -280,7 +367,7 @@ public sealed class AutoMomentumScanService
             var status = log.Any(s => !s.Ok) ? "COMPLETED_WITH_SOURCE_ERRORS" : "COMPLETED";
             return new AutoScanRun(status, regular ? null : "Outside the regular session: bars are from the last session, so results are stale.",
                 nowUtc, DateTimeOffset.UtcNow, sessionDate, regular, rows.Count, barSymbols.Length, candidates.Count(c => c.Flagged),
-                priorSource, log, candidates, Notes);
+                priorSource, log, candidates, Notes, barSymbols);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {

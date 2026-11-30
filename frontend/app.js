@@ -3125,9 +3125,23 @@ async function loadAutoScanAdded(){
  try{const r=await fetch("/api/scanner/auto-momentum/added",{cache:"no-store",headers:{Accept:"application/json"}});if(!r.ok)return;const body=await r.json();autoScanAdded=Array.isArray(body.symbols)?body.symbols:[];renderAutoScanAdded();if(latestAutoScan)renderAutoScan(latestAutoScan);}catch{/* MCC not reachable: keep the list */}
 }
 /// <summary>
-/// Shows the TOS alert email bridge state in 2.a: OFF (not set up), ON with the last check and the latest alert email
-/// (symbols added, or NO SYMBOL FOUND with its subject so the pattern can be fixed), or the mailbox error.
-/// Also refreshes the added chips so symbols added by email appear. Called on load and every 60 s.
+/// Describes what MCC did with one TOS alert email: tickers added (and the email tickers they replaced), how many
+/// MCC already scans, how many were already listed or could not get a place, or NO SYMBOL FOUND with the subject.
+/// Called by loadTosEmailStatus for the latest alert.
+/// </summary>
+function tosEmailOutcomeText(e){
+ if(e.outcome==="NO_SYMBOL_FOUND")return "NO SYMBOL FOUND in \""+e.subject+"\" (send this subject to Claude)";
+ const parts=[];
+ if(e.added?.length)parts.push("added "+e.added.join(", ")+(e.replaced?.length?" (replaced "+e.replaced.join(", ")+")":""));
+ if(e.alreadyScanned)parts.push(e.alreadyScanned+" already scanned by MCC");
+ if(e.alreadyListed)parts.push(e.alreadyListed+" already listed");
+ if(e.waiting)parts.push(e.waiting+" not added: all 25 places hold tickers MCC has not scanned yet, or typed ones");
+ return parts.length?parts.join(" · "):String(e.outcome||"").replace(/_/g," ").toLowerCase();
+}
+/// <summary>
+/// Shows the TOS alert email bridge state in 2.a: OFF (not set up), ON with the last check and the latest TOS alert
+/// (see tosEmailOutcomeText), or the mailbox error. Also refreshes the added chips so symbols added by email appear.
+/// Called on load, every 60 s and after Check email now.
 /// </summary>
 async function loadTosEmailStatus(){
  const node=$("tosEmailBridgeStatus"),button=$("tosEmailCheckNow");if(!node)return;
@@ -3138,8 +3152,10 @@ async function loadTosEmailStatus(){
   const s=await r.json();
   if(button)button.hidden=!s.configured;
   if(!s.configured){node.textContent="TOS alert email: OFF · not set up (MCC-Operator-Guide → TOS alert email bridge). Until then, add alert symbols with the box above.";node.className="muted";return;}
-  const latest=(s.recent||[])[0];
-  const latestText=latest?" · last alert "+autoScanAz(latest.receivedUtc)+": "+(latest.added?.length?"added "+latest.added.join(", "):latest.outcome==="NO_SYMBOL_FOUND"?"NO SYMBOL FOUND in \""+latest.subject+"\" (send this subject to Claude)":latest.found?.length?latest.found.join(", ")+" already listed":latest.outcome.replace(/_/g," ").toLowerCase()):" · no alert emails yet";
+  // The latest TOS alert (an email with tickers or a subject starting "Alert:"); other mail in the box (for example
+  // Google account notices) is skipped here so it never hides the last real alert.
+  const latest=(s.recent||[]).find(e=>(e.found||[]).length||/^alert:/i.test(e.subject||""));
+  const latestText=latest?" · last alert "+autoScanAz(latest.receivedUtc)+": "+tosEmailOutcomeText(latest):" · no TOS alert emails yet";
   node.textContent="TOS alert email: "+(s.lastError?"ERROR · "+s.lastError:"ON · checked "+(s.lastCheckUtc?autoScanAz(s.lastCheckUtc):"not yet")+" (every "+s.pollSeconds+" s)")+latestText;
   node.className=s.lastError?"tos-email-error":latest?.outcome==="NO_SYMBOL_FOUND"?"tos-email-warn":"tos-email-ok";
  }catch{/* MCC not reachable: keep the last text */}
