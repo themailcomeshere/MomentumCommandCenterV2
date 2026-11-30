@@ -4542,6 +4542,11 @@ details.optin-details[open]{padding-bottom:10px}
 .auto-scan-added{display:inline-flex;flex-wrap:wrap;gap:6px}
 .auto-scan-added-chip{font-size:11px;font-weight:800;padding:3px 8px;border-radius:999px;border:1px solid var(--yellow);background:rgba(242,203,118,.12);color:var(--yellow);cursor:pointer}
 .auto-scan-added-row td{opacity:.6}
+.auto-scan-added-chip.from-email{border-color:#83b8ff;background:rgba(131,184,255,.12);color:#9cc6ff}
+.tos-email-bridge{margin:0 0 6px}
+.tos-email-ok{color:var(--green)}
+.tos-email-warn{color:var(--yellow)}
+.tos-email-error{color:var(--red)}
 .auto-scan-added-row td:nth-child(2)::after{content:" · added";font-weight:600;font-size:10px;color:var(--yellow)}
 .auto-scan-chase-row td:nth-child(2){text-decoration:line-through dotted}
 

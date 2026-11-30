@@ -3114,8 +3114,8 @@ function autoScanNotFlaggedReason(c){
 function renderAutoScanAdded(){
  const host=$("autoScanAddedList");if(!host)return;
  host.replaceChildren(...autoScanAdded.map(s=>{
-  const b=document.createElement("button");b.type="button";b.className="auto-scan-added-chip";b.textContent=s.symbol+" ×";
-  b.title="Added "+autoScanAz(s.addedAtUtc)+". Click to remove it from today's scan.";
+  const b=document.createElement("button");b.type="button";b.className="auto-scan-added-chip"+(s.source==="TOS_EMAIL"?" from-email":"");b.textContent=(s.source==="TOS_EMAIL"?"✉ ":"")+s.symbol+" ×";
+  b.title=(s.source==="TOS_EMAIL"?"Added from a TOS alert email ":"Added by you ")+autoScanAz(s.addedAtUtc)+". Click to remove it from today's scan.";
   b.addEventListener("click",()=>void removeAutoScanSymbol(s.symbol));
   return b;
  }));
@@ -3124,6 +3124,34 @@ function renderAutoScanAdded(){
 async function loadAutoScanAdded(){
  try{const r=await fetch("/api/scanner/auto-momentum/added",{cache:"no-store",headers:{Accept:"application/json"}});if(!r.ok)return;const body=await r.json();autoScanAdded=Array.isArray(body.symbols)?body.symbols:[];renderAutoScanAdded();if(latestAutoScan)renderAutoScan(latestAutoScan);}catch{/* MCC not reachable: keep the list */}
 }
+/// <summary>
+/// Shows the TOS alert email bridge state in 2.a: OFF (not set up), ON with the last check and the latest alert email
+/// (symbols added, or NO SYMBOL FOUND with its subject so the pattern can be fixed), or the mailbox error.
+/// Also refreshes the added chips so symbols added by email appear. Called on load and every 60 s.
+/// </summary>
+async function loadTosEmailStatus(){
+ const node=$("tosEmailBridgeStatus"),button=$("tosEmailCheckNow");if(!node)return;
+ try{
+  const r=await fetch("/api/scanner/tos-alert-email/status",{cache:"no-store",headers:{Accept:"application/json"}});
+  if(r.status===404){node.textContent="TOS alert email: this MCC version has no email bridge. Restart MCC.";return;}
+  if(!r.ok)return;
+  const s=await r.json();
+  if(button)button.hidden=!s.configured;
+  if(!s.configured){node.textContent="TOS alert email: OFF · not set up (MCC-Operator-Guide → TOS alert email bridge). Until then, add alert symbols with the box above.";node.className="muted";return;}
+  const latest=(s.recent||[])[0];
+  const latestText=latest?" · last alert "+autoScanAz(latest.receivedUtc)+": "+(latest.added?.length?"added "+latest.added.join(", "):latest.outcome==="NO_SYMBOL_FOUND"?"NO SYMBOL FOUND in \""+latest.subject+"\" (send this subject to Claude)":latest.found?.length?latest.found.join(", ")+" already listed":latest.outcome.replace(/_/g," ").toLowerCase()):" · no alert emails yet";
+  node.textContent="TOS alert email: "+(s.lastError?"ERROR · "+s.lastError:"ON · checked "+(s.lastCheckUtc?autoScanAz(s.lastCheckUtc):"not yet")+" (every "+s.pollSeconds+" s)")+latestText;
+  node.className=s.lastError?"tos-email-error":latest?.outcome==="NO_SYMBOL_FOUND"?"tos-email-warn":"tos-email-ok";
+ }catch{/* MCC not reachable: keep the last text */}
+ await loadAutoScanAdded();
+}
+$("tosEmailCheckNow")?.addEventListener("click",async()=>{
+ const node=$("tosEmailBridgeStatus"),button=$("tosEmailCheckNow");
+ if(button)button.disabled=true;if(node)node.textContent="TOS alert email: checking the mailbox…";
+ try{const r=await fetch("/api/scanner/tos-alert-email/check-now",{method:"POST",headers:{Accept:"application/json"}});const body=await r.json().catch(()=>({}));if(!r.ok)throw new Error(body.error||("HTTP "+r.status));if(body.added?.length)void loadAutoScan(false);}
+ catch(error){if(node)node.textContent="TOS alert email: check failed · "+error.message;}
+ finally{if(button)button.disabled=false;await loadTosEmailStatus();}
+});
 /// <summary>Removes one added symbol. Called by its chip.</summary>
 async function removeAutoScanSymbol(symbol){
  const status=$("autoScanAddStatus");
@@ -3193,7 +3221,8 @@ $("autoScanFeedRedZone")?.addEventListener("click",()=>{
  applyAutoScanFeed();
 });
 $("scannerGroup")?.addEventListener("change",()=>applyAutoScanFeed());
-void loadAutoScanAdded();void loadAutoScan(false);void loadAutoScanComparison();
+void loadAutoScanAdded();void loadAutoScan(false);void loadAutoScanComparison();void loadTosEmailStatus();
+window.setInterval(()=>{if(document.visibilityState==="visible"&&$("mode")?.value!=="overnight")void loadTosEmailStatus();},60000);
 window.setInterval(()=>{if(document.visibilityState==="visible")void loadAutoScan(false);},60000);
 
 /// MODULE: Daily overnight-history export button (2026-11-16)

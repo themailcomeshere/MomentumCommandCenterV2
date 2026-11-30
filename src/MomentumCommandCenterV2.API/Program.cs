@@ -76,6 +76,12 @@ builder.Services.AddSingleton(sp => new AutoMomentumScanService(
     sp.GetRequiredService<MomentumCommandCenterV2.API.Watchlists.ExclusionWatchlistStore>(),
     sp.GetRequiredService<ILogger<AutoMomentumScanService>>()));
 builder.Services.AddHostedService<AutoMomentumScanWorker>();
+// TOS alert email bridge (2026-11-30): scan D alert emails add symbols to 2.a. Off unless MarketData:TosAlertEmail is set
+// up; the password lives in user secrets only.
+builder.Services.AddSingleton(sp => TosAlertEmailOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
+builder.Services.AddSingleton<ITosAlertMailbox>(sp => new ImapTosAlertMailbox(sp.GetRequiredService<TosAlertEmailOptions>()));
+builder.Services.AddSingleton<TosAlertEmailBridge>();
+builder.Services.AddHostedService<TosAlertEmailWorker>();
 // Header market chip (2026-11-16): SPY/QQQ trend from the live assessment + official event schedule. Awareness only.
 builder.Services.AddSingleton(sp => new MarketRegimeService(
     sp.GetRequiredService<LiveSymbolAssessmentService>(),
@@ -669,6 +675,17 @@ app.MapPost("/api/scanner/auto-momentum/added", async (AutoScanAddRequest reques
 })
 .WithSummary("Add one symbol (for example from a TOS scanner alert) to today's automatic scan, then scan")
 .WithDescription("The symbol joins the automatic-scan universe for the current Eastern session (tag ADDED) and is evaluated by the same five scans every run; it is flagged only when a scan passes on a fresh bar and it is not excluded. At most 25 per session; the list resets on a new date. Discovery only.");
+
+app.MapGet("/api/scanner/tos-alert-email/status", (TosAlertEmailBridge bridge) => Results.Ok(bridge.Status()))
+.WithSummary("TOS alert email bridge: on/off, last check, last error and recent alert emails (no password, no email body)");
+
+app.MapPost("/api/scanner/tos-alert-email/check-now", async (TosAlertEmailBridge bridge, CancellationToken ct) =>
+{
+    if (!bridge.Options.Configured) return Results.BadRequest(new { error = "The TOS alert email bridge is not set up (MarketData:TosAlertEmail in user secrets)." });
+    var added = await bridge.ProcessAsync(DateTimeOffset.UtcNow, ct);
+    return Results.Ok(new { added, status = bridge.Status() });
+})
+.WithSummary("TOS alert email bridge: check the mailbox now");
 
 app.MapDelete("/api/scanner/auto-momentum/added/{symbol}", (string symbol, AutoMomentumScanService scanService) =>
 {

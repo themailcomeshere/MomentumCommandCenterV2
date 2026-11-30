@@ -1,0 +1,149 @@
+using MomentumCommandCenterV2.API.MarketData.AutoScan;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
+using Xunit;
+
+namespace MomentumCommandCenterV2.Tests;
+
+/// <summary>
+/// TYPE: TosAlertEmailBridgeTests
+/// PURPOSE: Verifies the TOS alert email bridge: ticker extraction from plausible alert wordings (the real TOS format
+/// is not yet confirmed), removal alerts ignored, the custom pattern override, and a poll that adds today's symbols as
+/// TOS_EMAIL, skips older emails, marks every email read and records a mailbox error without throwing. All emails and
+/// symbols are synthetic test data; no network is used (Alpaca keys are blank, so the follow-up scan is NOT_CONFIGURED).
+/// WHEN CALLED: Run by xUnit during the test suite.
+/// </summary>
+public sealed class TosAlertEmailBridgeTests : IDisposable
+{
+    // 2026-11-30 (Monday) 10:00 ET = 15:00 UTC.
+    private static readonly DateTimeOffset Now = new(2026, 11, 30, 15, 0, 0, TimeSpan.Zero);
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "mcc-tos-email-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>PURPOSE: Deletes the temporary folder. WHEN CALLED: After each test.</summary>
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
+    }
+
+    /// <summary>PURPOSE: Each supported wording yields the added tickers and no alert/scan words. WHEN CALLED: By xUnit.</summary>
+    [Theory]
+    [InlineData("Alert: ABCD was added to D - MARKET MOVERS / DISCOVERY", "", "ABCD")]
+    [InlineData("thinkorswim alert", "Symbols added to scan D - MARKET MOVERS / DISCOVERY: ABCD, EFGH", "ABCD,EFGH")]
+    [InlineData("New symbols: BRK.B, XYZ", "", "BRK.B,XYZ")]
+    [InlineData("Scan alert", "ANET has been added to your scan results.", "ANET")]
+    public void ExtractSymbols_FindsAddedTickers(string subject, string body, string expected)
+    {
+        Assert.Equal(expected.Split(','), TosAlertEmailParser.ExtractSymbols(subject, body));
+    }
+
+    /// <summary>PURPOSE: A removal-only alert and text without a pattern give no symbols. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void ExtractSymbols_IgnoresRemovalsAndUnmatchedText()
+    {
+        Assert.Empty(TosAlertEmailParser.ExtractSymbols("Alert: ABCD was removed from D - MARKET MOVERS", ""));
+        Assert.Empty(TosAlertEmailParser.ExtractSymbols("Your weekly statement is ready", "Log in to view it."));
+    }
+
+    /// <summary>PURPOSE: A configured pattern with a named group "sym" replaces the built-in patterns. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void ExtractSymbols_UsesCustomPattern()
+    {
+        Assert.Equal(new[] { "QRST" }, TosAlertEmailParser.ExtractSymbols("[D] +QRST", "", @"\+(?<sym>[A-Z]{1,5})"));
+    }
+
+    /// <summary>
+    /// PURPOSE: A poll adds today's symbols with source TOS_EMAIL, skips an email from yesterday, marks all read, and a
+    /// symbol already listed is not counted again. WHEN CALLED: By xUnit.
+    /// </summary>
+    [Fact]
+    public async Task Process_AddsTodaysSymbols_SkipsOlder_MarksAllSeen()
+    {
+        var scan = Scan();
+        scan.AddSymbol("EFGH", Now, "MANUAL");
+        var mailbox = new FakeMailbox(new[]
+        {
+            new TosAlertEmailMessage("1", Now.AddMinutes(-5), "alerts@example.test", "Alert: ABCD was added to D - MARKET MOVERS / DISCOVERY", ""),
+            new TosAlertEmailMessage("2", Now.AddMinutes(-3), "alerts@example.test", "Alert: EFGH was added to D - MARKET MOVERS / DISCOVERY", ""),
+            new TosAlertEmailMessage("3", Now.AddDays(-1), "alerts@example.test", "Alert: OLDX was added to D - MARKET MOVERS / DISCOVERY", ""),
+            new TosAlertEmailMessage("4", Now.AddMinutes(-1), "alerts@example.test", "Unrelated message", "nothing here"),
+        });
+        var bridge = new TosAlertEmailBridge(Options(), mailbox, scan, NullLogger<TosAlertEmailBridge>.Instance);
+
+        var added = await bridge.ProcessAsync(Now, CancellationToken.None);
+
+        Assert.Equal(new[] { "ABCD" }, added);
+        var list = scan.GetAdded(Now).Symbols;
+        Assert.Equal("TOS_EMAIL", list.Single(s => s.Symbol == "ABCD").Source);
+        Assert.DoesNotContain(list, s => s.Symbol == "OLDX");
+        Assert.Equal(new[] { "1", "2", "3", "4" }, mailbox.Seen.OrderBy(x => x));
+        var status = bridge.Status();
+        Assert.Null(status.LastError);
+        Assert.Contains(status.Recent, e => e.Outcome == "SKIPPED_OLDER_THAN_TODAY");
+        Assert.Contains(status.Recent, e => e.Outcome == "NO_SYMBOL_FOUND" && e.Subject == "Unrelated message");
+        Assert.DoesNotContain("secret", status.Mailbox);
+    }
+
+    /// <summary>PURPOSE: A mailbox failure is recorded as LastError and does not throw. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public async Task Process_RecordsMailboxError()
+    {
+        var bridge = new TosAlertEmailBridge(Options(), new FakeMailbox(null), Scan(), NullLogger<TosAlertEmailBridge>.Instance);
+
+        var added = await bridge.ProcessAsync(Now, CancellationToken.None);
+
+        Assert.Empty(added);
+        Assert.Contains("login refused", bridge.Status().LastError);
+    }
+
+    /// <summary>PURPOSE: Without Enabled + login the bridge does nothing. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public async Task Process_NotConfigured_DoesNothing()
+    {
+        var options = Options() with { Enabled = false };
+        var mailbox = new FakeMailbox(Array.Empty<TosAlertEmailMessage>());
+        var bridge = new TosAlertEmailBridge(options, mailbox, Scan(), NullLogger<TosAlertEmailBridge>.Instance);
+
+        Assert.Empty(await bridge.ProcessAsync(Now, CancellationToken.None));
+        Assert.False(mailbox.Fetched);
+        Assert.False(bridge.Status().Configured);
+    }
+
+    /// <summary>PURPOSE: Test options (synthetic login). WHEN CALLED: By tests.</summary>
+    private static TosAlertEmailOptions Options() =>
+        new(true, "imap.example.test", 993, true, "mcc.alerts@example.test", "secret", "INBOX", null, null, 45, null);
+
+    /// <summary>PURPOSE: A scan service with blank Alpaca keys (no network) and a temporary folder. WHEN CALLED: By tests.</summary>
+    private AutoMomentumScanService Scan()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["MarketData:Alpaca:ApiKey"] = "",
+            ["MarketData:Alpaca:ApiSecret"] = ""
+        }).Build();
+        return new AutoMomentumScanService(new AlpacaAutoScanClient(new HttpClient(), config), null!, NullLogger<AutoMomentumScanService>.Instance, _dir);
+    }
+
+    /// <summary>
+    /// TYPE: FakeMailbox
+    /// PURPOSE: In-memory mailbox; null messages makes the fetch fail like a refused login.
+    /// WHEN CALLED: By the bridge under test.
+    /// </summary>
+    private sealed class FakeMailbox(IReadOnlyList<TosAlertEmailMessage>? messages) : ITosAlertMailbox
+    {
+        /// <summary>Ids marked read.</summary>
+        public List<string> Seen { get; } = new();
+
+        /// <summary>True once a fetch was attempted.</summary>
+        public bool Fetched { get; private set; }
+
+        /// <summary>PURPOSE: Returns the messages or throws. WHEN CALLED: By the bridge.</summary>
+        public Task<IReadOnlyList<TosAlertEmailMessage>> FetchUnreadAsync(CancellationToken ct)
+        {
+            Fetched = true;
+            return messages is null ? throw new InvalidOperationException("login refused") : Task.FromResult(messages);
+        }
+
+        /// <summary>PURPOSE: Records the ids. WHEN CALLED: By the bridge.</summary>
+        public Task MarkSeenAsync(IReadOnlyList<string> ids, CancellationToken ct) { Seen.AddRange(ids); return Task.CompletedTask; }
+    }
+}

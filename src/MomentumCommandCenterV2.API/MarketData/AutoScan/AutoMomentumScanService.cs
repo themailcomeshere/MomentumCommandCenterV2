@@ -59,10 +59,10 @@ public sealed record AutoScanComparison(
 /// <summary>
 /// TYPE: AutoScanAddedSymbol
 /// PURPOSE: One symbol the operator added to today's automatic-scan universe (for example from a Thinkorswim scanner
-/// alert), with when it was added.
+/// alert), with when it was added and how: MANUAL (the 2.a box) or TOS_EMAIL (the TOS alert email bridge).
 /// WHEN CALLED: Stored and returned by the added-symbol methods of <see cref="AutoMomentumScanService"/>.
 /// </summary>
-public sealed record AutoScanAddedSymbol(string Symbol, DateTimeOffset AddedAtUtc);
+public sealed record AutoScanAddedSymbol(string Symbol, DateTimeOffset AddedAtUtc, string Source = "MANUAL");
 
 /// <summary>
 /// TYPE: AutoScanAddedList
@@ -142,9 +142,9 @@ public sealed class AutoMomentumScanService
     /// <summary>
     /// PURPOSE: Adds one symbol to today's list (no duplicate; at most <see cref="MaxAddedSymbols"/>). Throws
     /// InvalidOperationException when the list is full.
-    /// WHEN CALLED: By POST /api/scanner/auto-momentum/added.
+    /// WHEN CALLED: By POST /api/scanner/auto-momentum/added (source MANUAL) and the TOS alert email bridge (TOS_EMAIL).
     /// </summary>
-    public AutoScanAddedList AddSymbol(string symbol, DateTimeOffset nowUtc)
+    public AutoScanAddedList AddSymbol(string symbol, DateTimeOffset nowUtc, string source = "MANUAL")
     {
         var ticker = symbol.Trim().ToUpperInvariant();
         lock (_addedLock)
@@ -153,7 +153,7 @@ public sealed class AutoMomentumScanService
             if (current.Symbols.Any(s => s.Symbol == ticker)) return current;
             if (current.Symbols.Count >= MaxAddedSymbols)
                 throw new InvalidOperationException($"Today's added list is full ({MaxAddedSymbols} symbols). Remove one first.");
-            var next = current with { Symbols = current.Symbols.Append(new AutoScanAddedSymbol(ticker, nowUtc)).ToList() };
+            var next = current with { Symbols = current.Symbols.Append(new AutoScanAddedSymbol(ticker, nowUtc, source)).ToList() };
             File.WriteAllText(_addedPath, JsonSerializer.Serialize(next, Json));
             return next;
         }

@@ -60,6 +60,10 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
      - Its **Day vol** is DATA? unless Alpaca's most-active or gainer lists include it, so scans that need day volume may show **?**.
      - Click its yellow chip (for example **ABCD ×**) to remove it. The list starts empty each trading day.
      - To put a stock straight into the Red Zone instead, use **4.2 Add a symbol → Pin to Red Zone**.
+   - **Automatic adds from TOS alert emails (added 2026-11-30, needs the one-time setup in "TOS alert email bridge" below):** MCC checks the alert mailbox every 45 s and adds each ticker it finds in today's scan D alert emails, exactly as if you had typed it in the box. Those chips show **✉** and are blue (for example **✉ ABCD ×**).
+     - The line under the box reads **TOS alert email: ON · checked … · last alert …: added ABCD**. **OFF** = not set up. **ERROR** = the mailbox login failed. **NO SYMBOL FOUND in "…"** = MCC could not read a ticker from that email; send that subject line to Claude.
+     - **Check email now** (next to that line, shown only once set up) checks at once.
+     - Emails from earlier days are marked read and ignored. MCC marks every email it reads as read.
 4. **2.b Import TOS CSV** (bar below 2.a):
    - After your TOS scans, export the TOS Watchlist and import it here.
    - This records the side-by-side comparison with 2.a; once per session is enough.
@@ -186,6 +190,31 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
 - When your scanner's rules fired over the past 2 years, the next night won about **53%**, not the 60–80% the 20-night columns show.
 - Treat each pick as a small edge, not a near-certainty.
 - Details: [Overnight-History-Findings-20261116.md](Research/Overnight-History-Findings-20261116.md).
+
+## TOS alert email bridge (one-time setup, added 2026-11-30)
+
+What it does: TOS emails you when scanner D (MARKET MOVERS / DISCOVERY) gains a stock. MCC reads that mailbox and adds the ticker to today's 2.a scan (INTRADAY MOMENTUM). It only adds symbols to the scan. It never places an order and never pins the Red Zone.
+
+1. **Make a mailbox only for TOS alerts** (recommended: a new Gmail account). MCC marks every unread email in it as read, so do not use your personal inbox.
+2. **Gmail app password:** in that Google account, turn on **2-Step Verification**, then open **App passwords** (`myaccount.google.com/apppasswords`) and create one named `MCC`. Copy the 16-letter password. Your normal Gmail password will not work over IMAP.
+3. **Thinkorswim (desktop):**
+   1. **Setup** (top right) → **Application Settings** → **Notifications**: put the new Gmail address in the email field and save.
+   2. **Scan** tab → open **D - MARKET MOVERS / DISCOVERY** → the scan menu (☰ at the right of the results) → **Alert when scan results change** → choose **Symbols added** and tick the email notification. Save.
+4. **Give MCC the login** (PowerShell, from any folder; run the lines one at a time; the password prompt keeps it out of your command history):
+
+   ```powershell
+   [Environment]::SetEnvironmentVariable("MarketData__TosAlertEmail__Username", "the-new-address@gmail.com", "User")
+   ```
+   ```powershell
+   $p = Read-Host "Gmail app password"; [Environment]::SetEnvironmentVariable("MarketData__TosAlertEmail__Password", $p.Replace(" ", ""), "User"); Remove-Variable p
+   ```
+   ```powershell
+   [Environment]::SetEnvironmentVariable("MarketData__TosAlertEmail__Enabled", "true", "User")
+   ```
+   Change the address in the first line to yours. The defaults are Gmail IMAP (`imap.gmail.com`, port 993), folder INBOX, and checks every 45 s. To turn it off later, set `Enabled` to `false`.
+5. **Close every PowerShell window, open a new one**, then from `D:\source\repos\MomentumCommandCenterV2`: `.\scripts\MCC.ps1 stop`, `.\scripts\Get-Latest-And-Test.ps1`, `.\scripts\MCC.ps1 start`. MCC reads these settings only when it starts.
+6. **Check it (WORKSPACE = INTRADAY MOMENTUM, panel 2.a):** the line under **Add a symbol (TOS alert)** reads **TOS alert email: ON · checked …**. If it reads **ERROR**, the address or the app password is wrong; repeat step 4 and 5.
+7. **First real alert:** when the next scan D alert email arrives, the line shows **added XYZ** and a blue **✉ XYZ ×** chip appears. If it shows **NO SYMBOL FOUND in "…"**, copy that email's subject and body text to Claude so the ticker pattern can be fixed. Until a real alert email has been checked, the ticker patterns are provisional.
 
 ## Weekly
 
