@@ -170,10 +170,21 @@ public sealed class BoringOvernightReadyService(
             return; // SIP history cannot be fetched; the sell-limit gates will report it.
         var existing = await new BoringOvernightSellWindowHistoryService(barStore)
             .GetHistoryAsync(symbol, "Alpaca", "sip", nowUtc - AlpacaDailyMarketDataClient.SipDelay, ct);
-        if (!existing.Windows.Any(w => w.SellSessionDate == latestCompleted && w.ObservedIntervalCount > 0))
+        if (NeedsSellWindowCapture(existing, latestCompleted))
             await new BoringOvernightSellWindowHistoryService(barStore).CaptureHistoryAsync(alpaca, symbol, "sip", nowUtc, ct);
         CapturedThrough[symbol] = latestCompleted;
     }
+
+    /// <summary>
+    /// METHOD: NeedsSellWindowCapture
+    /// PURPOSE: True when the stored SIP history lacks the latest completed sell window or any of the 40 windows is
+    /// incomplete. Fixed 2026-11-30: the old check looked only at the latest window, which the 20-pair close/open capture
+    /// already fills with SIP 1m bars, so the 40-window backfill never ran (SBLK and CTRI had 21/40).
+    /// WHEN CALLED: By EnsureSellWindowHistoryAsync, at most once per symbol per completed sell session per process.
+    /// </summary>
+    public static bool NeedsSellWindowCapture(BoringOvernightSellWindowHistoryResult existing, DateOnly latestCompleted) =>
+        !existing.AllWindowsComplete ||
+        !existing.Windows.Any(w => w.SellSessionDate == latestCompleted && w.ObservedIntervalCount > 0);
 }
 
 /// <summary>
