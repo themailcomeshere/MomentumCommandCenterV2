@@ -21,9 +21,11 @@ public sealed class AutoScanPhasesTests
     [Theory]
     [InlineData(-1, AutoScanPhases.Closed)]
     [InlineData(0, AutoScanPhases.OpeningDrive)]
-    [InlineData(89, AutoScanPhases.OpeningDrive)]
-    [InlineData(90, AutoScanPhases.MiddayPullback)]
-    [InlineData(210, AutoScanPhases.AfternoonBreakout)]
+    [InlineData(59, AutoScanPhases.OpeningDrive)]
+    [InlineData(60, AutoScanPhases.MiddayPullback)]
+    [InlineData(179, AutoScanPhases.MiddayPullback)]
+    [InlineData(180, AutoScanPhases.ThinAfternoon)]
+    [InlineData(329, AutoScanPhases.ThinAfternoon)]
     [InlineData(330, AutoScanPhases.OvernightWindow)]
     [InlineData(390, AutoScanPhases.Closed)]
     [InlineData(4 * 24 * 60 + 60, AutoScanPhases.Closed)]   // Saturday 10:30 ET
@@ -39,9 +41,9 @@ public sealed class AutoScanPhasesTests
         var summer = AutoScanPhases.For(new DateTimeOffset(2026, 7, 1, 13, 45, 0, TimeSpan.Zero));
         Assert.Equal(AutoScanPhases.OpeningDrive, summer.Code);
         Assert.Equal(new DateTimeOffset(2026, 7, 1, 13, 30, 0, TimeSpan.Zero), summer.StartUtc);
-        Assert.Equal(new DateTimeOffset(2026, 7, 1, 15, 0, 0, TimeSpan.Zero), summer.EndUtc);
+        Assert.Equal(new DateTimeOffset(2026, 7, 1, 14, 30, 0, TimeSpan.Zero), summer.EndUtc);
         var winter = AutoScanPhases.For(Open.AddMinutes(100));
-        Assert.Equal(Open.AddMinutes(90), winter.StartUtc);
+        Assert.Equal(Open.AddMinutes(60), winter.StartUtc);
     }
 
     /// <summary>
@@ -60,7 +62,8 @@ public sealed class AutoScanPhasesTests
         {
             Line(Open.AddMinutes(10), Session, null, ("AAA", 4m), ("BBB", 2m)),
             Line(Open.AddMinutes(40), Session, AutoScanPhases.OpeningDrive, ("AAA", 9m), ("BBB", null)),
-            Line(Open.AddMinutes(60), Session, AutoScanPhases.OpeningDrive, ("AAA", 6m)),
+            Line(Open.AddMinutes(50), Session, AutoScanPhases.OpeningDrive, ("AAA", 6m)),
+            Line(Open.AddMinutes(70), Session, AutoScanPhases.OpeningDrive, ("EEE", 15m)),            // stale label, midday by time: not a leader
             Line(Open.AddMinutes(100), Session, null, ("CCC", 20m)),                                  // midday by time: not a leader
             Line(Open.AddMinutes(-1440 + 10), Session.AddDays(-1), AutoScanPhases.OpeningDrive, ("DDD", 30m)), // yesterday
         };

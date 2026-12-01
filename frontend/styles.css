@@ -4591,7 +4591,7 @@ body.boring-overnight-mode .intraday-optional-tag{display:none}
 .phase-chip{display:inline-block;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font-weight:800;font-size:11px;line-height:1.4;color:var(--text);cursor:help}
 .phase-chip.phase-opening-drive{border-color:#ff7a45;color:#ffa07a;background:rgba(255,122,69,.14)}
 .phase-chip.phase-midday-pullback{border-color:#83b8ff;color:#a9cbff;background:rgba(131,184,255,.14)}
-.phase-chip.phase-afternoon-breakout{border-color:#58d68d;color:#58d68d;background:rgba(88,214,141,.12)}
+.phase-chip.phase-thin-afternoon{border-color:#9aa4b2;color:#c3cad4;background:rgba(154,164,178,.12)}
 .phase-chip.phase-overnight-window{border-color:#b993ff;color:#cdb2ff;background:rgba(185,147,255,.14)}
 .auto-scan-leaders{margin:0 0 8px}
 .auto-scan-leaders>summary{cursor:pointer;font-weight:800;font-size:13px}

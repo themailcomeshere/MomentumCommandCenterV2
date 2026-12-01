@@ -18,14 +18,14 @@ The aim is to stop chasing *and* stop staring at un-tradeable names. The scans s
 
 | Phase | ET | AZ (standard time, Nov–Mar) | AZ (daylight time, Mar–Nov) | What to look for | Scans that fit |
 |---|---|---|---|---|---|
-| **Opening drive** | 09:30–11:00 | 07:30–09:00 | 06:30–08:00 | Fresh movers with volume. Extension is still small because VWAP is close to price. | D, 1, 2A |
-| **Midday pullback** | 11:00–13:00 | 09:00–11:00 | 08:00–10:00 | **Morning leaders** that have come back to VWAP (within 2.0 ATR, the READY block's own measure) and start up again. | Morning leaders list, 2B, Pivot (VWAP reclaim) |
-| **Afternoon breakout** | 13:00–15:00 | 11:00–13:00 | 10:00–12:00 | Leaders breaking out of a midday base to new highs. D only for movers that are new today. | Pivot, 2A (20-bar breakout), 2B |
+| **Opening drive** | 09:30–10:30 | 07:30–08:30 | 06:30–07:30 | Fresh movers with volume. Extension is still small because VWAP is close to price. | D, 1, 2A |
+| **Midday pullback** | 10:30–12:30 | 08:30–10:30 | 07:30–09:30 | **Morning leaders** that have come back to VWAP (within 2.0 ATR, the READY block's own measure) and start up again. | Morning leaders list, 2B, Pivot (VWAP reclaim) |
+| **Thin afternoon** (was "Afternoon breakout") | 12:30–15:00 | 10:30–13:00 | 09:30–12:00 | Lowest volume of the day; new 5m-scan names appear but the block withholds most. Wait for volume. | Pivot, 2A, 2B |
 | **Overnight window** | 15:00–16:00 | 13:00–14:00 | 12:00–13:00 | Switch to BORING OVERNIGHT (its own buy window and READY). | Boring Overnight pipeline |
 
 Arizona has no daylight saving time, so the AZ times move by an hour in March and November. MCC computes phases in America/New_York and shows them in America/Phoenix.
 
-**The 11:00 and 13:00 ET breakpoints are a hypothesis**, not a measured fact. They follow the common intraday U-shape of volume (heavy at the open and close, light at midday). Data not found in sources for MCC-specific breakpoints. They must be checked against the logged phases (step 4) before any scan is gated by phase.
+**Breakpoints moved 2026-12-01 to 10:30 / 12:30 ET after the Timeframe analysis below (operator: "Yes, move them"). The original 11:00 and 13:00 ET breakpoints were a hypothesis**, not a measured fact. They follow the common intraday U-shape of volume (heavy at the open and close, light at midday). Data not found in sources for MCC-specific breakpoints. They must be checked against the logged phases (step 4) before any scan is gated by phase.
 
 ## Changes, in order
 
@@ -172,7 +172,7 @@ Discovery ends about 10:30 ET, not 11:00. A dry spell runs 10:30–12:30 ET. A s
 - The "new flags" table has 5 sessions, the signal table 3. Both come from a short, mostly rising period.
 - The scan log starts at MCC start-up each day, so the first bucket includes a one-off flood.
 - Not analysed: day type. Early-close days (the data excludes 11-27) compress the whole clock; FOMC/CPI days (in `macro-events.json`) likely shift the profile; Monday/Friday effects are unknown. The phase clock ignores holidays and early closes.
-- Nothing was changed in MCC. Phases stay at 11:00 / 13:00 / 15:00 ET until the operator decides.
+- Applied 2026-12-01 after the operator's decision: phases are now 10:30 / 12:30 / 15:00 ET.
 
 ## What does not change
 

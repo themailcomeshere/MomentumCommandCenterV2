@@ -3126,7 +3126,7 @@ function autoScanPhaseFeedOn(){try{return localStorage.getItem(AUTO_SCAN_PHASE_F
 function autoScanPhaseFeedLeaders(run){
  const out=new Map();
  if(!autoScanPhaseFeedOn())return out;
- if(!["MIDDAY_PULLBACK","AFTERNOON_BREAKOUT"].includes(run?.phase?.code))return out;
+ if(!["MIDDAY_PULLBACK","THIN_AFTERNOON"].includes(run?.phase?.code))return out;
  for(const l of (run?.morningLeaders||[]))if(l.status==="BACK IN RANGE"&&l.extensionAtr!=null)out.set(String(l.symbol).toUpperCase(),l);
  return out;
 }
@@ -3135,7 +3135,7 @@ function syncPhaseFeedButton(){
  const button=$("autoScanPhaseFeed");if(!button)return;
  const on=autoScanPhaseFeedOn();
  button.textContent=on?"Phase-aware: ON":"Phase-aware: OFF";button.setAttribute("aria-pressed",String(on));
- button.title=on?"With Feed Red Zone ON, from 09:00 AZ (standard time) Morning leaders that are BACK IN RANGE (above VWAP, under 2.00 ATR on 1m) take the first Red Zone places, even if no scan flags them now. Unproven: on 2026-12-01 they did about as well as EXTENDED leaders (Master-To-Do §2b).":"Off: the Red Zone keeps the plain 2.a order. Turn on to put BACK IN RANGE Morning leaders first from 09:00 AZ (needs Feed Red Zone ON). Unproven; display order only.";
+ button.title=on?"With Feed Red Zone ON, from 08:30 AZ (standard time) until 13:00 AZ Morning leaders that are BACK IN RANGE (above VWAP, under 2.00 ATR on 1m) take the first Red Zone places, even if no scan flags them now. Unproven: on 2026-12-01 they did about as well as EXTENDED leaders (Master-To-Do §2b).":"Off: the Red Zone keeps the plain 2.a order. Turn on to put BACK IN RANGE Morning leaders first from 08:30 AZ (needs Feed Red Zone ON). Unproven; display order only.";
 }
 /// <summary>Points the Red Zone at the automatic scan or back. Called by the Feed Red Zone button and after each scan.</summary>
 function applyAutoScanFeed(){
@@ -3222,7 +3222,7 @@ function renderAutoScanPhase(run){
  node.hidden=false;
  const chip=document.createElement("span");chip.className="phase-chip phase-"+String(p.code||"").toLowerCase().replace(/_/g,"-");chip.textContent=String(p.name||p.code).toUpperCase();
  const when=p.startUtc&&p.endUtc?" "+autoScanAzShort(p.startUtc)+"–"+autoScanAzShort(p.endUtc)+" AZ":"";
- chip.title="Phase breakpoints 11:00, 13:00 and 15:00 ET are a hypothesis (volume U-shape), not measured. Each scan-log line records the phase.";
+ chip.title="Phase breakpoints 10:30, 12:30 and 15:00 ET (08:30, 10:30 and 13:00 AZ in standard time) come from a 2026-12-01 analysis of volume, new flags and signals (moderate evidence; docs/Engineering/Intraday-Phase-Plan-20261201.md). Each scan-log line records the phase.";
  node.replaceChildren("Phase: ",chip,when+" · "+(p.focus||""));
 }
 /// <summary>

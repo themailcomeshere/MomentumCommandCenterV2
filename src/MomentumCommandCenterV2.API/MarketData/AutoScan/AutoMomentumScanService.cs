@@ -644,8 +644,8 @@ public sealed class AutoMomentumScanService
 
     private const string Notes =
         "Discovery only, not READY or an order instruction. Thresholds are the operator's TOS scans as written (docs/Scanners). " +
-        "Universe = Alpaca most-actives (volume, trades; top 100 each) + top 50 gainers + symbols the operator added today (ADDED; their day volume is DATA? unless a screener lists them) + today's Morning leaders (LEADER: flagged 09:30–11:00 ET, top 20 by peak % from open): other stocks are not scanned. " +
-        "Morning leader distance = (1m close − session VWAP) ÷ SMA(true range, 14) on IEX 1m bars, the READY 1M extension formula; display only. Phase breakpoints (11:00, 13:00, 15:00 ET) are a hypothesis. " +
+        "Universe = Alpaca most-actives (volume, trades; top 100 each) + top 50 gainers + symbols the operator added today (ADDED; their day volume is DATA? unless a screener lists them) + today's Morning leaders (LEADER: flagged 09:30–10:30 ET, top 20 by peak % from open): other stocks are not scanned. " +
+        "Morning leader distance = (1m close − session VWAP) ÷ SMA(true range, 14) on IEX 1m bars, the READY 1M extension formula; display only. Phase breakpoints (10:30, 12:30, 15:00 ET) come from a 2026-12-01 analysis of 3–20 sessions (moderate evidence)." +
         "Day volume is consolidated (screener); bar volume conditions use IEX 5m bars and are approximate (IEX_VOLUME_APPROX). " +
         "Only completed 5m bars are used; Thinkorswim also evaluates the forming bar. All five scans use 5m bars (Scanner 1 confirmed by the operator 2026-11-16).";
 }

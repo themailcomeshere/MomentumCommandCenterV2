@@ -46,14 +46,17 @@ public sealed record AutoScanMorningLeader(
 /// <summary>
 /// TYPE: AutoScanPhases
 /// PURPOSE: Intraday phase clock and the Morning leaders book (operator request 2026-12-01). Phases in America/New_York:
-/// OPENING_DRIVE 09:30–11:00, MIDDAY_PULLBACK 11:00–13:00, AFTERNOON_BREAKOUT 13:00–15:00, OVERNIGHT_WINDOW 15:00–16:00,
-/// otherwise CLOSED (weekends included; exchange holidays are not known here).
+/// OPENING_DRIVE 09:30–10:30, MIDDAY_PULLBACK 10:30–12:30, THIN_AFTERNOON 12:30–15:00, OVERNIGHT_WINDOW 15:00–16:00,
+/// otherwise CLOSED (weekends included; exchange holidays and early closes are not known here). Breakpoints moved from
+/// 11:00 / 13:00 to 10:30 / 12:30 on 2026-12-01 (operator decision after the timeframe analysis in
+/// docs/Engineering/Intraday-Phase-Plan-20261201.md); the afternoon phase was AFTERNOON_BREAKOUT before that, and scan-log
+/// lines written earlier that day keep the old codes and boundaries.
 /// WHEN CALLED: By <see cref="AutoMomentumScanService.RunAsync"/> and unit tests.
 /// </summary>
 public static class AutoScanPhases
 {
     /// <summary>Phase codes.</summary>
-    public const string OpeningDrive = "OPENING_DRIVE", MiddayPullback = "MIDDAY_PULLBACK", AfternoonBreakout = "AFTERNOON_BREAKOUT",
+    public const string OpeningDrive = "OPENING_DRIVE", MiddayPullback = "MIDDAY_PULLBACK", ThinAfternoon = "THIN_AFTERNOON",
         OvernightWindow = "OVERNIGHT_WINDOW", Closed = "CLOSED";
 
     /// <summary>Most Morning leaders kept in the bar request and shown.</summary>
@@ -69,9 +72,9 @@ public static class AutoScanPhases
 
     private static readonly (string Code, string Name, string Focus, TimeSpan Start, TimeSpan End)[] Windows =
     {
-        (OpeningDrive, "Opening drive", "Fresh movers with volume (D, 1, 2A). Morning leaders are collected now.", new(9, 30, 0), new(11, 0, 0)),
-        (MiddayPullback, "Midday pullback", "Morning leaders back within 2.0 ATR of VWAP that start up again (2B, Pivot reclaim).", new(11, 0, 0), new(13, 0, 0)),
-        (AfternoonBreakout, "Afternoon breakout", "Leaders breaking a midday base to new highs (Pivot, 2A, 2B); D only for new movers.", new(13, 0, 0), new(15, 0, 0)),
+        (OpeningDrive, "Opening drive", "Discovery: fresh movers with volume (D, 1, 2A). Morning leaders are collected now.", new(9, 30, 0), new(10, 30, 0)),
+        (MiddayPullback, "Midday pullback", "Entry window: leaders back within 2.0 ATR of VWAP that start up again (2B, Pivot reclaim); most READY signals happen here.", new(10, 30, 0), new(12, 30, 0)),
+        (ThinAfternoon, "Thin afternoon", "Lowest volume of the day: new 5m-scan names appear, but the entry block withholds most. Wait for volume.", new(12, 30, 0), new(15, 0, 0)),
         (OvernightWindow, "Overnight window", "Switch to BORING OVERNIGHT for its buy window.", new(15, 0, 0), new(16, 0, 0)),
     };
 
@@ -95,8 +98,9 @@ public static class AutoScanPhases
 
     /// <summary>
     /// PURPOSE: Rebuilds today's leaders book from the scan log: every symbol flagged on a line of
-    /// <paramref name="sessionDate"/> written in the opening drive (the line's phase, or its time for lines written before
-    /// 2026-12-01), with the % from open logged in its Hot record when present.
+    /// <paramref name="sessionDate"/> written in the opening drive of the CURRENT clock (by the line's time, not its stored
+    /// phase label, so the rebuild follows the breakpoints in force now), with the % from open logged in its Hot record
+    /// when present.
     /// WHEN CALLED: Once per session (first run, or after an MCC restart) by AutoMomentumScanService.
     /// </summary>
     public static Dictionary<string, AutoScanLeaderSeed> FromLog(IEnumerable<AutoScanLogEntry> entries, DateOnly sessionDate)
@@ -104,7 +108,7 @@ public static class AutoScanPhases
         var book = new Dictionary<string, AutoScanLeaderSeed>(StringComparer.OrdinalIgnoreCase);
         foreach (var e in entries.Where(e => e.SessionDate == sessionDate).OrderBy(e => e.CompletedAtUtc))
         {
-            if ((e.Phase ?? For(e.CompletedAtUtc).Code) != OpeningDrive) continue;
+            if (For(e.CompletedAtUtc).Code != OpeningDrive) continue;
             Absorb(book, e.Flagged.Select(s => (s, e.FlaggedHot is not null && e.FlaggedHot.TryGetValue(s, out var h) ? h.FromOpen : null)), e.CompletedAtUtc);
         }
         return book;
@@ -208,11 +212,11 @@ public static class AutoScanPhases
     /// WHEN CALLED: By AutoMomentumScanService when the phase is not after the opening drive.
     /// </summary>
     public static AutoScanMorningLeader Unmeasured(AutoScanLeaderSeed seed, string phaseCode) => phaseCode == OpeningDrive
-        ? new(seed.Symbol, seed.FirstFlaggedUtc, seed.PeakFromOpen, "FORMING", "Opening drive: the list is still forming; distances start at 11:00 ET.", null, null, null, null, null, 0)
+        ? new(seed.Symbol, seed.FirstFlaggedUtc, seed.PeakFromOpen, "FORMING", "Opening drive: the list is still forming; distances start at 10:30 ET.", null, null, null, null, null, 0)
         : new(seed.Symbol, seed.FirstFlaggedUtc, seed.PeakFromOpen, "NOT MEASURED", "Outside the regular session.", null, null, null, null, null, 0);
 
     /// <summary>PURPOSE: True for the phases in which leaders are measured. WHEN CALLED: Each scan run.</summary>
-    public static bool MeasuresLeaders(string phaseCode) => phaseCode is MiddayPullback or AfternoonBreakout or OvernightWindow;
+    public static bool MeasuresLeaders(string phaseCode) => phaseCode is MiddayPullback or ThinAfternoon or OvernightWindow;
 
     /// <summary>PURPOSE: The UTC instant of an Eastern wall-clock time on a date. WHEN CALLED: By <see cref="For"/> and the 1m request start.</summary>
     public static DateTimeOffset EasternUtc(DateTime easternDate, TimeSpan time)

@@ -56,19 +56,19 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
    - **Hot** column (added 2026-11-30): a provisional 0–100 "how exciting" score, **🔥 Hot 70+** (orange), **Hot 40–69** (yellow, WARM), **Hot under 40** (blue, COOL), **Hot DATA?** (fewer than two inputs known). Hover the chip to see its four inputs: 5m RVOL (IEX, approximate), % move from the open, % change, and day volume. An unknown input shows DATA? and is left out, not counted as zero. **It is shown only:** it does not change the 2.a order, which 4 go to the Red Zone, or any state. It also ignores CHASE: a stock up 200% and fading can still read Hot 75, so read it with the CHASE tag. Each Red Zone card shows the same chip next to its rank (DATA? when the symbol is not in the latest 2.a scan, for example from a TOS import).
    - Click **Feed Red Zone** to send the top 4 to the Red Zone.
    - **Phase line (added 2026-12-01)**, under the status line:
-     - **OPENING DRIVE** 07:30–09:00 AZ (fresh movers);
-     - **MIDDAY PULLBACK** 09:00–11:00 AZ (leaders back near VWAP);
-     - **AFTERNOON BREAKOUT** 11:00–13:00 AZ (leaders breaking out again);
+     - **OPENING DRIVE** 07:30–08:30 AZ (fresh movers);
+     - **MIDDAY PULLBACK** 08:30–10:30 AZ (leaders back near VWAP);
+     - **THIN AFTERNOON** 10:30–13:00 AZ (lowest volume; the entry block withholds most);
      - **OVERNIGHT WINDOW** 13:00–14:00 AZ (switch to BORING OVERNIGHT).
 
      These are standard-time AZ hours; in daylight time (March–November) subtract one hour. The breakpoints are a hypothesis. Plan: `docs/Engineering/Intraday-Phase-Plan-20261201.md`.
    - **Morning leaders (added 2026-12-01)**, the drop-down under the phase line:
      - **What it lists:** up to 20 stocks 2.a flagged in the opening drive, biggest % move from the open first. MCC keeps scanning them all day; they carry the **LEADER** tag in the table.
-     - **Distance (ATR):** from 09:00 AZ (standard time), each one's 1m distance from VWAP in ATR. This is the same measure as the 2.00 EXECUTION READY entry block.
+     - **Distance (ATR):** from 08:30 AZ (standard time), each one's 1m distance from VWAP in ATR. This is the same measure as the 2.00 EXECUTION READY entry block.
      - **Distance (Daily ATR):** the same distance in Daily ATR (14 completed sessions before today). It stays level through the day, while the 1m ATR shrinks at midday. For reference only: no threshold is decided, and the status and the 2.00 block still use the 1m distance. DATA? (shown as —) when fewer than 15 completed Daily sessions exist.
      - **Statuses:** **BACK IN RANGE** (green) = above VWAP and under 2.00. **EXTENDED** = 2.00 or more (READY would be withheld). **BELOW VWAP**. **DATA?** = no recent IEX 1m bar; hover the chip for the reason.
      - **Phase-aware button (added 2026-12-01, default OFF),** next to **Feed Red Zone**:
-       - **What it does:** with **Feed Red Zone: ON** and **Phase-aware: ON**, from 09:00 to 13:00 AZ (standard time) the BACK IN RANGE leaders take the first Red Zone places, even if no scan flags them right then. Their normal 5M/1M card assessment still decides the state. Outside those hours, or with either button OFF, the Red Zone keeps the plain 2.a order.
+       - **What it does:** with **Feed Red Zone: ON** and **Phase-aware: ON**, from 08:30 to 13:00 AZ (standard time) the BACK IN RANGE leaders take the first Red Zone places, even if no scan flags them right then. Their normal 5M/1M card assessment still decides the state. Outside those hours, or with either button OFF, the Red Zone keeps the plain 2.a order.
        - **Unproven:** keep it OFF unless you want to try it. The 2026-12-01 replay found BACK IN RANGE leaders did about as well as EXTENDED ones.
        - **EXECUTION READY** still moves to #1 on top of this.
      - **How to use it:** a BACK IN RANGE leader is worth watching in the Red Zone and on TOS 1M. It is not a buy signal, and it never feeds the Red Zone on its own.
