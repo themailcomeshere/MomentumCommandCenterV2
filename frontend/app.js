@@ -308,6 +308,33 @@ const redZoneStateLog=[];
 // For the first 30 s after the page loads, a first look at a symbol only records its state (no sound for what was already true).
 const REDZONE_FIRST_LOOK_MS=30000,REDZONE_READY_REPEAT_MS=300000,redZonePageLoadedAt=Date.now();
 const redZoneReadyAlertAt=new Map(),redZoneHotAnnounced=new Set(),redZoneHotSeen=new Set();
+// 2026-12-01 (operator decision "Move it up, top 4 only"): when each symbol last turned EXECUTION READY; cleared on any other state.
+const redZoneReadySince=new Map();
+/// <summary>
+/// Puts EXECUTION READY cards first in the INTRADAY MOMENTUM Red Zone (earliest READY on top), the rest in their
+/// original order (2.a / import / pin order), and renumbers the rank pills. Only the four cards shown are reordered;
+/// nothing is pulled in from beyond them. Display order only: no signal, gate or sound depends on it.
+/// Called after the Red Zone renders and after each card's state is applied.
+/// </summary>
+function orderRedZoneCards(){
+ const grid=$("redZoneGrid");
+ if(!grid||$("mode")?.value==="overnight")return;
+ const cards=[...grid.querySelectorAll(":scope > .redzone-card[data-symbol]")];
+ if(!cards.length)return;
+ const sorted=cards.slice().sort((a,b)=>{
+  const ra=redZoneReadySince.get(a.dataset.symbol),rb=redZoneReadySince.get(b.dataset.symbol);
+  if((ra!==undefined)!==(rb!==undefined))return ra!==undefined?-1:1;
+  if(ra!==undefined&&ra!==rb)return ra-rb;
+  return Number(a.dataset.baseIndex)-Number(b.dataset.baseIndex);
+ });
+ if(sorted.some((card,index)=>card!==cards[index]))grid.append(...sorted);
+ sorted.forEach((card,index)=>{
+  const pill=card.querySelector(".rank-pill");if(!pill)return;
+  const base=Number(card.dataset.baseIndex)+1,moved=base!==index+1;
+  pill.textContent="#"+(index+1);
+  pill.title=moved?(redZoneReadySince.has(card.dataset.symbol)?"Moved to #"+(index+1)+" because it is EXECUTION READY (list order #"+base+").":"List order #"+base+"; moved down because a card above it is EXECUTION READY."):"List order #"+base+".";
+ });
+}
 /// <summary>True once the page has been open long enough that a first look at a symbol is a real change. Called by observeRedZoneState and observeRedZoneHot.</summary>
 function redZoneAlertsSettled(){return Date.now()-redZonePageLoadedAt>REDZONE_FIRST_LOOK_MS;}
 /// <summary>Adds one line to the Red Zone "State changes" log (newest first, six kept). Called by the state and Hot alerts.</summary>
@@ -402,6 +429,8 @@ function heldFiveMinuteOnlyView(data){
 function observeRedZoneState(symbol,view){
  const key=String(symbol||"").toUpperCase(),prior=previousRedZoneTone.get(key);
  previousRedZoneTone.set(key,view.tone);
+ if(view.tone==="ready"){if(!redZoneReadySince.has(key))redZoneReadySince.set(key,Date.now());}
+ else redZoneReadySince.delete(key);
  if(prior===view.tone)return false;
  let sound=null;
  if(view.tone==="ready"){
@@ -1509,6 +1538,7 @@ function applyRedZoneCardState(symbol,statusNode,view){
  const banner=card.querySelector(".redzone-state-banner");
  if(banner){banner.className="redzone-state-banner state-tone-"+view.tone+(view.quality?" quality-"+view.quality.kind:"");banner.querySelector("strong").textContent=view.label;banner.querySelector("span").textContent=view.hint;}
  if(observeRedZoneState(symbol,view)){card.classList.remove("state-changed");void card.offsetWidth;card.classList.add("state-changed");}
+ orderRedZoneCards();
 }
 async function refreshRedZoneAssessments(){
  await Promise.allSettled(redZoneAssessmentRefreshers.map(refresh=>refresh()));
@@ -1584,6 +1614,7 @@ function renderMorningReport(){
   :(group==="imported"?"Automatic preview · first four of your imported TOS watchlist (by a Score column when the file has one, otherwise in watchlist order) · use 4.1 Rank quality pool for a live ranking · not trade permission.":"Automatic preview · sorted by supplied scanner score · NOT a calibrated live Opportunity Quality rank.");
  grid.replaceChildren(...(ranked.length?ranked.map((item,index)=>{
   const card=document.createElement("article");card.className="redzone-card";
+  card.dataset.symbol=String(item.symbol||"").toUpperCase();card.dataset.baseIndex=String(index);
   const top=document.createElement("div");top.className="redzone-card-top";
   const rank=document.createElement("span");rank.className="rank-pill";rank.textContent="#"+(index+1);
   const status=document.createElement("span");status.className="chip";status.textContent=item.status||"DATA?";
@@ -1633,6 +1664,7 @@ function renderMorningReport(){
   card.addEventListener("click",focus);card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();focus();}});
   return card;
  }):[Object.assign(document.createElement("article"),{className:"redzone-empty",textContent:"No candidate rows available. Import a CSV or select a demo scanner group."})]));
+ orderRedZoneCards();
 }
 $("toggleRedZoneMode")?.addEventListener("click",()=>{
  const state=readRedZoneState();

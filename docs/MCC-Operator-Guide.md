@@ -95,6 +95,7 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
    - **4.2 Add a symbol → Pin to Red Zone**: keep a symbol on screen.
    - Each card's gate line reads **5M Permission: YES (TOS latch since h:mm AZ)** or **NO · reason**. This is the same latch as your TOS 5m study: once granted, it stays YES through a pullback until 2 bars close below VWAP with EMA9 under EMA20. The **V2 5M score n/6** above it is alignment only.
    - **Mode: Automatic / Manual**: switch between the automatic top 4 and your pins.
+   - **EXECUTION READY moves to #1 (operator decision 2026-12-01):** when a card turns EXECUTION READY it moves to the first place and the other cards shift down in their list order (2.a, import or pin order). With two READY cards, the one that turned READY first stays on top. When it leaves READY (including STALE/DATA?), it returns to its list place. Hover the **#n** pill for its list order. Only the four cards shown move; a READY stock ranked below 4th in 2.a is not pulled in. Display order only.
 7. **5 Focused symbol:** click a card to load its chart, classification, decision explanation and 5M→1M handoff.
 8. **6 Act in Schwab/TOS:**
    - **EXECUTION READY** → limit buy.
