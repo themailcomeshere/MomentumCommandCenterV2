@@ -251,6 +251,18 @@ Plan and "Why": [Intraday-Phase-Plan-20261201.md](Engineering/Intraday-Phase-Pla
   - Scan 1 grows after 11:00 ET.
   - 2A almost never passes on IEX volume (a data question, for the paid-data decision).
 - [x] **[Repo]** Morning leaders show **Distance (Daily ATR)** (operator request 2026-12-01 after the unit comparison). It is the same signed distance divided by the Daily ATR14 (14 completed delayed-SIP sessions before today, split-adjusted; one request per new leader, cached for the session). Reference only: the status and the 2.00 block still use the 1m distance. Tests `AutoScanPhasesTests` (20); local Debug 610/610; app.js parse check and a render check with stubbed leaders passed. Commit `3d6de93`: exact-head CI `46728665315` SUCCESS. Needs an MCC restart.
+- [x] **[Repo]** Phase-aware Red Zone feed, opt-in, default OFF (operator "Go ahead and build what you need to", 2026-12-01). Button **Phase-aware** next to **Feed Red Zone** (2.a). With both ON, in the midday pullback and afternoon breakout phases, BACK IN RANGE Morning leaders take the first Red Zone places (flagged or not; the card's 5M/1M assessment still decides the state); otherwise the plain 2.a order. Browser-only (`app.js`, `index.html`); no flag, state or threshold changes. app.js parse check passed; browser-pane check with the live run and forced leader statuses (live-assessment calls blocked, so nothing was written to the signal log): OFF gave MUU NOW FN ACHR, ON gave PL APLD NBIL DRUG first; no console errors; local Debug 610/610.
+  - **Replay before building (2026-12-01, one session, 20 leaders, sampled every 5 minutes from 11:00 ET to 60 minutes before the data ended; IEX 1m bars, exact minutes only):**
+
+    | Status | Samples | Symbols | Median +30 min | Median +60 min | Up at +60 | ±1% touched first |
+    |---|---|---|---|---|---|---|
+    | BACK IN RANGE | 58 | 16 | +0.32% | +0.56% | 68% (n 35) | +1% 27 / −1% 23 |
+    | BELOW VWAP | 111 | 12 | +0.33% | +0.49% | 59% | 56 / 44 |
+    | EXTENDED | 484 | 19 | +0.12% | +0.29% | 56% | 227 / 179 |
+
+    - **Reading:** BACK IN RANGE did slightly better on the median, but the touch ratio (1.17) is no better than EXTENDED (1.27), and one rising-market day lifts every group. **No evidence it picks better entries,** so the feed stays OFF by default. JEM's +60 min median (+78%) is an outlier and was not checked for a data error.
+- [ ] **[Operator]** Optional: try **Phase-aware: ON** (INTRADAY MOMENTUM → 2.a, next to **Feed Red Zone**, which must also be ON) between 09:00 and 13:00 AZ (standard time); the first Red Zone cards should be BACK IN RANGE leaders. Tell Claude whether they were worth watching.
+- [ ] **[Repo]** After about 10 sessions of `leaderExtension` in the scan log: replay BACK IN RANGE vs EXTENDED leaders over several days and decide whether the phase-aware feed should become the default.
 - [ ] **[Operator]** After the MCC restart, INTRADAY MOMENTUM → **2.a**: confirm the phase label matches the clock (AZ), and that after 09:00 AZ (standard time) the **Morning leaders** list shows this morning's movers with a distance and status. Compare one leader's distance with the TOS 1M study's Ext ATR column.
 - [ ] **[Repo]** Step 2–3: after about 10 sessions of `phase` and `leaderExtension` in the scan log, replay by phase:
   - which scans' flags later turned EXECUTION READY;

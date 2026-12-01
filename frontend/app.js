@@ -1582,6 +1582,9 @@ function renderMorningReport(){
  // Rows with a numeric Score column sort first by score; rows without one keep the TOS watchlist order.
  const originalIndex=new Map(sourceRows.map((row,index)=>[row,index]));
  const sortedRows=sourceRows.slice().sort((a,b)=>{
+  // Phase-aware feed (opt-in): BACK IN RANGE Morning leaders first.
+  const pa=Number(a.phasePriority)||0,pb=Number(b.phasePriority)||0;
+  if(pa!==pb)return pb-pa;
   const sa=Number(a.score),sb=Number(b.score);
   if(Number.isFinite(sa)!==Number.isFinite(sb))return Number.isFinite(sb)-Number.isFinite(sa);
   const av=Number.isFinite(sa)?(group==="live"?Math.abs(sa):sa):-Infinity;
@@ -3094,12 +3097,45 @@ function autoScanAz(value){const d=new Date(value);return Number.isNaN(d.getTime
 function autoScanFeedsRedZone(){try{return localStorage.getItem(AUTO_SCAN_FEED_KEY)==="true";}catch{return false;}}
 /// <summary>Converts flagged scan candidates into Red Zone rows (score = scans passed). Called after each scan when feeding is on.</summary>
 function autoScanRows(run){
- return (run?.candidates||[]).filter(c=>c.flagged).map(c=>{
+ const phaseLeaders=autoScanPhaseFeedLeaders(run);
+ const rows=(run?.candidates||[]).filter(c=>c.flagged).map(c=>{
   const passed=(c.scanners||[]).filter(s=>s.result==="PASS").map(s=>s.code);
-  return {symbol:c.universe.symbol,score:c.momentumPassCount+(passed.includes("D")?0.5:0),status:"MCC AUTO · "+(passed.join(" ")||"—"),
-   extension:"DATA?",freshness:"5m bar "+(c.latestBarAgeSeconds==null?"age unknown":Math.round(c.latestBarAgeSeconds)+"s after close"),
-   reason:"MCC automatic scan passed: "+(passed.join(", ")||"none")+". Tags: "+(c.tags||[]).join(", ")+". Discovery only; not entry permission."};
+  const leader=phaseLeaders.get(String(c.universe.symbol).toUpperCase());
+  return {symbol:c.universe.symbol,score:c.momentumPassCount+(passed.includes("D")?0.5:0),status:"MCC AUTO · "+(passed.join(" ")||"—")+(leader?" · LEADER BACK IN RANGE":""),
+   extension:leader?Number(leader.extensionAtr).toFixed(2)+" ATR (1m)":"DATA?",freshness:"5m bar "+(c.latestBarAgeSeconds==null?"age unknown":Math.round(c.latestBarAgeSeconds)+"s after close"),
+   reason:"MCC automatic scan passed: "+(passed.join(", ")||"none")+". Tags: "+(c.tags||[]).join(", ")+"."+(leader?" Morning leader back within the 2.00 ATR entry block (phase-aware feed).":"")+" Discovery only; not entry permission.",
+   phasePriority:leader?1:0};
  });
+ // Phase-aware feed: a BACK IN RANGE leader that no scan flags right now still gets a Red Zone place, so its 5M/1M assessment can decide.
+ const listed=new Set(rows.map(r=>String(r.symbol).toUpperCase()));
+ for(const [symbol,leader] of phaseLeaders){
+  if(listed.has(symbol))continue;
+  rows.push({symbol,score:0,status:"MCC AUTO · LEADER BACK IN RANGE",extension:Number(leader.extensionAtr).toFixed(2)+" ATR (1m)",
+   freshness:"1m bar "+autoScanAzShort(leader.latestBarUtc)+" AZ",
+   reason:"Morning leader (flagged in the opening drive), now above VWAP and "+Number(leader.extensionAtr).toFixed(2)+" ATR from it, under the 2.00 entry block. Not flagged by a scan right now. Phase-aware feed; discovery only, not entry permission.",phasePriority:1});
+ }
+ return rows;
+}
+const AUTO_SCAN_PHASE_FEED_KEY="mcc.autoScanPhaseFeed.v1";
+/// <summary>True when the operator chose the phase-aware Red Zone feed (browser preference, default OFF). Called by autoScanPhaseFeedLeaders and the toggle.</summary>
+function autoScanPhaseFeedOn(){try{return localStorage.getItem(AUTO_SCAN_PHASE_FEED_KEY)==="true";}catch{return false;}}
+/// <summary>
+/// The BACK IN RANGE Morning leaders to put first in the Red Zone (symbol → leader), only when the phase-aware feed is on
+/// and the latest scan is in the midday pullback or afternoon breakout. Empty otherwise. Called by autoScanRows.
+/// </summary>
+function autoScanPhaseFeedLeaders(run){
+ const out=new Map();
+ if(!autoScanPhaseFeedOn())return out;
+ if(!["MIDDAY_PULLBACK","AFTERNOON_BREAKOUT"].includes(run?.phase?.code))return out;
+ for(const l of (run?.morningLeaders||[]))if(l.status==="BACK IN RANGE"&&l.extensionAtr!=null)out.set(String(l.symbol).toUpperCase(),l);
+ return out;
+}
+/// <summary>Updates the phase-aware button text. Called by applyAutoScanFeed and the toggle.</summary>
+function syncPhaseFeedButton(){
+ const button=$("autoScanPhaseFeed");if(!button)return;
+ const on=autoScanPhaseFeedOn();
+ button.textContent=on?"Phase-aware: ON":"Phase-aware: OFF";button.setAttribute("aria-pressed",String(on));
+ button.title=on?"With Feed Red Zone ON, from 09:00 AZ (standard time) Morning leaders that are BACK IN RANGE (above VWAP, under 2.00 ATR on 1m) take the first Red Zone places, even if no scan flags them now. Unproven: on 2026-12-01 they did about as well as EXTENDED leaders (Master-To-Do §2b).":"Off: the Red Zone keeps the plain 2.a order. Turn on to put BACK IN RANGE Morning leaders first from 09:00 AZ (needs Feed Red Zone ON). Unproven; display order only.";
 }
 /// <summary>Points the Red Zone at the automatic scan or back. Called by the Feed Red Zone button and after each scan.</summary>
 function applyAutoScanFeed(){
@@ -3111,7 +3147,7 @@ function applyAutoScanFeed(){
   if(on&&group.value!=="mccAuto"){group.value="mccAuto";suppressNextRedZoneAlert=true;}
   if(group.value==="mccAuto"){renderScanner();renderMorningReport();}
  }
- syncAutoScanFeedButton();
+ syncAutoScanFeedButton();syncPhaseFeedButton();
 }
 /// <summary>Shows ON when the Red Zone currently reads the automatic scan. Called after any Red Zone source change, including a TOS import.</summary>
 function syncAutoScanFeedButton(){
@@ -3393,6 +3429,10 @@ $("autoScanFeedRedZone")?.addEventListener("click",()=>{
  const next=$("scannerGroup")?.value!=="mccAuto";
  try{localStorage.setItem(AUTO_SCAN_FEED_KEY,String(next));}catch{/* preference lasts until reload */}
  if(!next&&$("scannerGroup")?.value==="mccAuto"){const group=$("scannerGroup");group.value=scannerData.imported?.length?"imported":"momentum";renderScanner();renderMorningReport();}
+ applyAutoScanFeed();
+});
+$("autoScanPhaseFeed")?.addEventListener("click",()=>{
+ try{localStorage.setItem(AUTO_SCAN_PHASE_FEED_KEY,String(!autoScanPhaseFeedOn()));}catch{/* preference lasts until reload */}
  applyAutoScanFeed();
 });
 $("scannerGroup")?.addEventListener("change",()=>applyAutoScanFeed());
