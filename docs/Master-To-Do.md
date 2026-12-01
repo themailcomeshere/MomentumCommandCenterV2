@@ -264,6 +264,15 @@ Plan and "Why": [Intraday-Phase-Plan-20261201.md](Engineering/Intraday-Phase-Pla
 - [ ] **[Operator]** Optional: try **Phase-aware: ON** (INTRADAY MOMENTUM → 2.a, next to **Feed Red Zone**, which must also be ON) between 09:00 and 13:00 AZ (standard time); the first Red Zone cards should be BACK IN RANGE leaders. Tell Claude whether they were worth watching.
 - [ ] **[Repo]** After about 10 sessions of `leaderExtension` in the scan log: replay BACK IN RANGE vs EXTENDED leaders over several days and decide whether the phase-aware feed should become the default.
 - [ ] **[Operator]** After the MCC restart, INTRADAY MOMENTUM → **2.a**: confirm the phase label matches the clock (AZ), and that after 09:00 AZ (standard time) the **Morning leaders** list shows this morning's movers with a distance and status. Compare one leader's distance with the TOS 1M study's Ext ATR column.
+- [x] **[Repo]** Timeframe analysis 2026-12-01 (operator request: which timeframes should the scanner change each day). Full tables in the plan's "Timeframe analysis" section. Three looks: volume/range profile (20 sessions, 13 symbols), first-flag times (5 sessions), signals by time (166 signals).
+  - **Result:**
+    - Discovery ends about 10:30 ET (08:30 AZ), not 11:00.
+    - 9 of 11 READY fall 10:30–12:00 ET.
+    - A second wave of new 5m-scan names starts 12:30 ET (10:30 AZ), but 13:00–14:30 ET is the volume trough, so it is not a breakout window.
+    - 15:00 ET (13:00 AZ) is confirmed.
+  - **Proposed:** move the phase breakpoints from 11:00 / 13:00 ET to **10:30 / 12:30**. Nothing changed yet. Moderate evidence only (short sample, large-cap basket). Day types (early close, FOMC/CPI) were not analysed.
+- [ ] **[Operator]** Decide: move the phase breakpoints to 10:30 / 12:30 ET (08:30 / 10:30 AZ standard time) and rename the afternoon phase (it is the volume trough, not a breakout window)? It changes when leaders are collected and measured.
+- [ ] **[Repo]** Make the phase clock aware of early-close days and holidays (MCC already has the US equities calendar) before the first early close in the scan log; analyse FOMC/CPI days once enough sessions exist.
 - [ ] **[Repo]** Step 2–3: after about 10 sessions of `phase` and `leaderExtension` in the scan log, replay by phase:
   - which scans' flags later turned EXECUTION READY;
   - how BACK IN RANGE leaders moved over 15/30/60 min (exact minutes, never filled);

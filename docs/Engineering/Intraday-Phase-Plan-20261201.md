@@ -107,6 +107,73 @@ The 1m ATR is tiny at midday, so small moves read as large distances:
 
 So the phase plan's blocker is confirmed, but changing the unit is not justified on 2–3 sessions. Re-run both scripts after about 10 sessions.
 
+## Timeframe analysis: where should the phases change? (2026-12-01)
+
+Three independent looks at the data, all in ET (AZ standard time is 2 hours earlier).
+
+**1. Volume and volatility profile.** 20 sessions (2026-11-02 to 12-01, the 11-27 half day excluded), 13 symbols (SPY, QQQ, AVGO, PANW, CRWD, DELL, SNAP, MARA, RKLB, IREN, CIFR, APLD, NBIS), 260 symbol-days, IEX 1m bars. Medians per 30 minutes: share of the day's volume, and 1m bar range compared with that symbol-day's average.
+
+| ET | AZ | Volume share | Range vs day |
+|---|---|---|---|
+| 09:30 | 07:30 | 13.9% | 2.79x |
+| 10:00 | 08:00 | 10.1% | 1.64x |
+| 10:30 | 08:30 | 8.5% | 1.32x |
+| 11:00 | 09:00 | 6.5% | 1.00x |
+| 11:30 | 09:30 | 5.6% | 0.81x |
+| 12:00 | 10:00 | 4.9% | 0.70x |
+| 12:30 | 10:30 | 4.5% | 0.64x |
+| 13:00 | 11:00 | 3.6% | 0.51x |
+| 13:30 | 11:30 | 4.0% | 0.50x |
+| 14:00 | 12:00 | 4.3% | 0.50x |
+| 14:30 | 12:30 | 4.5% | 0.53x |
+| 15:00 | 13:00 | 5.5% | 0.60x |
+| 15:30 | 13:30 | 17.3% | 0.94x |
+
+The profile decays smoothly (no step). The volume and range trough is **13:00–14:30 ET**, which is exactly where the plan placed the "afternoon breakout". The volume surge starts at **15:00–15:30 ET**, which fits the overnight window.
+
+**2. When new names first get flagged** (scan log, the 5 sessions whose log starts by about 10:10 ET: 11-17, 11-18, 11-19, 11-20, 11-30; each symbol counted once, at its first flag of the session):
+
+| ET | New first flags | Of which a 5m scan (1/2A/2B/PIV) |
+|---|---|---|
+| 09:30 | 197 (includes the start-up flood) | 129 |
+| 10:00 | 71 | 30 |
+| 10:30 | 20 | 16 |
+| 11:00 | 21 | 17 |
+| 11:30 | 14 | 13 |
+| 12:00 | 18 | 14 |
+| 12:30 | 41 | 39 |
+| 13:00 | 47 | 45 |
+| 13:30 | 50 | 50 |
+| 14:00 | 39 | 37 |
+| 14:30 | 29 | 29 |
+| 15:00 | 33 | 33 |
+| 15:30 | 87 | 86 |
+
+Discovery ends about 10:30 ET, not 11:00. A dry spell runs 10:30–12:30 ET. A second wave of new names, almost all from 5m scans, starts at 12:30 ET.
+
+**3. Signals by time** (the 166 logged entry-conditions-met signals; 11 READY, 155 withheld):
+- 9 of the 11 READY fall between 10:30 and 12:00 ET.
+- 113 of the 155 withheld fall between 12:30 and 14:00 ET.
+- The 1m ATR as % of price is flat from 10:30 on (0.11–0.14%). What changes is the **distance from VWAP**: the READY population sits 0.16–0.25% from VWAP, the afternoon withheld ones 1.2–2.0%. That is partly the VWAP lag in trending stocks (VWAP is a running session average) and partly who signals: READY were index ETFs and large caps (SPY, QQQ, TSM, NOK, BKLN); the withheld ones are movers.
+
+**What the data supports (ET / AZ standard time):**
+
+| Phase | ET | AZ | Evidence |
+|---|---|---|---|
+| Opening discovery | 09:30–10:30 | 07:30–08:30 | Volume ≥ 8.5% per half hour, range ≥ 1.3x; 268 new first flags; discovery then drops off. |
+| Entry window | 10:30–12:30 | 08:30–10:30 | New flags dry up; 9 of 11 READY; range 1.3x down to 0.64x. Morning leaders pull back to VWAP here. |
+| Thin afternoon wave | 12:30–15:00 | 10:30–13:00 | New 5m-scan names appear (40–50 per half hour) but volume is at its trough and the block withholds nearly everything. A different kind of setup, not a breakout window. |
+| Overnight window | 15:00–16:00 | 13:00–14:00 | Volume surge; the existing Boring Overnight buy window. |
+
+**Compared with the current clock (11:00 / 13:00 / 15:00 ET):** the data points to moving the first breakpoint to **10:30** and the second to **12:30**; 15:00 is confirmed. Both are 30 minutes away from the guess, so the effect is modest. Leaders would then be collected 09:30–10:30 and measured from 10:30.
+
+**Limits (this is moderate evidence, not proof):**
+- The profile uses 13 mostly large, liquid names; small caps may differ.
+- The "new flags" table has 5 sessions, the signal table 3. Both come from a short, mostly rising period.
+- The scan log starts at MCC start-up each day, so the first bucket includes a one-off flood.
+- Not analysed: day type. Early-close days (the data excludes 11-27) compress the whole clock; FOMC/CPI days (in `macro-events.json`) likely shift the profile; Monday/Friday effects are unknown. The phase clock ignores holidays and early closes.
+- Nothing was changed in MCC. Phases stay at 11:00 / 13:00 / 15:00 ET until the operator decides.
+
 ## What does not change
 
 - The 2.00 ATR 1M entry block, the 2.25 held exit and the TOS 1M study.
