@@ -296,6 +296,7 @@ Plan and "Why": [Intraday-Phase-Plan-20261201.md](Engineering/Intraday-Phase-Pla
     The 11 actual READY were flat.
   - **Reading:** a 5m or Daily unit would stop the block getting stricter as the day goes on, and the signals it would let through leaned slightly up. But the edge is tiny (+0.07% to +0.16% median over 60 min, likely below spread on small caps), ±1% touches were even, and the sample is mostly 2 sessions. **No change recommended yet.**
   - **Limits:** IEX bars, no costs, touches are not fills, clustered repeat signals per symbol. The thresholds above are illustrative cut points, not proposals.
+  - Commit `20c3d5c`: CI `46722946062` SUCCESS.
 - [ ] **[Repo]** Re-run `scripts/Replay-ExtensionBlock.ps1` and `scripts/Compare-ExtensionUnits.ps1` after about 10 more sessions and report by extension band (especially 2–4 ATR) before proposing any change to the 2.00 ATR block or its unit (1m ATR vs 5m ATR vs daily ATR %). Any change must also go into the TOS 1M study (`extensionDangerATR`) to keep parity.
 - [ ] **[Operator]** INTRADAY MOMENTUM → **4 Red Zone**: when a card turns EXECUTION READY live, confirm it moves to #1 within 15 seconds and moves back when it leaves READY.
 - [ ] **[Operator]** INTRADAY MOMENTUM → **4 Red Zone**: click **Enable sound alerts** after each page load; confirm you hear the Hot and EXECUTION READY sounds when a card changes, and that the **State changes** line lists them.
