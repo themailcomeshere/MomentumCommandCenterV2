@@ -55,6 +55,18 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
    - Order: scans passed, then **From open** (% move since today's open). A **CHASE** row (red tag, dimmed) ranks last: **GAP_FADING** = up 10%+ on the day but below today's open (the move happened before the open, like SLS on 2026-11-17); **OFF_HIGH** = 10%+ below today's high.
    - **Hot** column (added 2026-11-30): a provisional 0–100 "how exciting" score, **🔥 Hot 70+** (orange), **Hot 40–69** (yellow, WARM), **Hot under 40** (blue, COOL), **Hot DATA?** (fewer than two inputs known). Hover the chip to see its four inputs: 5m RVOL (IEX, approximate), % move from the open, % change, and day volume. An unknown input shows DATA? and is left out, not counted as zero. **It is shown only:** it does not change the 2.a order, which 4 go to the Red Zone, or any state. It also ignores CHASE: a stock up 200% and fading can still read Hot 75, so read it with the CHASE tag. Each Red Zone card shows the same chip next to its rank (DATA? when the symbol is not in the latest 2.a scan, for example from a TOS import).
    - Click **Feed Red Zone** to send the top 4 to the Red Zone.
+   - **Phase line (added 2026-12-01)**, under the status line:
+     - **OPENING DRIVE** 07:30–09:00 AZ (fresh movers);
+     - **MIDDAY PULLBACK** 09:00–11:00 AZ (leaders back near VWAP);
+     - **AFTERNOON BREAKOUT** 11:00–13:00 AZ (leaders breaking out again);
+     - **OVERNIGHT WINDOW** 13:00–14:00 AZ (switch to BORING OVERNIGHT).
+
+     These are standard-time AZ hours; in daylight time (March–November) subtract one hour. The breakpoints are a hypothesis. Plan: `docs/Engineering/Intraday-Phase-Plan-20261201.md`.
+   - **Morning leaders (added 2026-12-01)**, the drop-down under the phase line:
+     - **What it lists:** up to 20 stocks 2.a flagged in the opening drive, biggest % move from the open first. MCC keeps scanning them all day; they carry the **LEADER** tag in the table.
+     - **Distance (ATR):** from 09:00 AZ (standard time), each one's 1m distance from VWAP in ATR. This is the same measure as the 2.00 EXECUTION READY entry block.
+     - **Statuses:** **BACK IN RANGE** (green) = above VWAP and under 2.00. **EXTENDED** = 2.00 or more (READY would be withheld). **BELOW VWAP**. **DATA?** = no recent IEX 1m bar; hover the chip for the reason.
+     - **How to use it:** a BACK IN RANGE leader is worth watching in the Red Zone and on TOS 1M. It is not a buy signal, and it never feeds the Red Zone on its own.
    - **Add one symbol from a TOS alert (added 2026-11-30):** when your TOS scanner D (MARKET MOVERS / DISCOVERY) alert names a new stock, type its ticker in **Add a symbol (TOS alert)** (above the 2.a status line) and click **Add to scan** (or press Enter). MCC scans it at once (10–30 seconds) and every 2 minutes for the rest of today.
      - The line under the box says **FLAGGED by MCC** (it passed one of MCC's five scans) or **not flagged yet** with the reason (no scan passes, no fresh 5m bar, price outside $3–$501, or on your Exclusions list).
      - Flagged: it ranks in the table like any other row (tag ADDED) and can reach the Red Zone through **Feed Red Zone**. Not flagged: it shows dimmed at the bottom of the table with "· added"; hover for the reason.

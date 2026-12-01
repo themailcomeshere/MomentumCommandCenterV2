@@ -102,8 +102,26 @@ public sealed class AlpacaAutoScanClient(HttpClient client, IConfiguration confi
     /// bars whose close time is at or before <paramref name="nowUtc"/>.
     /// WHEN CALLED: Once per scan run for symbols that pass the price prefilter.
     /// </summary>
-    public async Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetIexFiveMinuteBarsAsync(
-        IReadOnlyList<string> symbols, DateTimeOffset from, DateTimeOffset nowUtc, List<AutoScanSourceStatus> log, CancellationToken ct)
+    public Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetIexFiveMinuteBarsAsync(
+        IReadOnlyList<string> symbols, DateTimeOffset from, DateTimeOffset nowUtc, List<AutoScanSourceStatus> log, CancellationToken ct) =>
+        GetIexBarsAsync(symbols, from, nowUtc, "5Min", TimeSpan.FromMinutes(5), "5m bars", log, ct);
+
+    /// <summary>
+    /// PURPOSE: Reads completed 1m IEX regular-session bars (same rules as the 5m reader) for the Morning leaders'
+    /// distance from VWAP, measured like the READY 1M extension block.
+    /// WHEN CALLED: Once per scan run after the opening drive, for the Morning leaders only (at most 20 symbols).
+    /// </summary>
+    public Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetIexOneMinuteBarsAsync(
+        IReadOnlyList<string> symbols, DateTimeOffset from, DateTimeOffset nowUtc, List<AutoScanSourceStatus> log, CancellationToken ct) =>
+        GetIexBarsAsync(symbols, from, nowUtc, "1Min", TimeSpan.FromMinutes(1), "1m bars (Morning leaders)", log, ct);
+
+    /// <summary>
+    /// PURPOSE: Shared paged multi-symbol IEX bar reader; keeps only completed regular-session bars.
+    /// WHEN CALLED: By the 5m and 1m bar readers.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetIexBarsAsync(
+        IReadOnlyList<string> symbols, DateTimeOffset from, DateTimeOffset nowUtc, string alpacaTimeframe, TimeSpan timeframe,
+        string label, List<AutoScanSourceStatus> log, CancellationToken ct)
     {
         var result = new Dictionary<string, List<AutoScanBar>>(StringComparer.OrdinalIgnoreCase);
         foreach (var chunk in symbols.Chunk(SymbolChunk))
@@ -112,17 +130,17 @@ public sealed class AlpacaAutoScanClient(HttpClient client, IConfiguration confi
             var pages = 0;
             do
             {
-                var url = $"v2/stocks/bars?symbols={Uri.EscapeDataString(string.Join(',', chunk))}&timeframe=5Min" +
+                var url = $"v2/stocks/bars?symbols={Uri.EscapeDataString(string.Join(',', chunk))}&timeframe={alpacaTimeframe}" +
                           $"&start={Uri.EscapeDataString(from.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))}" +
                           $"&end={Uri.EscapeDataString(nowUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))}" +
                           "&limit=10000&feed=iex&adjustment=split&sort=asc" +
                           (pageToken is null ? "" : "&page_token=" + Uri.EscapeDataString(pageToken));
                 var (status, body) = await SendAsync(url, ct);
-                if (status != HttpStatusCode.OK) { log.Add(Fail("5m bars", "iex", status, body)); break; }
-                pageToken = ParseBars(body, result, nowUtc, TimeSpan.FromMinutes(5));
+                if (status != HttpStatusCode.OK) { log.Add(Fail(label, "iex", status, body)); break; }
+                pageToken = ParseBars(body, result, nowUtc, timeframe);
                 pages++;
             } while (pageToken is not null && pages < 20);
-            log.Add(new AutoScanSourceStatus("5m bars", "iex", 200, true, chunk.Count(s => result.ContainsKey(s)), pages >= 20 ? "Stopped after 20 pages." : null));
+            log.Add(new AutoScanSourceStatus(label, "iex", 200, true, chunk.Count(s => result.ContainsKey(s)), pages >= 20 ? "Stopped after 20 pages." : null));
         }
         return result;
     }

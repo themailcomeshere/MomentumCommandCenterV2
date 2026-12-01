@@ -40,7 +40,9 @@ public sealed record AutoScanRun(
     IReadOnlyList<AutoScanSourceStatus> Sources,
     IReadOnlyList<AutoScanCandidate> Candidates,
     string Notes,
-    IReadOnlyList<string>? BarSymbols = null);
+    IReadOnlyList<string>? BarSymbols = null,
+    AutoScanPhaseInfo? Phase = null,
+    IReadOnlyList<AutoScanMorningLeader>? MorningLeaders = null);
 
 /// <summary>
 /// TYPE: AutoScanEmailAddResult
@@ -106,7 +108,12 @@ public sealed class AutoMomentumScanService
 
     /// <summary>Most symbols the operator can add per session (keeps the 150-symbol bar request bounded).</summary>
     public const int MaxAddedSymbols = 25;
+
+    /// <summary>The universe source label and tag source for Morning leaders kept in the bar request (2026-12-01).</summary>
+    public const string MorningLeaderSource = "MORNING_LEADER";
     private AutoScanRun? _latest;
+    private DateOnly? _leaderSession;
+    private Dictionary<string, AutoScanLeaderSeed> _leaderBook = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// PURPOSE: Creates the service; log paths default to %LOCALAPPDATA%\MomentumCommandCenterV2 (override with
@@ -258,19 +265,20 @@ public sealed class AutoMomentumScanService
     }
 
     /// <summary>
-    /// PURPOSE: Adds the operator's symbols to a screener universe: a symbol already listed gets OPERATOR_ADDED appended
-    /// to its sources; a new one joins with no consolidated day volume (DATA?; nothing is filled in).
+    /// PURPOSE: Adds extra symbols to a screener universe under <paramref name="source"/> (default OPERATOR_ADDED; the
+    /// Morning leaders use MORNING_LEADER): a symbol already listed gets the source appended; a new one joins with no
+    /// consolidated day volume (DATA?; nothing is filled in).
     /// WHEN CALLED: By RunAsync and unit tests.
     /// </summary>
     public static Dictionary<string, (long? Volume, IReadOnlyList<string> Sources)> AddOperatorSymbols(
-        Dictionary<string, (long? Volume, IReadOnlyList<string> Sources)> universe, IEnumerable<string> added)
+        Dictionary<string, (long? Volume, IReadOnlyList<string> Sources)> universe, IEnumerable<string> added, string source = OperatorAddedSource)
     {
         var merged = new Dictionary<string, (long? Volume, IReadOnlyList<string> Sources)>(universe, StringComparer.OrdinalIgnoreCase);
         foreach (var symbol in added)
         {
             merged[symbol] = merged.TryGetValue(symbol, out var existing)
-                ? (existing.Volume, existing.Sources.Contains(OperatorAddedSource) ? existing.Sources : existing.Sources.Append(OperatorAddedSource).ToList())
-                : (null, new[] { OperatorAddedSource });
+                ? (existing.Volume, existing.Sources.Contains(source) ? existing.Sources : existing.Sources.Append(source).ToList())
+                : (null, new[] { source });
         }
         return merged;
     }
@@ -306,9 +314,10 @@ public sealed class AutoMomentumScanService
     {
         var sessionDate = AutoMomentumScanRules.EasternDate(nowUtc);
         var regular = AutoMomentumScanRules.IsRegularSessionBar(nowUtc);
+        var phase = AutoScanPhases.For(nowUtc);
         var log = new List<AutoScanSourceStatus>();
         if (!_client.IsConfigured)
-            return Empty("NOT_CONFIGURED", "Alpaca API credentials are not configured on the server.", nowUtc, sessionDate, regular, log);
+            return Empty("NOT_CONFIGURED", "Alpaca API credentials are not configured on the server.", nowUtc, sessionDate, regular, log) with { Phase = phase };
 
         try
         {
@@ -317,7 +326,11 @@ public sealed class AutoMomentumScanService
             var byTrades = await _client.GetMostActivesAsync("trades", 100, log, ct);
             var gainers = await _client.GetGainersAsync(50, log, ct);
             // 2026-11-30: symbols the operator added today (e.g. from a TOS scanner alert) are always scanned.
-            var universe = AddOperatorSymbols(MergeUniverse(byVolume, byTrades, gainers), GetAdded(nowUtc).Symbols.Select(s => s.Symbol));
+            // 2026-12-01: Morning leaders stay in the universe after they drop off the screeners (Intraday-Phase-Plan).
+            var leaderSeeds = AutoScanPhases.Top(await LeaderBookAsync(sessionDate, ct));
+            var universe = AddOperatorSymbols(
+                AddOperatorSymbols(MergeUniverse(byVolume, byTrades, gainers), GetAdded(nowUtc).Symbols.Select(s => s.Symbol)),
+                leaderSeeds.Select(s => s.Symbol), MorningLeaderSource);
             if (universe.Count == 0)
                 return Empty("NO_UNIVERSE", "Every screener request failed or returned no symbols. See sources.", nowUtc, sessionDate, regular, log);
 
@@ -343,10 +356,12 @@ public sealed class AutoMomentumScanService
             }).ToList();
 
             // 3. 5m IEX bars for symbols whose live price is inside the widest scan price range ($3–$501).
-            // Operator-added symbols go first so the 150-symbol cap never drops them. The rest follow by consolidated
-            // day volume (2026-11-30; was alphabetical, so a full added list cut the end of the alphabet).
+            // Operator-added symbols go first so the 150-symbol cap never drops them, then Morning leaders (at most 20,
+            // 2026-12-01). The rest follow by consolidated day volume (2026-11-30; was alphabetical, so a full added
+            // list cut the end of the alphabet).
             var barSymbols = rows.Where(r => r.LastPrice is >= 3m and <= 501m)
                 .OrderByDescending(r => r.Sources.Contains(OperatorAddedSource))
+                .ThenByDescending(r => r.Sources.Contains(MorningLeaderSource))
                 .ThenByDescending(r => r.ConsolidatedDayVolume ?? -1)
                 .ThenBy(r => r.Symbol, StringComparer.Ordinal)
                 .Select(r => r.Symbol).Take(150).ToArray();
@@ -365,16 +380,65 @@ public sealed class AutoMomentumScanService
 
             var candidates = Rank(rows.Select(row => Evaluate(row, bars.TryGetValue(row.Symbol, out var list) ? list : new List<AutoScanBar>(), excluded.Contains(row.Symbol), nowUtc)));
 
+            // 5. Morning leaders (2026-12-01): collected during the opening drive, measured on IEX 1m bars after it.
+            var leaders = await MorningLeadersAsync(phase, sessionDate, candidates, nowUtc, log, ct);
+
             var status = log.Any(s => !s.Ok) ? "COMPLETED_WITH_SOURCE_ERRORS" : "COMPLETED";
             return new AutoScanRun(status, regular ? null : "Outside the regular session: bars are from the last session, so results are stale.",
                 nowUtc, DateTimeOffset.UtcNow, sessionDate, regular, rows.Count, barSymbols.Length, candidates.Count(c => c.Flagged),
-                priorSource, log, candidates, Notes, barSymbols);
+                priorSource, log, candidates, Notes, barSymbols, phase, leaders);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
             _logger.LogWarning(ex, "Automatic momentum scan failed.");
-            return Empty("FAILED", $"{ex.GetType().Name}: {ex.Message}", nowUtc, sessionDate, regular, log);
+            return Empty("FAILED", $"{ex.GetType().Name}: {ex.Message}", nowUtc, sessionDate, regular, log) with { Phase = phase };
         }
+    }
+
+    /// <summary>
+    /// PURPOSE: Today's Morning leaders book; on the first call of a new Eastern session (or after a restart) it is
+    /// rebuilt from today's scan-log lines, so leaders survive an MCC restart.
+    /// WHEN CALLED: Once per scan run by <see cref="RunAsync"/> (runs are serialised by the run gate).
+    /// </summary>
+    private async Task<Dictionary<string, AutoScanLeaderSeed>> LeaderBookAsync(DateOnly sessionDate, CancellationToken ct)
+    {
+        if (_leaderSession == sessionDate) return _leaderBook;
+        Dictionary<string, AutoScanLeaderSeed> book;
+        try { book = AutoScanPhases.FromLog(await ReadScanLogAsync(ct), sessionDate); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not read the scan log to rebuild the Morning leaders; starting empty.");
+            book = new Dictionary<string, AutoScanLeaderSeed>(StringComparer.OrdinalIgnoreCase);
+        }
+        _leaderBook = book;
+        _leaderSession = sessionDate;
+        return book;
+    }
+
+    /// <summary>
+    /// PURPOSE: Updates the book from this run's flagged candidates during the opening drive, then returns the top
+    /// leaders: measured on IEX 1m bars after the opening drive (one request for all leaders), FORMING / NOT MEASURED otherwise.
+    /// WHEN CALLED: Once per scan run by <see cref="RunAsync"/>.
+    /// </summary>
+    private async Task<IReadOnlyList<AutoScanMorningLeader>> MorningLeadersAsync(AutoScanPhaseInfo phase, DateOnly sessionDate,
+        IReadOnlyList<AutoScanCandidate> candidates, DateTimeOffset nowUtc, List<AutoScanSourceStatus> log, CancellationToken ct)
+    {
+        var book = await LeaderBookAsync(sessionDate, ct);
+        if (phase.Code == AutoScanPhases.OpeningDrive)
+            AutoScanPhases.Absorb(book, candidates.Where(c => c.Flagged).Select(c => (c.Universe.Symbol, c.PercentFromOpen)), nowUtc);
+        var top = AutoScanPhases.Top(book);
+        if (top.Count == 0) return Array.Empty<AutoScanMorningLeader>();
+        if (!AutoScanPhases.MeasuresLeaders(phase.Code)) return top.Select(s => AutoScanPhases.Unmeasured(s, phase.Code)).ToList();
+        var open = AutoScanPhases.EasternUtc(sessionDate.ToDateTime(TimeOnly.MinValue), new TimeSpan(9, 30, 0));
+        IReadOnlyDictionary<string, List<AutoScanBar>> bars;
+        try { bars = await _client.GetIexOneMinuteBarsAsync(top.Select(s => s.Symbol).ToList(), open, nowUtc, log, ct); }
+        catch (HttpRequestException ex)
+        {
+            // The leaders read DATA? (no bars); the scan itself still completes.
+            log.Add(new AutoScanSourceStatus("1m bars (Morning leaders)", "iex", null, false, 0, ex.Message));
+            bars = new Dictionary<string, List<AutoScanBar>>();
+        }
+        return top.Select(s => AutoScanPhases.Measure(s, bars.TryGetValue(s.Symbol, out var list) ? list : new List<AutoScanBar>(), nowUtc)).ToList();
     }
 
     /// <summary>
@@ -407,6 +471,7 @@ public sealed class AutoMomentumScanService
         var fresh = age is not null && age <= 600 && indicators.LatestBarTimestamp is not null &&
                     AutoMomentumScanRules.EasternDate(indicators.LatestBarTimestamp.Value) == AutoMomentumScanRules.EasternDate(nowUtc);
         if (row.Sources.Contains(OperatorAddedSource)) tags.Add("ADDED");
+        if (row.Sources.Contains(MorningLeaderSource)) tags.Add("LEADER");
         if (!fresh) tags.Add("STALE_BARS");
         if (excluded) tags.Add("EXCLUDED_WATCHLIST");
         var passCount = AutoMomentumScanRules.MomentumPassCount(scanners);
@@ -517,8 +582,21 @@ public sealed class AutoMomentumScanService
             run.Candidates.Select(c => c.Universe.Symbol).ToList(),
             run.Candidates.Where(c => c.Flagged).Select(c => c.Universe.Symbol).ToList(),
             run.Candidates.Where(c => c.Flagged).ToDictionary(c => c.Universe.Symbol, c => string.Join(' ', c.Tags)),
-            run.Candidates.Where(c => c.Flagged && c.Hot is not null).ToDictionary(c => c.Universe.Symbol, HotLog));
+            run.Candidates.Where(c => c.Flagged && c.Hot is not null).ToDictionary(c => c.Universe.Symbol, HotLog),
+            run.Phase?.Code,
+            LeaderLog(run.MorningLeaders));
         await AppendLineAsync(_scanLogPath, JsonSerializer.Serialize(entry, Json), ct);
+    }
+
+    /// <summary>
+    /// PURPOSE: The signed 1m distance from VWAP in ATR per measured Morning leader (null = DATA?); null when no leader
+    /// was measured in this run (opening drive, outside the session, or no leaders).
+    /// WHEN CALLED: By AppendScanLogAsync and tests.
+    /// </summary>
+    public static IReadOnlyDictionary<string, decimal?>? LeaderLog(IReadOnlyList<AutoScanMorningLeader>? leaders)
+    {
+        var measured = (leaders ?? Array.Empty<AutoScanMorningLeader>()).Where(l => l.Status is not ("FORMING" or "NOT MEASURED")).ToList();
+        return measured.Count == 0 ? null : measured.ToDictionary(l => l.Symbol, l => l.ExtensionAtr);
     }
 
     /// <summary>PURPOSE: The compact Hot score log record for one candidate. WHEN CALLED: By AppendScanLogAsync and tests.</summary>
@@ -539,7 +617,8 @@ public sealed class AutoMomentumScanService
 
     private const string Notes =
         "Discovery only, not READY or an order instruction. Thresholds are the operator's TOS scans as written (docs/Scanners). " +
-        "Universe = Alpaca most-actives (volume, trades; top 100 each) + top 50 gainers + symbols the operator added today (ADDED; their day volume is DATA? unless a screener lists them): other stocks are not scanned. " +
+        "Universe = Alpaca most-actives (volume, trades; top 100 each) + top 50 gainers + symbols the operator added today (ADDED; their day volume is DATA? unless a screener lists them) + today's Morning leaders (LEADER: flagged 09:30–11:00 ET, top 20 by peak % from open): other stocks are not scanned. " +
+        "Morning leader distance = (1m close − session VWAP) ÷ SMA(true range, 14) on IEX 1m bars, the READY 1M extension formula; display only. Phase breakpoints (11:00, 13:00, 15:00 ET) are a hypothesis. " +
         "Day volume is consolidated (screener); bar volume conditions use IEX 5m bars and are approximate (IEX_VOLUME_APPROX). " +
         "Only completed 5m bars are used; Thinkorswim also evaluates the forming bar. All five scans use 5m bars (Scanner 1 confirmed by the operator 2026-11-16).";
 }
@@ -547,7 +626,9 @@ public sealed class AutoMomentumScanService
 /// <summary>
 /// TYPE: AutoScanLogEntry
 /// PURPOSE: Compact JSONL record of one scan run: every symbol evaluated and the flagged symbols with their tags.
-/// WHEN CALLED: Written after each run; read for TOS comparisons.
+/// Since 2026-12-01 also the intraday phase code (<see cref="AutoScanPhases"/>) and each measured Morning leader's
+/// signed 1m distance from VWAP in ATR; older lines read back with both null.
+/// WHEN CALLED: Written after each run; read for TOS comparisons and to rebuild the Morning leaders after a restart.
 /// </summary>
 public sealed record AutoScanLogEntry(
     DateTimeOffset CompletedAtUtc,
@@ -557,7 +638,9 @@ public sealed record AutoScanLogEntry(
     IReadOnlyList<string> Universe,
     IReadOnlyList<string> Flagged,
     IReadOnlyDictionary<string, string> FlaggedTags,
-    IReadOnlyDictionary<string, AutoScanHotLog>? FlaggedHot = null);
+    IReadOnlyDictionary<string, AutoScanHotLog>? FlaggedHot = null,
+    string? Phase = null,
+    IReadOnlyDictionary<string, decimal?>? LeaderExtension = null);
 
 /// <summary>
 /// TYPE: AutoScanHotLog

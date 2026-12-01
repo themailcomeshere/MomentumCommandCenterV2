@@ -3128,6 +3128,7 @@ function autoScanStatusClass(status,ageMinutes,regularSession){
 function renderAutoScan(run){
  const status=$("autoScanStatus"),table=$("autoScanTable"),sources=$("autoScanSourceList");
  if(!status||!table)return;
+ renderAutoScanPhase(run);renderMorningLeaders(run);
  if(!run){status.textContent="Automatic scan: no run yet. It starts during the regular session (07:30–14:00 AZ, standard time), or click Scan now.";table.replaceChildren();return;}
  const errors=(run.sources||[]).filter(s=>!s.ok);
  // 2026-11-17: the status word is a colour chip (green COMPLETED, amber with source errors or stale, red failed).
@@ -3162,7 +3163,7 @@ function renderAutoScan(run){
    const tags=document.createElement("td");
    for(const tag of (c.tags||[]).filter(x=>!["1","2A","2B","PIV","D"].includes(x))){const span=document.createElement("span");span.className="auto-scan-tag"+(/APPROX|GAPS/.test(tag)?" warn":"")+(/^(CHASE|GAP_FADING|OFF_HIGH)$/.test(tag)?" chase":"");span.textContent=tag;
     // 2026-11-18: explain the chase tags (the move is over or stretched; these rows rank after fresh candidates).
-    const chaseHelp={CHASE:"Ranked after fresh candidates: the move looks over.",GAP_FADING:"Up 10%+ on the day but below today's open: the move happened before the open and is fading.",OFF_HIGH:"10%+ below today's high: the move has faded."};
+    const chaseHelp={CHASE:"Ranked after fresh candidates: the move looks over.",GAP_FADING:"Up 10%+ on the day but below today's open: the move happened before the open and is fading.",OFF_HIGH:"10%+ below today's high: the move has faded.",LEADER:"Morning leader: flagged in the opening drive; MCC keeps scanning it all day (see Morning leaders)."};
     if(chaseHelp[tag])span.title=chaseHelp[tag];tags.append(span);}
    if((c.chaseReasons||[]).length)tr.classList.add("auto-scan-chase-row");
    tr.append(tags);body.append(tr);
@@ -3171,6 +3172,55 @@ function renderAutoScan(run){
  }
  if(sources)sources.textContent=(run.sources||[]).map(s=>s.source+" ["+s.feed+"]: "+(s.ok?"OK, "+s.items+" items":"FAILED "+(s.httpStatus??"")+" "+(s.error||""))).join(" · ")+" — "+(run.notes||"");
  refreshRedZoneHotChips();
+}
+/// <summary>Formats an instant as a short Arizona clock time (no seconds). Called by the phase label and Morning leaders.</summary>
+function autoScanAzShort(value){const d=new Date(value);return Number.isNaN(d.getTime())?"?":d.toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"});}
+/// <summary>
+/// Shows the intraday phase of the latest scan (2026-12-01, docs/Engineering/Intraday-Phase-Plan-20261201.md): name,
+/// today's window in AZ and what to look for. Hidden when the run has no phase (older MCC). Called by renderAutoScan.
+/// </summary>
+function renderAutoScanPhase(run){
+ const node=$("autoScanPhase");if(!node)return;
+ const p=run?.phase;
+ if(!p){node.hidden=true;node.replaceChildren();return;}
+ node.hidden=false;
+ const chip=document.createElement("span");chip.className="phase-chip phase-"+String(p.code||"").toLowerCase().replace(/_/g,"-");chip.textContent=String(p.name||p.code).toUpperCase();
+ const when=p.startUtc&&p.endUtc?" "+autoScanAzShort(p.startUtc)+"–"+autoScanAzShort(p.endUtc)+" AZ":"";
+ chip.title="Phase breakpoints 11:00, 13:00 and 15:00 ET are a hypothesis (volume U-shape), not measured. Each scan-log line records the phase.";
+ node.replaceChildren("Phase: ",chip,when+" · "+(p.focus||""));
+}
+/// <summary>
+/// Renders the Morning leaders list: rank, symbol, peak % from open, first flag (AZ), 1m price, VWAP, signed distance in
+/// ATR and the status chip (BACK IN RANGE / EXTENDED / BELOW VWAP / FORMING / NOT MEASURED / DATA?). Hidden when the run
+/// has no leaders. Display only. Called by renderAutoScan.
+/// </summary>
+function renderMorningLeaders(run){
+ const box=$("autoScanLeaders"),host=$("autoScanLeadersTable"),summary=$("autoScanLeadersSummary");if(!box||!host)return;
+ const leaders=Array.isArray(run?.morningLeaders)?run.morningLeaders:[];
+ if(!leaders.length){box.hidden=true;host.replaceChildren();return;}
+ box.hidden=false;
+ const back=leaders.filter(l=>l.status==="BACK IN RANGE").length;
+ if(summary)summary.textContent="Morning leaders ("+leaders.length+")"+(back?" · "+back+" BACK IN RANGE":"");
+ const t=document.createElement("table");t.className="auto-scan-table leaders-table";
+ t.innerHTML="<thead><tr><th>#</th><th>Symbol</th><th title='Highest % move from today&#39;s open seen while 2.a flagged it in the opening drive'>Peak from open</th><th>First flagged</th><th>1m close</th><th>VWAP</th><th title='(1m close − session VWAP) ÷ SMA(true range, 14), IEX 1m bars. Same measure as the EXECUTION READY entry block (2.00). Negative = below VWAP.'>Distance (ATR)</th><th>Status</th></tr></thead>";
+ const body=document.createElement("tbody");
+ const money=v=>v==null?"—":"$"+Number(v).toFixed(Number(v)<10?3:2);
+ leaders.forEach((l,i)=>{
+  const tr=document.createElement("tr");
+  const cell=(text,cls)=>{const td=document.createElement("td");if(cls)td.className=cls;td.textContent=text;tr.append(td);return td;};
+  cell(String(i+1));const sym=cell(l.symbol);sym.style.fontWeight="800";
+  cell(l.peakFromOpen==null?"DATA?":(Number(l.peakFromOpen)>=0?"+":"")+Number(l.peakFromOpen).toFixed(2)+"%","num");
+  cell(autoScanAzShort(l.firstFlaggedUtc)+" AZ");
+  cell(money(l.price),"num");cell(money(l.vwap),"num");
+  cell(l.extensionAtr==null?"—":(Number(l.extensionAtr)>=0?"+":"")+Number(l.extensionAtr).toFixed(2),"num");
+  const td=document.createElement("td"),chip=document.createElement("span");
+  chip.className="leader-chip "+String(l.status||"").toLowerCase().replace(/[^a-z]+/g,"-");chip.textContent=l.status||"DATA?";
+  chip.title=(l.detail||"")+(l.latestBarUtc?"\nLatest 1m bar "+autoScanAz(l.latestBarUtc)+" · "+l.oneMinuteBars+" IEX 1m bars today":"");
+  td.append(chip);tr.append(td);
+  if(l.status==="BACK IN RANGE")tr.classList.add("leader-back-row");
+  body.append(tr);
+ });
+ t.append(body);host.replaceChildren(t);
 }
 /// <summary>
 /// Builds the Hot score chip (HOT-0.1, operator decision 2026-11-30: show the score, do not reorder). The tooltip lists

@@ -235,6 +235,29 @@ Numbered map and gap analysis: [MCC-Workflow-Steps.md](Engineering/MCC-Workflow-
 - [ ] **[Operator]** Decide which layout changes to make (the operator plans to edit `index.html` personally); ask Claude for any part.
 - [ ] **[Operator]** After 5 sessions, decide: stay free, buy live consolidated data (Alpaca Algo Trader Plus $99/month or Massive Stocks Advanced $199/month, prices checked 2026-11-14), and/or approve the proposed rule improvements (merge scans, same-time-of-day RVOL, time-adjusted volume, unified thresholds).
 
+### Intraday phases (operator request 2026-12-01)
+
+Plan and "Why": [Intraday-Phase-Plan-20261201.md](Engineering/Intraday-Phase-Plan-20261201.md). After the first 2–3 hours, the 2.00 ATR block (kept: replay in §3) withholds nearly every Scan D mover. So the scans should look for different things by time of day. Phases in ET: opening drive 09:30–11:00, midday pullback 11:00–13:00, afternoon breakout 13:00–15:00, overnight window 15:00–16:00. In AZ standard time that is 07:30 / 09:00 / 11:00 / 13:00. The breakpoints are a hypothesis (volume U-shape), not measured.
+- [x] **[Operator]** Decided 2026-12-01: document the phases and their "Why", then build the phase label and the Morning leaders list first, then assess the other scans.
+- [x] **[Repo]** Step 1: 2.a phase label, `phase` on each scan-log line, and the **Morning leaders** list. Leaders are flagged during the opening drive: top 20 by peak % from open, kept in the bar request after the added symbols, tag LEADER, and rebuilt from the scan log after a restart. From 11:00 ET each leader shows its 1m distance from VWAP in ATR with the READY block's formula: BACK IN RANGE / EXTENDED / BELOW VWAP / DATA?. One IEX 1m request per run covers all leaders. The scan log stores `leaderExtension`. Display only.
+  - Tests: `AutoScanPhasesTests` (18, including parity with `LiveSymbolTechnicalCalculator`); local Debug 608/608.
+  - Real-data replay at 11:47 AZ: today's book from the real scan log, the top 20 measured on real IEX 1m bars. Result: 1 BACK IN RANGE (NBIS 1.72), 12 EXTENDED (2.18–23.54), 5 BELOW VWAP, 3 DATA?. All 19 with 50+ bars matched the live 1M extension exactly.
+  - Browser-pane check on the live MCC: app.js parse check passed; the new blocks are hidden with the running (older) API; the phase label and leaders table render with the replay values; the panel is hidden in BORING OVERNIGHT; no console errors.
+  - Needs an MCC restart.
+- [x] **[Repo]** Other scans assessed by phase (scan log 11-25/11-30/12-01, signal log). Result: **no scan change now.** Details in the plan's Findings section.
+  - D-only flags already rank after 5m-scan flags.
+  - 144 of 155 withheld signals fall at midday or in the afternoon, when the 1m ATR is smallest (SNAP 0.24% above VWAP = 2.18 ATR), so even pulled-back leaders read EXTENDED. The blocker is the measuring unit; see the §3 extension re-run item.
+  - Scan 1 grows after 11:00 ET.
+  - 2A almost never passes on IEX volume (a data question, for the paid-data decision).
+- [ ] **[Operator]** After the MCC restart, INTRADAY MOMENTUM → **2.a**: confirm the phase label matches the clock (AZ), and that after 09:00 AZ (standard time) the **Morning leaders** list shows this morning's movers with a distance and status. Compare one leader's distance with the TOS 1M study's Ext ATR column.
+- [ ] **[Repo]** Step 2–3: after about 10 sessions of `phase` and `leaderExtension` in the scan log, replay by phase:
+  - which scans' flags later turned EXECUTION READY;
+  - how BACK IN RANGE leaders moved over 15/30/60 min (exact minutes, never filled);
+  - how many post-11:00 ET D-only flags were withheld by the block.
+
+  Report before proposing any change.
+- [ ] **[Operator]** Step 4 (after the replay): decide whether to use phases in ranking. Options: D-only flags rank after 5m-scan flags after 11:00 ET; the Red Zone is fed from BACK IN RANGE leaders at midday. Scan thresholds stay as written.
+
 ## 3. Opportunity Quality
 
 - [x] **[Repo]** Full-pool fixtures (`b5a3283`): 11 synthetic candidates pass through the real adapter → assessor → assessment JSON → mapper → ranker path. They cover every classification plus excluded, incomplete, stale and failed. Order stays identical across 20 shuffles, and every row carries provenance.

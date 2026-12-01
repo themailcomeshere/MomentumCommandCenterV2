@@ -4585,3 +4585,19 @@ body.boring-overnight-mode .intraday-optional-tag{display:none}
 /* DAY % CHANGE tile (2026-11-19) */
 .prototype-page #opportunity-status #mcc-metric-day-change.day-up strong{color:#58d68d}
 .prototype-page #opportunity-status #mcc-metric-day-change.day-down strong{color:#ff8a8a}
+
+/* 2.a intraday phase label and Morning leaders (2026-12-01, docs/Engineering/Intraday-Phase-Plan-20261201.md) */
+.auto-scan-phase{margin:0 0 6px;color:var(--muted)}
+.phase-chip{display:inline-block;padding:1px 8px;border:1px solid var(--line);border-radius:999px;font-weight:800;font-size:11px;line-height:1.4;color:var(--text);cursor:help}
+.phase-chip.phase-opening-drive{border-color:#ff7a45;color:#ffa07a;background:rgba(255,122,69,.14)}
+.phase-chip.phase-midday-pullback{border-color:#83b8ff;color:#a9cbff;background:rgba(131,184,255,.14)}
+.phase-chip.phase-afternoon-breakout{border-color:#58d68d;color:#58d68d;background:rgba(88,214,141,.12)}
+.phase-chip.phase-overnight-window{border-color:#b993ff;color:#cdb2ff;background:rgba(185,147,255,.14)}
+.auto-scan-leaders{margin:0 0 8px}
+.auto-scan-leaders>summary{cursor:pointer;font-weight:800;font-size:13px}
+.leader-chip{display:inline-block;padding:1px 7px;border:1px solid #6b7280;border-radius:999px;font-weight:800;font-size:11px;color:#9ca3af;cursor:help;white-space:nowrap}
+.leader-chip.back-in-range{border-color:var(--green);background:rgba(88,214,141,.16);color:#58d68d}
+.leader-chip.extended{border-color:var(--yellow);background:rgba(242,203,118,.12);color:var(--yellow)}
+.leader-chip.below-vwap{border-color:#6f8fb3;color:#a9c1dc}
+.leader-chip.data-,.leader-chip.not-measured,.leader-chip.forming{border-style:dashed;font-weight:600}
+.leader-back-row td:nth-child(2){color:#58d68d}
