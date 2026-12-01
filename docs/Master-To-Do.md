@@ -243,6 +243,7 @@ Plan and "Why": [Intraday-Phase-Plan-20261201.md](Engineering/Intraday-Phase-Pla
   - Tests: `AutoScanPhasesTests` (18, including parity with `LiveSymbolTechnicalCalculator`); local Debug 608/608.
   - Real-data replay at 11:47 AZ: today's book from the real scan log, the top 20 measured on real IEX 1m bars. Result: 1 BACK IN RANGE (NBIS 1.72), 12 EXTENDED (2.18–23.54), 5 BELOW VWAP, 3 DATA?. All 19 with 50+ bars matched the live 1M extension exactly.
   - Browser-pane check on the live MCC: app.js parse check passed; the new blocks are hidden with the running (older) API; the phase label and leaders table render with the replay values; the panel is hidden in BORING OVERNIGHT; no console errors.
+  - Commit `54cef28`: exact-head CI `46719296319` SUCCESS.
   - Needs an MCC restart.
 - [x] **[Repo]** Other scans assessed by phase (scan log 11-25/11-30/12-01, signal log). Result: **no scan change now.** Details in the plan's Findings section.
   - D-only flags already rank after 5m-scan flags.
