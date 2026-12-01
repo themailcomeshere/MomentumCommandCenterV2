@@ -3256,7 +3256,7 @@ async function loadAutoScanComparison(){
   const body=await response.json(),sessions=body.sessions||[];
   if(!sessions.length)return;
   const c=sessions[0];
-  node.textContent="Side-by-side with TOS: "+sessions.length+"/"+(body.targetSessions||5)+" sessions recorded. Latest ("+c.sessionDate+", "+autoScanAz(c.recordedAtUtc)+"): your TOS list "+c.tosSymbols.length+" · MCC also flagged "+c.flaggedByMcc.length+(c.flaggedByMcc.length?" ("+c.flaggedByMcc.join(", ")+")":"")+" · MCC saw but did not flag "+c.seenButNotFlagged.length+(c.seenButNotFlagged.length?" ("+c.seenButNotFlagged.join(", ")+")":"")+" · not in MCC's free universe "+c.notInMccUniverse.length+(c.notInMccUniverse.length?" ("+c.notInMccUniverse.join(", ")+")":"")+" · flagged only by MCC "+c.flaggedOnlyByMcc.length+". Based on "+c.scanRunsThatSession+" scan runs that session.";
+  node.textContent="Side-by-side with TOS (optional): "+sessions.length+"/"+(body.targetSessions||5)+" sessions recorded. Latest ("+c.sessionDate+", "+autoScanAz(c.recordedAtUtc)+"): your TOS list "+c.tosSymbols.length+" · MCC also flagged "+c.flaggedByMcc.length+(c.flaggedByMcc.length?" ("+c.flaggedByMcc.join(", ")+")":"")+" · MCC saw but did not flag "+c.seenButNotFlagged.length+(c.seenButNotFlagged.length?" ("+c.seenButNotFlagged.join(", ")+")":"")+" · not in MCC's free universe "+c.notInMccUniverse.length+(c.notInMccUniverse.length?" ("+c.notInMccUniverse.join(", ")+")":"")+" · flagged only by MCC "+c.flaggedOnlyByMcc.length+". Based on "+c.scanRunsThatSession+" scan runs that session.";
  }catch{/* report unavailable: leave the instruction text */}
 }
 /// <summary>Records a TOS-vs-MCC comparison for an Intraday TOS import. Called by the CSV import handler.</summary>
