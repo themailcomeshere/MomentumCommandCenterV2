@@ -940,6 +940,7 @@ function renderOvernightShortlistPicker(rows){
  symbols.forEach(symbol=>{const label=document.createElement("label");label.className="overnight-shortlist-option";const input=document.createElement("input");input.type="checkbox";input.value=symbol;input.checked=overnightManualSymbols.includes(symbol);input.disabled=!input.checked&&overnightManualSymbols.length>=4;input.addEventListener("change",()=>{if(input.checked){if(overnightManualSymbols.length>=4){input.checked=false;return;}overnightManualSymbols.push(symbol);}else overnightManualSymbols=overnightManualSymbols.filter(x=>x!==symbol);saveOvernightShortlists();renderOvernightShortlistPicker(rows);updateOvernightShortlistMode();renderCatalystHumanReviewQueue();});const name=document.createElement("span");name.textContent=symbol;label.append(input,name);picker.append(label);});
  if(summary)summary.textContent=overnightManualSymbols.length+"/4"+(overnightManualSymbols.length===4?" ✓":"");
  const manual=$("overnightShortlistManual");if(manual)manual.disabled=overnightManualSymbols.length!==4;
+ renderCatalystBlockedNote();
 }
 function updateOvernightShortlistMode(){
  const mcc=$("overnightShortlistMcc"),manual=$("overnightShortlistManual"),button=$("overnightQualRefreshMarket"),active=$("overnightShortlistActive");
@@ -1549,10 +1550,74 @@ async function refreshRedZoneAssessments(){
  }
 }
 function boringMetric(value){const raw=String(value??"").trim();if(!raw||/^(loading|data\?|—|n\/a)$/i.test(raw))return null;const parsed=Number(raw.replace(/,/g,"").replace("%","").trim());return Number.isFinite(parsed)?parsed:null;}
-function getBoringOvernightCandidateRows(limit=4){
+/// <summary>The imported Boring Overnight candidates that pass the historical gates, best first, with nobody removed. Called by getBoringOvernightCandidateRows and the blocked-candidate note.</summary>
+function getBoringOvernightRankedRows(){
  const rows=Array.isArray(scannerData.imported)?scannerData.imported:[];
  const eligible=rows.filter(item=>{const m=item.overnightMetrics||{},win=boringMetric(m.onWin),avg=boringMetric(m.avgOn),median=boringMetric(m.medianOn),five=boringMetric(m.fiveDayOn),momentum=boringMetric(m.onMomentum),current=boringMetric(m.currentOn),above=boringMetric(m.above20Sma);return [win,avg,median,five,momentum,current,above,boringMetric(item.score)].every(x=>x!==null)&&win>=60&&avg>=0.10&&median>=avg&&five>avg&&Math.abs(current)<3&&above===1;});
- return eligible.sort((a,b)=>{const x=a.overnightMetrics||{},y=b.overnightMetrics||{};const win=boringMetric(y.onWin)-boringMetric(x.onWin);if(win)return win;const median=boringMetric(y.medianOn)-boringMetric(x.medianOn);if(median)return median;const consistency=Math.abs(boringMetric(x.avgOn)-boringMetric(x.medianOn))-Math.abs(boringMetric(y.avgOn)-boringMetric(y.medianOn));if(consistency)return consistency;const momentum=Math.abs(boringMetric(x.onMomentum))-Math.abs(boringMetric(y.onMomentum));if(momentum)return momentum;return String(a.symbol).localeCompare(String(b.symbol));}).slice(0,limit);
+ return eligible.sort((a,b)=>{const x=a.overnightMetrics||{},y=b.overnightMetrics||{};const win=boringMetric(y.onWin)-boringMetric(x.onWin);if(win)return win;const median=boringMetric(y.medianOn)-boringMetric(x.medianOn);if(median)return median;const consistency=Math.abs(boringMetric(x.avgOn)-boringMetric(x.medianOn))-Math.abs(boringMetric(y.avgOn)-boringMetric(y.medianOn));if(consistency)return consistency;const momentum=Math.abs(boringMetric(x.onMomentum))-Math.abs(boringMetric(y.onMomentum));if(momentum)return momentum;return String(a.symbol).localeCompare(String(b.symbol));});
+}
+/// <summary>
+/// The Boring Overnight candidates, best first, WITHOUT any symbol the READY check found BLOCKED by today's catalyst
+/// (operator request 2026-12-01): the next-highest candidate takes its place. Called for the Boring Top 4, the Red Zone
+/// shortlist and the READY box fill. Pass limit to cap the list.
+/// </summary>
+function getBoringOvernightCandidateRows(limit=4){
+ const blocked=catalystBlockedSymbols();
+ return getBoringOvernightRankedRows().filter(item=>!blocked.has(String(item.symbol||"").trim().toUpperCase())).slice(0,limit);
+}
+var CATALYST_BLOCKED_KEY="mcc.overnightCatalystBlocked.v1";
+/// <summary>Reads the saved catalyst blocks ({SYMBOL:{date,reason}}), dropping any whose buy-session date has passed (America/New_York). Called by the Top 4 builders and the note.</summary>
+function readCatalystBlocked(){
+ let saved={};try{saved=JSON.parse(localStorage.getItem(CATALYST_BLOCKED_KEY)||"{}")||{};}catch{saved={};}
+ let today="";try{today=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch{}
+ const active={};
+ for(const [symbol,entry] of Object.entries(saved)){if(entry&&typeof entry.date==="string"&&(!today||entry.date>=today))active[symbol]=entry;}
+ return active;
+}
+function catalystBlockedSymbols(){return new Set(Object.keys(readCatalystBlocked()));}
+/// <summary>
+/// Records or lifts a catalyst block from one READY result: catalystState BLOCKED adds the symbol for that buy-session
+/// day, any other catalystState lifts it (for example after the article was relabelled NON_MATERIAL). Returns true when
+/// the saved set changed. Called by handleReadyResult.
+/// </summary>
+function recordCatalystBlock(result){
+ const symbol=String(result?.symbol||"").toUpperCase();if(!symbol||!result?.buySessionDate)return false;
+ const all=readCatalystBlocked();const had=all[symbol];
+ if(result.catalystState==="BLOCKED"){
+  const gate=(result.gates||[]).find(g=>g.code==="CATALYST");
+  const reason=String(gate?.detail||"catalyst check").slice(0,300);
+  if(had&&had.date===result.buySessionDate&&had.reason===reason)return false;
+  all[symbol]={date:result.buySessionDate,reason};
+ }else{
+  if(!had)return false;
+  delete all[symbol];
+ }
+ try{localStorage.setItem(CATALYST_BLOCKED_KEY,JSON.stringify(all));}catch{}
+ return true;
+}
+/// <summary>
+/// Writes "X looks like a Top 4, but it is BLOCKED due to today's catalyst(s)" for every blocked symbol that the plain
+/// ranking would have put in the Top 4 (or that is in My Top 4), and which symbols fill the Top 4 now. Shown under the
+/// Top 4 list, above the READY cards and in the Red Zone status line. Called after a block changes and after an import.
+/// </summary>
+function renderCatalystBlockedNote(){
+ const blocked=readCatalystBlocked();
+ const ranked=getBoringOvernightRankedRows().map(x=>String(x.symbol||"").trim().toUpperCase());
+ const now=getBoringOvernightCandidateRows(4).map(x=>String(x.symbol||"").trim().toUpperCase());
+ const lastIndex=now.length?ranked.indexOf(now[now.length-1]):ranked.length;
+ const lines=[];
+ for(const [symbol,entry] of Object.entries(blocked)){
+  const index=ranked.indexOf(symbol);
+  const manualMember=overnightShortlistMode==="manual"&&overnightManualSymbols.includes(symbol);
+  if(!manualMember&&(index<0||index>lastIndex))continue;
+  lines.push(symbol+" looks like a Top 4, but it is BLOCKED due to today's catalyst(s) ("+entry.date+"): "+entry.reason);
+ }
+ let text=lines.join(" · ");
+ if(text)text+=(overnightShortlistMode==="manual"?" My Top 4 is your own list, so nothing was replaced: change it yourself.":" Boring Top 4 now: "+(now.join(", ")||"none")+". Label the article NON_MATERIAL or IRRELEVANT and re-check to lift the block.");
+ const placeAt=(id,after)=>{let node=$(id);if(!node&&after){node=document.createElement("p");node.id=id;node.className="notice overnight-blocked-note";node.setAttribute("role","status");after.insertAdjacentElement("afterend",node);}if(node){node.textContent=text;node.hidden=!text;}};
+ placeAt("overnightBlockedNote",null);
+ const top=$("overnightMccTopFourDisplay");if(top)placeAt("overnightBlockedNoteTop",top);
+ return text;
 }
 function renderOvernightRedZone(){
  const grid=$("redZoneGrid");if(!grid)return;const state=readRedZoneState(),rows=Array.isArray(scannerData.imported)?scannerData.imported:[],bySymbol=new Map(rows.map(item=>[String(item.symbol||"").toUpperCase(),item])),dismissed=new Set(state.dismissed||[]);
@@ -1562,7 +1627,7 @@ function renderOvernightRedZone(){
  const eyebrow=document.querySelector("#red-zone .eyebrow");if(eyebrow)eyebrow.textContent="BORING OVERNIGHT · HISTORICAL SHORTLIST";const modeButton=$("toggleRedZoneMode");if(modeButton){modeButton.textContent=state.mode==="manual"?"Mode: Manual":"Mode: Automatic";modeButton.setAttribute("aria-pressed",String(state.mode==="manual"));modeButton.title="Automatic mode shows the boring-profile shortlist; manual mode shows pinned symbols.";}
  const topCount=$("morningTopCount");if(topCount)topCount.textContent=String(ranked.length);
  const cards=ranked.map((item,index)=>{const m=item.overnightMetrics||{},card=document.createElement("article");card.className="redzone-card overnight-redzone-card";const top=document.createElement("div");top.className="redzone-card-top";const rank=document.createElement("span");rank.className="rank-pill";rank.textContent="#"+(index+1);const status=document.createElement("span");status.className="chip";status.textContent=state.mode==="manual"?"MANUAL · REVIEW":"SHORTLISTED · REVIEW";top.append(rank,status);const symbol=document.createElement("h3");symbol.textContent=item.symbol;const score=document.createElement("div");score.className="redzone-score";score.textContent="Overnight Score: "+(item.score??"DATA?");const metrics=document.createElement("dl");metrics.className="overnight-redzone-metrics";for(const [label,value] of [["ON Win",m.onWin],["20D Avg ON",m.avgOn],["Median ON",m.medianOn],["5D ON",m.fiveDayOn],["ON Momentum",m.onMomentum],["Current ON",m.currentOn],["Above 20 SMA",m.above20Sma]]){const wrap=document.createElement("div"),dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value??"DATA?";wrap.append(dt,dd);metrics.append(wrap);}const actions=document.createElement("div");actions.className="redzone-actions";const focus=document.createElement("button");focus.type="button";focus.className="quiet-button";focus.textContent="Open in Main Chart";focus.addEventListener("click",()=>{const input=$("symbol");if(input){input.value=item.symbol;input.dispatchEvent(new Event("change",{bubbles:true}));input.scrollIntoView({behavior:"smooth",block:"center"});}});const manage=document.createElement("button");manage.type="button";manage.className="quiet-button";manage.textContent=state.mode==="manual"?"Remove pin":"Dismiss";manage.addEventListener("click",()=>{const current=readRedZoneState(),ticker=String(item.symbol).toUpperCase();if(current.mode==="manual")current.pinned=current.pinned.filter(x=>x!==ticker);else current.dismissed=[...new Set([...current.dismissed,ticker])];writeRedZoneState(current);});actions.append(focus,manage);card.append(top,symbol,score,metrics,actions);return card;});
- grid.replaceChildren(...(cards.length?cards:[Object.assign(document.createElement("article"),{className:"redzone-empty",textContent:rows.length?"No candidates meet the boring-profile shortlist rules. Review imported metrics and qualification.":"Import an Overnight Scanner CSV above to populate this shortlist."})]));previousRedZoneSymbols=new Set(ranked.map(x=>String(x.symbol||"").toUpperCase()));const status=$("redZoneManageStatus");if(status)status.textContent=ranked.length?"Boring Overnight shortlist: "+ranked.map(x=>x.symbol).join(", ")+". Intraday V2 permission and 5M/1M execution are not used in this workspace.":"No boring-profile candidates currently meet the shortlist display rules.";
+ grid.replaceChildren(...(cards.length?cards:[Object.assign(document.createElement("article"),{className:"redzone-empty",textContent:rows.length?"No candidates meet the boring-profile shortlist rules. Review imported metrics and qualification.":"Import an Overnight Scanner CSV above to populate this shortlist."})]));previousRedZoneSymbols=new Set(ranked.map(x=>String(x.symbol||"").toUpperCase()));const status=$("redZoneManageStatus");if(status)status.textContent=ranked.length?"Boring Overnight shortlist: "+ranked.map(x=>x.symbol).join(", ")+". Intraday V2 permission and 5M/1M execution are not used in this workspace.":"No boring-profile candidates currently meet the shortlist display rules.";if(status){const blockedNote=renderCatalystBlockedNote();if(blockedNote)status.textContent+=" "+blockedNote;}
 }
 function renderMorningReport(){
  if($("mode")?.value==="overnight"){renderOvernightRedZone();return;}
@@ -3023,6 +3088,12 @@ function handleReadyResult(result,captureNote){
  card.addEventListener("input",()=>{card.dataset.dirty="1";});
  const mode=$("overnightReadyMode");
  if(mode)mode.textContent="Mode: "+String(result.effectiveMode||"shadow").toUpperCase()+(result.requestedMode==="live"&&result.effectiveMode!=="live"?" (live requested)":"")+" · "+result.loggedShadowSessions+"/10 shadow sessions logged";
+ // 2026-12-01 (operator request): a catalyst BLOCKED symbol leaves the Boring Top 4 and the next-highest takes its place.
+ if(recordCatalystBlock(result)){
+  try{renderOvernightShortlistPicker(Array.isArray(scannerData.imported)?scannerData.imported:[]);}catch{}
+  updateOvernightShortlistMode();syncReadySymbolsFromTopFour();
+  if($("mode")?.value==="overnight")renderMorningReport();
+ }
  const previous=readyState.lastStatus[result.symbol];
  readyState.lastStatus[result.symbol]=result.status;
  if(result.status==="READY"&&previous!=="READY"&&result.effectiveMode==="live")playReadyAlert();
