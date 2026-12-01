@@ -100,6 +100,13 @@ The 1m ATR is tiny at midday, so small moves read as large distances:
 - **Scan 1 becomes the main 5m source after 11:00 ET** (3–6 per run in the opening drive, 10–21 later). This fits the afternoon-breakout focus.
 - **2A almost never passes** (0.1–2 per run). Its RVOL ≥ 2.0, acceleration and 20-bar breakout conditions use IEX bar volume, so they are approximate. This is a data-coverage question, not a phase question. It belongs with the paid-data decision.
 
+**Unit comparison** (same day, `scripts/Compare-ExtensionUnits.ps1`; full numbers in `docs/Master-To-Do.md` §3). The 155 withheld signals were measured in 1m ATR, 5m ATR, Daily ATR and % of VWAP:
+- **The 1m unit shrinks at midday.** The median 1m ATR falls from 0.64% of price in the opening drive to 0.14% at midday and in the afternoon. The Daily-ATR distance stays about level (median 0.17–0.22 in every phase).
+- **The edge is tiny.** The signals a 5m < 2.0 or Daily < 0.10 rule would let through leaned slightly up: median +0.16% / +0.09% at +60 min, with ±1% touches even.
+- **No unit predicts the outcome clearly.** Rank correlation with the +60 min return was −0.14 to −0.21 for every unit (n 94; chance ±0.20).
+
+So the phase plan's blocker is confirmed, but changing the unit is not justified on 2–3 sessions. Re-run both scripts after about 10 sessions.
+
 ## What does not change
 
 - The 2.00 ATR 1M entry block, the 2.25 held exit and the TOS 1M study.
