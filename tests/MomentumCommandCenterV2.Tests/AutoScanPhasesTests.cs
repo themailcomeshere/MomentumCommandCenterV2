@@ -163,6 +163,41 @@ public sealed class AutoScanPhasesTests
         Assert.Equal(Math.Round(snapshot.AtrExtension, 2), Math.Abs(leader.ExtensionAtr!.Value));
     }
 
+    /// <summary>PURPOSE: 15 synthetic Daily bars dated before 2026-12-01 (range $2 around $100) plus one dated today. WHEN CALLED: By the Daily ATR tests.</summary>
+    private static List<AutoScanBar> DailyBars(int count)
+    {
+        var bars = Enumerable.Range(0, count)
+            .Select(i => new AutoScanBar(new DateTimeOffset(2026, 11, 10, 5, 0, 0, TimeSpan.Zero).AddDays(i), 100m, 101m, 99m, 100m, 1_000_000, null)).ToList();
+        bars.Add(new AutoScanBar(new DateTimeOffset(2026, 12, 1, 5, 0, 0, TimeSpan.Zero), 100m, 150m, 50m, 100m, 1_000_000, null)); // today: excluded
+        return bars;
+    }
+
+    /// <summary>PURPOSE: Daily ATR is the mean true range of the 14 sessions before today; fewer than 15 sessions give null. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void DailyAtr14_MeanTrueRangeOfPriorSessions()
+    {
+        Assert.Equal(2m, AutoScanPhases.DailyAtr14(DailyBars(15), Session));
+        Assert.Null(AutoScanPhases.DailyAtr14(DailyBars(14), Session));
+    }
+
+    /// <summary>PURPOSE: The leader carries the distance in Daily ATR: (10.15 − 10.005) ÷ 2 = 0.07; null without a Daily ATR. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void Measure_AddsDailyAtrDistance()
+    {
+        var bars = Flat(10.15m, 10.20m, 10.10m);
+        var now = bars[^1].Timestamp.AddMinutes(1).AddSeconds(20);
+        var seed = new AutoScanLeaderSeed("TSTA", Open, 8m);
+
+        var with = AutoScanPhases.Measure(seed, bars, now, 2m);
+        var without = AutoScanPhases.Measure(seed, bars, now);
+
+        Assert.Equal(2m, with.AtrDaily);
+        Assert.Equal(0.07m, with.ExtensionDaily);
+        Assert.Equal("BACK IN RANGE", with.Status);   // the 1m status is unchanged by the Daily value
+        Assert.Null(without.AtrDaily);
+        Assert.Null(without.ExtensionDaily);
+    }
+
     /// <summary>PURPOSE: Only measured leaders are logged; FORMING lists log nothing. WHEN CALLED: By xUnit.</summary>
     [Fact]
     public void LeaderLog_OnlyMeasured()

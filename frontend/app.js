@@ -3202,7 +3202,7 @@ function renderMorningLeaders(run){
  const back=leaders.filter(l=>l.status==="BACK IN RANGE").length;
  if(summary)summary.textContent="Morning leaders ("+leaders.length+")"+(back?" · "+back+" BACK IN RANGE":"");
  const t=document.createElement("table");t.className="auto-scan-table leaders-table";
- t.innerHTML="<thead><tr><th>#</th><th>Symbol</th><th title='Highest % move from today&#39;s open seen while 2.a flagged it in the opening drive'>Peak from open</th><th>First flagged</th><th>1m close</th><th>VWAP</th><th title='(1m close − session VWAP) ÷ SMA(true range, 14), IEX 1m bars. Same measure as the EXECUTION READY entry block (2.00). Negative = below VWAP.'>Distance (ATR)</th><th>Status</th></tr></thead>";
+ t.innerHTML="<thead><tr><th>#</th><th>Symbol</th><th title='Highest % move from today&#39;s open seen while 2.a flagged it in the opening drive'>Peak from open</th><th>First flagged</th><th>1m close</th><th>VWAP</th><th title='(1m close − session VWAP) ÷ SMA(true range, 14), IEX 1m bars. Same measure as the EXECUTION READY entry block (2.00). Negative = below VWAP.'>Distance (ATR)</th><th title='Same distance in Daily ATR (14 completed SIP sessions before today). It stays level through the day, while the 1m ATR shrinks at midday. Reference only: no threshold is decided and the 2.00 1m block is unchanged. Compared on 2026-12-01 (Master-To-Do §3); the edge was tiny.'>Distance (Daily ATR)</th><th>Status</th></tr></thead>";
  const body=document.createElement("tbody");
  const money=v=>v==null?"—":"$"+Number(v).toFixed(Number(v)<10?3:2);
  leaders.forEach((l,i)=>{
@@ -3213,6 +3213,8 @@ function renderMorningLeaders(run){
   cell(autoScanAzShort(l.firstFlaggedUtc)+" AZ");
   cell(money(l.price),"num");cell(money(l.vwap),"num");
   cell(l.extensionAtr==null?"—":(Number(l.extensionAtr)>=0?"+":"")+Number(l.extensionAtr).toFixed(2),"num");
+  const dailyCell=cell(l.extensionDaily==null?"—":(Number(l.extensionDaily)>=0?"+":"")+Number(l.extensionDaily).toFixed(2),"num");
+  dailyCell.title=l.extensionDaily==null?"Daily ATR DATA?: fewer than 15 completed SIP Daily sessions, delayed-SIP Daily not available, or not measured yet.":"Daily ATR14 "+money(l.atrDaily)+" (14 completed sessions before today, SIP, split-adjusted). Reference only.";
   const td=document.createElement("td"),chip=document.createElement("span");
   chip.className="leader-chip "+String(l.status||"").toLowerCase().replace(/[^a-z]+/g,"-");chip.textContent=l.status||"DATA?";
   chip.title=(l.detail||"")+(l.latestBarUtc?"\nLatest 1m bar "+autoScanAz(l.latestBarUtc)+" · "+l.oneMinuteBars+" IEX 1m bars today":"");

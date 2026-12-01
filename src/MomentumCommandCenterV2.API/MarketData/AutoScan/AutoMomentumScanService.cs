@@ -114,6 +114,8 @@ public sealed class AutoMomentumScanService
     private AutoScanRun? _latest;
     private DateOnly? _leaderSession;
     private Dictionary<string, AutoScanLeaderSeed> _leaderBook = new(StringComparer.OrdinalIgnoreCase);
+    // Daily ATR per leader for the current session (it does not change intraday); null = fewer than 15 completed sessions.
+    private readonly Dictionary<string, decimal?> _leaderDailyAtr = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// PURPOSE: Creates the service; log paths default to %LOCALAPPDATA%\MomentumCommandCenterV2 (override with
@@ -412,6 +414,7 @@ public sealed class AutoMomentumScanService
         }
         _leaderBook = book;
         _leaderSession = sessionDate;
+        _leaderDailyAtr.Clear();
         return book;
     }
 
@@ -438,7 +441,31 @@ public sealed class AutoMomentumScanService
             log.Add(new AutoScanSourceStatus("1m bars (Morning leaders)", "iex", null, false, 0, ex.Message));
             bars = new Dictionary<string, List<AutoScanBar>>();
         }
-        return top.Select(s => AutoScanPhases.Measure(s, bars.TryGetValue(s.Symbol, out var list) ? list : new List<AutoScanBar>(), nowUtc)).ToList();
+        await EnsureLeaderDailyAtrAsync(top.Select(s => s.Symbol).ToList(), sessionDate, nowUtc, log, ct);
+        return top.Select(s => AutoScanPhases.Measure(s, bars.TryGetValue(s.Symbol, out var list) ? list : new List<AutoScanBar>(), nowUtc,
+            _leaderDailyAtr.GetValueOrDefault(s.Symbol))).ToList();
+    }
+
+    /// <summary>
+    /// PURPOSE: Fills the Daily ATR cache for leaders not yet in it (one delayed-SIP Daily request for all of them). A
+    /// failed request leaves them uncached so the next run retries; without delayed-SIP Daily the value stays unknown.
+    /// WHEN CALLED: Each run that measures leaders, by <see cref="MorningLeadersAsync"/>.
+    /// </summary>
+    private async Task EnsureLeaderDailyAtrAsync(IReadOnlyList<string> symbols, DateOnly sessionDate, DateTimeOffset nowUtc, List<AutoScanSourceStatus> log, CancellationToken ct)
+    {
+        if (!_client.UsesDelayedSipDaily) return;
+        var missing = symbols.Where(s => !_leaderDailyAtr.ContainsKey(s)).ToList();
+        if (missing.Count == 0) return;
+        try
+        {
+            var daily = await _client.GetSipDailyBarsAsync(missing, sessionDate, nowUtc, log, ct);
+            foreach (var symbol in missing)
+                if (daily.TryGetValue(symbol, out var list)) _leaderDailyAtr[symbol] = AutoScanPhases.DailyAtr14(list, sessionDate);
+        }
+        catch (HttpRequestException ex)
+        {
+            log.Add(new AutoScanSourceStatus("Daily bars (Morning leaders)", "sip (delayed ≥16 min)", null, false, 0, ex.Message));
+        }
     }
 
     /// <summary>

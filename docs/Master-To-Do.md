@@ -250,6 +250,7 @@ Plan and "Why": [Intraday-Phase-Plan-20261201.md](Engineering/Intraday-Phase-Pla
   - 144 of 155 withheld signals fall at midday or in the afternoon, when the 1m ATR is smallest (SNAP 0.24% above VWAP = 2.18 ATR), so even pulled-back leaders read EXTENDED. The blocker is the measuring unit; see the §3 extension re-run item.
   - Scan 1 grows after 11:00 ET.
   - 2A almost never passes on IEX volume (a data question, for the paid-data decision).
+- [x] **[Repo]** Morning leaders show **Distance (Daily ATR)** (operator request 2026-12-01 after the unit comparison). It is the same signed distance divided by the Daily ATR14 (14 completed delayed-SIP sessions before today, split-adjusted; one request per new leader, cached for the session). Reference only: the status and the 2.00 block still use the 1m distance. Tests `AutoScanPhasesTests` (20); local Debug 610/610; app.js parse check and a render check with stubbed leaders passed. Needs an MCC restart.
 - [ ] **[Operator]** After the MCC restart, INTRADAY MOMENTUM → **2.a**: confirm the phase label matches the clock (AZ), and that after 09:00 AZ (standard time) the **Morning leaders** list shows this morning's movers with a distance and status. Compare one leader's distance with the TOS 1M study's Ext ATR column.
 - [ ] **[Repo]** Step 2–3: after about 10 sessions of `phase` and `leaderExtension` in the scan log, replay by phase:
   - which scans' flags later turned EXECUTION READY;

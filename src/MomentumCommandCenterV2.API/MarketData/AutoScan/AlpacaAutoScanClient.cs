@@ -178,6 +178,34 @@ public sealed class AlpacaAutoScanClient(HttpClient client, IConfiguration confi
         return result;
     }
 
+    /// <summary>
+    /// PURPOSE: Reads completed Daily bars (about 35 calendar days) before <paramref name="sessionDate"/> on delayed SIP,
+    /// split-adjusted, for the Morning leaders' Daily ATR. Same rules as <see cref="GetPriorSipClosesAsync"/>: the end is
+    /// midnight Eastern of the session date, capped at now − 16 minutes, so no recent SIP data is requested.
+    /// WHEN CALLED: Once per new Morning leader per session, when <see cref="UsesDelayedSipDaily"/> is true.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetSipDailyBarsAsync(
+        IReadOnlyList<string> symbols, DateOnly sessionDate, DateTimeOffset nowUtc, List<AutoScanSourceStatus> log, CancellationToken ct)
+    {
+        var result = new Dictionary<string, List<AutoScanBar>>(StringComparer.OrdinalIgnoreCase);
+        var end = AutoMomentumScanRules.EasternMidnightUtc(sessionDate);
+        var cap = nowUtc - AlpacaDailyMarketDataClient.SipDelay;
+        if (end > cap) end = cap;
+        var start = end.AddDays(-35);
+        foreach (var chunk in symbols.Chunk(SymbolChunk))
+        {
+            var url = $"v2/stocks/bars?symbols={Uri.EscapeDataString(string.Join(',', chunk))}&timeframe=1Day" +
+                      $"&start={Uri.EscapeDataString(start.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))}" +
+                      $"&end={Uri.EscapeDataString(end.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))}" +
+                      "&limit=10000&feed=sip&adjustment=split&sort=asc";
+            var (status, body) = await SendAsync(url, ct);
+            if (status != HttpStatusCode.OK) { log.Add(Fail("Daily bars (Morning leaders)", "sip (delayed ≥16 min)", status, body)); continue; }
+            ParseBars(body, result, null, null);
+            log.Add(new AutoScanSourceStatus("Daily bars (Morning leaders)", "sip (delayed ≥16 min)", (int)status, true, chunk.Count(s => result.ContainsKey(s)), null));
+        }
+        return result;
+    }
+
     /// <summary>PURPOSE: Parses a most-actives response. WHEN CALLED: By <see cref="GetMostActivesAsync"/> and unit tests.</summary>
     public static List<AutoScanScreenerRow> ParseMostActives(string body)
     {

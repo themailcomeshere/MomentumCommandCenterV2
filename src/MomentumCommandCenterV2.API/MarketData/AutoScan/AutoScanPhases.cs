@@ -21,7 +21,9 @@ public sealed record AutoScanLeaderSeed(string Symbol, DateTimeOffset FirstFlagg
 /// <summary>
 /// TYPE: AutoScanMorningLeader
 /// PURPOSE: One Morning leader with its current 1m distance from session VWAP, measured like the READY 1M extension
-/// block: (close − VWAP) ÷ SMA(true range, 14), signed (+ = above VWAP). Status: BACK IN RANGE (above VWAP, under the
+/// block: (close − VWAP) ÷ SMA(true range, 14), signed (+ = above VWAP). <see cref="ExtensionDaily"/> is the same
+/// distance in Daily ATR (SMA of the true range of the 14 completed Daily sessions before today, SIP split-adjusted;
+/// 2026-12-01, operator request; no threshold is decided, the 1m block is unchanged; null = DATA?). Status: BACK IN RANGE (above VWAP, under the
 /// 2.00 block), EXTENDED (above VWAP, at or over it), BELOW VWAP, FORMING (opening drive: not measured yet),
 /// NOT MEASURED (outside the session) or DATA? (see <see cref="Detail"/>). Display only: never READY or an order instruction.
 /// WHEN CALLED: Built by <see cref="AutoScanPhases.Measure"/> once per leader per scan run.
@@ -37,7 +39,9 @@ public sealed record AutoScanMorningLeader(
     decimal? Atr1m,
     decimal? ExtensionAtr,
     DateTimeOffset? LatestBarUtc,
-    int OneMinuteBars);
+    int OneMinuteBars,
+    decimal? AtrDaily = null,
+    decimal? ExtensionDaily = null);
 
 /// <summary>
 /// TYPE: AutoScanPhases
@@ -141,13 +145,13 @@ public static class AutoScanPhases
     /// <see cref="MaxBarAgeSeconds"/>, zero volume or zero ATR give DATA? with the reason.
     /// WHEN CALLED: Once per leader per scan run after the opening drive, and by unit tests.
     /// </summary>
-    public static AutoScanMorningLeader Measure(AutoScanLeaderSeed seed, IReadOnlyList<AutoScanBar> bars, DateTimeOffset nowUtc)
+    public static AutoScanMorningLeader Measure(AutoScanLeaderSeed seed, IReadOnlyList<AutoScanBar> bars, DateTimeOffset nowUtc, decimal? dailyAtr = null)
     {
         var today = AutoMomentumScanRules.EasternDate(nowUtc);
         var session = bars.Where(b => AutoMomentumScanRules.EasternDate(b.Timestamp) == today && AutoMomentumScanRules.IsRegularSessionBar(b.Timestamp))
             .OrderBy(b => b.Timestamp).ToArray();
         AutoScanMorningLeader Data(string why, decimal? price = null, DateTimeOffset? latest = null) =>
-            new(seed.Symbol, seed.FirstFlaggedUtc, seed.PeakFromOpen, "DATA?", why, price, null, null, null, latest, session.Length);
+            new(seed.Symbol, seed.FirstFlaggedUtc, seed.PeakFromOpen, "DATA?", why, price, null, null, null, latest, session.Length, dailyAtr, null);
         if (session.Length < MinOneMinuteBars) return Data($"Only {session.Length} IEX 1m bars today (need {MinOneMinuteBars}).");
         var last = session[^1];
         var age = (nowUtc - last.Timestamp.AddMinutes(1)).TotalSeconds;
@@ -175,7 +179,28 @@ public static class AutoScanPhases
                 ? ("BACK IN RANGE", $"{ext:0.00} ATR above VWAP, under the {block:0.00} entry block. Check the Red Zone / TOS 1M.")
                 : ("EXTENDED", $"{ext:0.00} ATR above VWAP, at or over the {block:0.00} entry block (EXECUTION READY would be withheld).");
         return new AutoScanMorningLeader(seed.Symbol, seed.FirstFlaggedUtc, seed.PeakFromOpen, status, detail,
-            last.Close, Math.Round(vwap, 4), Math.Round(atr, 4), ext, last.Timestamp, session.Length);
+            last.Close, Math.Round(vwap, 4), Math.Round(atr, 4), ext, last.Timestamp, session.Length,
+            dailyAtr is > 0m ? Math.Round(dailyAtr.Value, 4) : null,
+            dailyAtr is > 0m ? Math.Round((last.Close - vwap) / dailyAtr.Value, 2) : null);
+    }
+
+    /// <summary>
+    /// PURPOSE: Daily ATR: the simple mean of the true range of the last 14 completed Daily sessions dated before
+    /// <paramref name="sessionDate"/> (the previous close comes from the session before each one, so 15 sessions are
+    /// needed). Null with fewer, never estimated.
+    /// WHEN CALLED: Once per Morning leader per session by AutoMomentumScanService, and by unit tests.
+    /// </summary>
+    public static decimal? DailyAtr14(IReadOnlyList<AutoScanBar> dailyBars, DateOnly sessionDate)
+    {
+        var d = dailyBars.Where(b => AutoMomentumScanRules.EasternDate(b.Timestamp) < sessionDate).OrderBy(b => b.Timestamp).ToArray();
+        if (d.Length < 15) return null;
+        decimal sum = 0m;
+        for (var i = d.Length - 14; i < d.Length; i++)
+        {
+            var prev = d[i - 1].Close;
+            sum += Math.Max(d[i].High - d[i].Low, Math.Max(Math.Abs(d[i].High - prev), Math.Abs(d[i].Low - prev)));
+        }
+        return sum / 14m;
     }
 
     /// <summary>
