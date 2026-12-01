@@ -77,7 +77,12 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
      - Listed symbols show **⚑ Binary catalyst pending** on Red Zone cards and can never reach READY in BORING OVERNIGHT.
      - Click **Remove (readout public)** once the result is out.
 6. **4 Red Zone:**
-   - Click **Enable sound alerts** once.
+   - Click **Enable sound alerts** once after each page load (the browser allows sound only after a click; the button then reads **Sound alerts: ON**). The sounds (updated 2026-12-01):
+     - **EXECUTION READY:** a rising two-note chime, played twice, when a card turns EXECUTION READY. This also fires after STALE/DATA? and when a stock arrives in the Red Zone already READY. A READY that only flickers through STALE does not repeat within 5 minutes.
+     - **🔥 Hot 70+:** three quick rising notes when a Red Zone card's Hot score reaches 70 or more. It sounds again only after the stock drops back to WARM or COOL; Hot DATA? does not re-arm it.
+     - **New stock in the Red Zone:** a soft low two-note tone (was the same chime as EXECUTION READY until 2026-12-01).
+     - **PREPARE TO BUY** one soft tone; **RUNNER WANING / PREPARE TO SELL** a falling pair; **SELL / GET OUT** a low buzz.
+     - For the first 30 seconds after the page loads, MCC only notes what is already true, so opening the Dashboard does not set off every READY or HOT card at once. Each sound is also listed in the **State changes** line with its AZ time.
    - Each card's banner colour is its state:
      - **WAIT** grey;
      - **PREPARE TO BUY** yellow;

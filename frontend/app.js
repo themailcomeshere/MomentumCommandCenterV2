@@ -304,6 +304,19 @@ let redZoneSoundEnabled=false,redZoneAudioContext=null,previousRedZoneSymbols=nu
 /// RED ZONE STATE COLOURS (2026-11-16): last displayed tone per symbol, used to detect state transitions.
 const previousRedZoneTone=new Map();
 const redZoneStateLog=[];
+// 2026-12-01 (operator request): sounds for "becomes EXECUTION READY" and "becomes Hot 70+" on a Red Zone card.
+// For the first 30 s after the page loads, a first look at a symbol only records its state (no sound for what was already true).
+const REDZONE_FIRST_LOOK_MS=30000,REDZONE_READY_REPEAT_MS=300000,redZonePageLoadedAt=Date.now();
+const redZoneReadyAlertAt=new Map(),redZoneHotAnnounced=new Set(),redZoneHotSeen=new Set();
+/// <summary>True once the page has been open long enough that a first look at a symbol is a real change. Called by observeRedZoneState and observeRedZoneHot.</summary>
+function redZoneAlertsSettled(){return Date.now()-redZonePageLoadedAt>REDZONE_FIRST_LOOK_MS;}
+/// <summary>Adds one line to the Red Zone "State changes" log (newest first, six kept). Called by the state and Hot alerts.</summary>
+function logRedZoneChange(text){
+ const time=new Date().toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true});
+ redZoneStateLog.unshift(time+" AZ · "+text);
+ redZoneStateLog.length=Math.min(redZoneStateLog.length,6);
+ const log=$("redZoneStateLog");if(log)log.textContent="State changes: "+redZoneStateLog.join(" · ");
+}
 const HELD_SYMBOLS_KEY="mcc.heldSymbols.v1";
 /// <summary>Reads the operator-declared HOLDING symbols (browser only; MCC has no broker position data). Called by every state view.</summary>
 function readHeldSymbols(){try{const value=JSON.parse(localStorage.getItem(HELD_SYMBOLS_KEY)||"[]");return new Set(Array.isArray(value)?value.map(x=>String(x).toUpperCase()):[]);}catch{return new Set();}}
@@ -389,15 +402,38 @@ function heldFiveMinuteOnlyView(data){
 function observeRedZoneState(symbol,view){
  const key=String(symbol||"").toUpperCase(),prior=previousRedZoneTone.get(key);
  previousRedZoneTone.set(key,view.tone);
- if(prior===undefined||prior===view.tone)return false;
- if(prior!=="data"&&["prepare","ready","waning","sell"].includes(view.tone)){
-  playRedZoneAlert(view.tone);
-  const time=new Date().toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:true});
-  redZoneStateLog.unshift(time+" AZ · "+key+" → "+view.label+(view.held?" (HOLDING)":""));
-  redZoneStateLog.length=Math.min(redZoneStateLog.length,6);
-  const log=$("redZoneStateLog");if(log)log.textContent="State changes: "+redZoneStateLog.join(" · ");
+ if(prior===view.tone)return false;
+ let sound=null;
+ if(view.tone==="ready"){
+  // EXECUTION READY (2026-12-01): also after STALE/DATA? and when a symbol arrives already READY; a READY that only
+  // flickered through STALE does not repeat within 5 minutes.
+  const last=redZoneReadyAlertAt.get(key)??0,flicker=(prior===undefined||prior==="data")&&Date.now()-last<REDZONE_READY_REPEAT_MS;
+  if((prior!==undefined||redZoneAlertsSettled())&&!flicker)sound="ready";
  }
- return true;
+ else if(prior!==undefined&&prior!=="data"&&["prepare","waning","sell"].includes(view.tone))sound=view.tone;
+ if(sound){
+  if(sound==="ready")redZoneReadyAlertAt.set(key,Date.now());
+  playRedZoneAlert(sound);
+  logRedZoneChange(key+" → "+view.label+(view.held?" (HOLDING)":""));
+ }
+ return prior!==undefined;
+}
+/// <summary>
+/// Sounds the Hot alert when a Red Zone symbol's 2.a Hot score reaches 70+ (band HOT) from WARM or COOL, or is first
+/// seen HOT once the page has settled. It re-arms only after the symbol drops back to WARM or COOL; DATA? (not in the
+/// latest 2.a scan) neither alerts nor re-arms. Operator request 2026-12-01; display and sound only, never an order.
+/// Called by the Red Zone card build and refreshRedZoneHotChips.
+/// </summary>
+function observeRedZoneHot(symbol,hot){
+ const key=String(symbol||"").toUpperCase(),band=String(hot?.band||"DATA?");
+ if(!key||$("mode")?.value==="overnight")return;
+ if(band==="WARM"||band==="COOL"){redZoneHotSeen.add(key);redZoneHotAnnounced.delete(key);return;}
+ if(band!=="HOT"||hot?.score==null||redZoneHotAnnounced.has(key))return;
+ const known=redZoneHotSeen.has(key);
+ redZoneHotSeen.add(key);redZoneHotAnnounced.add(key);
+ if(!known&&!redZoneAlertsSettled())return;
+ playRedZoneAlert("hot");
+ logRedZoneChange(key+" → 🔥 Hot "+hot.score);
 }
 
 /// MODULE: Red Zone reason colours (2026-11-30, operator request)
@@ -1370,10 +1406,10 @@ function readRedZoneState(){
 }
 function writeRedZoneState(state){localStorage.setItem("mcc.redZoneState.v1",JSON.stringify(state));renderMorningReport();}
 
-/// <summary>Plays a short tone pattern per state: prepare = one soft tone, ready = rising pair twice, waning = falling pair, sell = low alternating. Called by observeRedZoneState and the sound toggle.</summary>
+/// <summary>Plays a short tone pattern: prepare = one soft tone, ready (EXECUTION READY) = rising pair twice, waning = falling pair, sell = low alternating, hot (Hot 70+, 2026-12-01) = three quick rising notes, newSymbol (a new stock in the Red Zone) = soft low pair. Called by observeRedZoneState, observeRedZoneHot, the new-symbol check and the sound toggle.</summary>
 function playRedZoneAlert(kind="ready"){
  if(!redZoneSoundEnabled)return;
- const patterns={prepare:{type:"sine",notes:[660]},ready:{type:"sine",notes:[880,1175,880,1175]},waning:{type:"triangle",notes:[784,523]},sell:{type:"square",notes:[440,330,440,330]}};
+ const patterns={prepare:{type:"sine",notes:[660]},ready:{type:"sine",notes:[880,1175,880,1175]},waning:{type:"triangle",notes:[784,523]},sell:{type:"square",notes:[440,330,440,330]},hot:{type:"triangle",notes:[1047,1319,1568]},newSymbol:{type:"sine",notes:[523,659]}};
  const pattern=patterns[kind]||patterns.ready;
  const AudioContextType=window.AudioContext||window.webkitAudioContext;
  if(!AudioContextType)return;
@@ -1539,7 +1575,7 @@ function renderMorningReport(){
  const currentSymbols=new Set(ranked.map(item=>String(item.symbol||"").toUpperCase()).filter(Boolean));
  if(previousRedZoneSymbols&&!suppressNextRedZoneAlert&&redZoneSoundEnabled){
   const added=[...currentSymbols].filter(symbol=>!previousRedZoneSymbols.has(symbol));
-  if(added.length){playRedZoneAlert();const soundButton=$("toggleRedZoneSound");if(soundButton)soundButton.title="New Red Zone priority stock: "+added.join(", ");}
+  if(added.length){playRedZoneAlert("newSymbol");const soundButton=$("toggleRedZoneSound");if(soundButton)soundButton.title="New Red Zone priority stock: "+added.join(", ");}
  }
  previousRedZoneSymbols=currentSymbols;suppressNextRedZoneAlert=false;
  const topCount=$("morningTopCount");if(topCount)topCount.textContent=String(ranked.length);
@@ -1552,7 +1588,8 @@ function renderMorningReport(){
   const rank=document.createElement("span");rank.className="rank-pill";rank.textContent="#"+(index+1);
   const status=document.createElement("span");status.className="chip";status.textContent=item.status||"DATA?";
   // 2026-11-30: the 2.a Hot score for this symbol, shown only (the card order does not use it).
-  const hotChip=hotScoreChip(autoScanCandidateFor(item.symbol)?.hot);hotChip.dataset.symbol=String(item.symbol||"").toUpperCase();
+  const hotNow=autoScanCandidateFor(item.symbol)?.hot,hotChip=hotScoreChip(hotNow);hotChip.dataset.symbol=String(item.symbol||"").toUpperCase();
+  observeRedZoneHot(item.symbol,hotNow);
   top.append(rank,status,hotChip);
   const symbol=document.createElement("h3");symbol.textContent=item.symbol||"UNKNOWN";
   const banner=document.createElement("div");banner.className="redzone-state-banner state-tone-data";banner.setAttribute("aria-live","polite");
@@ -3133,7 +3170,8 @@ function autoScanCandidateFor(symbol){
 /// <summary>Replaces each Red Zone card's Hot chip with the latest 2.a score. Called after every 2.a scan render.</summary>
 function refreshRedZoneHotChips(){
  document.querySelectorAll(".redzone-card .hot-chip[data-symbol]").forEach(old=>{
-  const chip=hotScoreChip(autoScanCandidateFor(old.dataset.symbol)?.hot);chip.dataset.symbol=old.dataset.symbol;old.replaceWith(chip);
+  const hot=autoScanCandidateFor(old.dataset.symbol)?.hot,chip=hotScoreChip(hot);chip.dataset.symbol=old.dataset.symbol;old.replaceWith(chip);
+  observeRedZoneHot(old.dataset.symbol,hot);
  });
 }
 /// <summary>
