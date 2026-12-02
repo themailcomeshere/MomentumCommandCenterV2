@@ -22,7 +22,7 @@ public sealed class OperatorBlockLogTests
             var store = new OperatorBlockLogStore(path);
             await store.AppendAsync(new(" nat ", "set", "operator_qualification", "operator_form", "2026-12-02", "overnight move 3%+, too hot"), Now, CancellationToken.None);
             await store.AppendAsync(new("NAT", "LIFT", "OPERATOR_QUALIFICATION", "OPERATOR_LIFT", "2026-12-02", ""), Now.AddMinutes(5), CancellationToken.None);
-            await store.AppendAsync(new("HUM", "SET", "QUALIFICATION", "AUTO_READY_CHECK", "2026-12-03", "Price is not above the 20-day SMA."), Now, CancellationToken.None);
+            await store.AppendAsync(new("HUM", "SET", "QUALIFICATION", "BACKFILL", "2026-12-03", "Price is not above the 20-day SMA."), Now, CancellationToken.None);
 
             var all = await store.GetAllAsync(null, CancellationToken.None);
             var day = await store.GetAllAsync("2026-12-02", CancellationToken.None);

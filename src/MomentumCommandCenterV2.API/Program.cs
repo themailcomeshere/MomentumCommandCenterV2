@@ -1634,7 +1634,7 @@ app.MapPost("/api/boring-overnight/operator-blocks", async (
 })
 .WithName("AddBoringOvernightOperatorBlock")
 .WithSummary("Log a Boring Top 4 block or lift (catalyst, Qualification, or the operator mark)")
-.WithDescription("POST { symbol, action: SET|LIFT, kind: CATALYST|QUALIFICATION|OPERATOR_NEGATIVE|OPERATOR_QUALIFICATION, source: AUTO_READY_CHECK|OPERATOR_FORM|OPERATOR_LIFT, buySessionDate, reason }. Append-only research log; it never changes a READY result.");
+.WithDescription("POST { symbol, action: SET|LIFT, kind: CATALYST|QUALIFICATION|OPERATOR_NEGATIVE|OPERATOR_QUALIFICATION, source: AUTO_READY_CHECK|OPERATOR_FORM|OPERATOR_LIFT|BACKFILL, buySessionDate, reason }. Append-only research log; it never changes a READY result.");
 
 app.MapGet("/api/boring-overnight/operator-blocks", async (
     string? buySessionDate,

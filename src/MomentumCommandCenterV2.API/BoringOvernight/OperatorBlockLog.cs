@@ -29,7 +29,7 @@ public sealed class OperatorBlockLogStore(string? path = null)
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly string[] Actions = ["SET", "LIFT"];
     private static readonly string[] Kinds = ["CATALYST", "QUALIFICATION", "OPERATOR_NEGATIVE", "OPERATOR_QUALIFICATION"];
-    private static readonly string[] Sources = ["AUTO_READY_CHECK", "OPERATOR_FORM", "OPERATOR_LIFT"];
+    private static readonly string[] Sources = ["AUTO_READY_CHECK", "OPERATOR_FORM", "OPERATOR_LIFT", "BACKFILL"];
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly string _path = path
         ?? Environment.GetEnvironmentVariable("MCC_OPERATOR_BLOCK_LOG_PATH")

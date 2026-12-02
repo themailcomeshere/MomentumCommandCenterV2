@@ -1653,10 +1653,32 @@ function catalystBlockedSymbols(){return new Set(Object.keys(readCatalystBlocked
 /// forget: a failure never changes the Top 4 and is only written to the console. Called by recordCatalystBlock and setManualCatalystBlock.
 /// </summary>
 function logBlockEvent(symbol,action,kind,source,buySessionDate,reason){
+ const text=String(reason||"").slice(0,590);
  try{
-  fetch("/api/boring-overnight/operator-blocks",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({symbol,action,kind,source,buySessionDate,reason:String(reason||"").slice(0,590)})})
-   .then(response=>{if(!response.ok)console.warn("Block log not saved: HTTP "+response.status);}).catch(error=>console.warn("Block log not saved: "+error.message));
+  fetch("/api/boring-overnight/operator-blocks",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({symbol,action,kind,source,buySessionDate,reason:text})})
+   .then(response=>{if(!response.ok){console.warn("Block log not saved: HTTP "+response.status);return;}if(action==="SET")markBlockLogged(symbol,buySessionDate);})
+   .catch(error=>console.warn("Block log not saved: "+error.message));
  }catch(error){console.warn("Block log not saved: "+error.message);}
+}
+/// <summary>Marks a saved block as written to the server log, so the page-load backfill does not send it again. Called by logBlockEvent after the server accepted a SET.</summary>
+function markBlockLogged(symbol,buySessionDate){
+ try{
+  const all=JSON.parse(localStorage.getItem(CATALYST_BLOCKED_KEY)||"{}")||{};
+  const entry=all[symbol];if(!entry||entry.date!==buySessionDate||entry.logged)return;
+  entry.logged=true;localStorage.setItem(CATALYST_BLOCKED_KEY,JSON.stringify(all));
+ }catch{}
+}
+/// <summary>
+/// Sends every active block that was saved before the server log existed (or whose send failed) once, as source BACKFILL
+/// (operator report 2026-12-02: the log was empty because earlier blocks never changed state). Called at page load.
+/// </summary>
+function backfillBlockLog(){
+ const all=readCatalystBlocked();
+ for(const [symbol,entry] of Object.entries(all)){
+  if(entry.logged)continue;
+  const kind=entry.manual?(entry.kind==="QUALIFICATION"?"OPERATOR_QUALIFICATION":"OPERATOR_NEGATIVE"):(entry.kind==="QUALIFICATION"?"QUALIFICATION":"CATALYST");
+  logBlockEvent(symbol,"SET",kind,"BACKFILL",entry.date,entry.reason);
+ }
 }
 function recordCatalystBlock(result){
  // 2026-12-02 (operator request, "Yes, remove WATCH"): a Qualification WATCH (gate state FAIL, for example "overnight move 3%+, too hot") leaves the Top 4 too.
@@ -2395,6 +2417,7 @@ $("downloadStrategyReportJson")?.addEventListener("click", () => {
  document.body.append(link); link.click(); link.remove(); URL.revokeObjectURL(url);
 });
 refreshExclusions();
+backfillBlockLog();
 
 $("downloadParityCsv")?.addEventListener("click", () => {
  const rows = latestStrategyReportJson?.parsed?.parityRows || [];
