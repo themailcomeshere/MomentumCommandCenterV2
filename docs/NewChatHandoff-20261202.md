@@ -13,16 +13,17 @@
 | `d8f499f` | Boring Overnight: a catalyst-BLOCKED symbol leaves the Boring Top 4; next-highest takes its place; note on the page | `46742791918` SUCCESS |
 | `7417401` | Intraday Red Zone: extended stocks labelled and listed as hot but extended | `46913899141` SUCCESS |
 | `0de58ff` | Red Zone removal line raised to 4.00 ATR (label stays at 2.00), return under 3.50 | `46918880316` SUCCESS |
+| (this stretch's last commit) | HOT BUT EXTENDED alert sound; phase clock holiday and early-close aware | see Master-To-Do |
 
 Plan and evidence for the phases: [Intraday-Phase-Plan-20261201.md](Engineering/Intraday-Phase-Plan-20261201.md).
 
 ## How the new pieces work
 
-- **Phases (ET; AZ standard time in brackets):** Opening drive 09:30–10:30 (07:30–08:30), Midday pullback 10:30–12:30 (08:30–10:30), Thin afternoon 12:30–15:00 (10:30–13:00), Overnight window 15:00–16:00 (13:00–14:00). The clock ignores holidays and early closes (open [Repo] item). Display and logging only; no scan threshold changed.
+- **Phases (ET; AZ standard time in brackets):** Opening drive 09:30–10:30 (07:30–08:30), Midday pullback 10:30–12:30 (08:30–10:30), Thin afternoon 12:30–15:00 (10:30–13:00), Overnight window 15:00–16:00 (13:00–14:00). Holidays are CLOSED and early closes (13:00 ET) move the Overnight window to 12:00–13:00 ET with no Thin afternoon (2026-12-02). Display and logging only; no scan threshold changed.
 - **Morning leaders:** top 20 symbols flagged by scan 2.a in the opening drive (peak % from open above 0), measured from 10:30 ET by one IEX 1m request: distance from VWAP in 1m ATR (the READY block's formula) and in Daily ATR. The book is rebuilt from the scan log after a restart by the current time-based clock.
 - **Phase-aware feed:** opt-in button next to **Feed Red Zone**; BACK IN RANGE leaders take the first Red Zone places from 08:30 to 13:00 AZ. Default OFF: the replay showed no clear edge.
 - **Catalyst BLOCKED replacement (Boring Overnight):** a READY result with `catalystState` BLOCKED removes the symbol from the Boring Top 4, the Red Zone shortlist and the READY box fill for that buy-session day (browser storage `mcc.overnightCatalystBlocked.v1`). A note says "X looks like a Top 4, but it is BLOCKED due to today's catalyst(s)". A re-check that is no longer BLOCKED lifts it. My Top 4 is only noted. Only the READY catalyst gate counts; earnings and pending-binary-catalyst blocks do not remove a symbol.
-- **Extended stocks (INTRADAY MOMENTUM, Red Zone, Automatic mode):** trigger case IRWD 2026-12-02 08:19 AZ: PREPARE TO BUY at 8.45 ATR while TOS 1M showed CANDIDATE BLOCKED: EXTENSION DANGER. At 2.00+ ATR above VWAP the card shows **EXTENDED · WAIT FOR PULLBACK** (grey) and keeps its slot. At 4.00+ ATR it leaves the Red Zone, is listed in the HOT BUT EXTENDED note, and returns under 3.50 ATR. Held, pinned and Manual-mode symbols are never removed.
+- **Extended stocks (INTRADAY MOMENTUM, Red Zone, Automatic mode):** trigger case IRWD 2026-12-02 08:19 AZ: PREPARE TO BUY at 8.45 ATR while TOS 1M showed CANDIDATE BLOCKED: EXTENSION DANGER. At 2.00+ ATR above VWAP the card shows **EXTENDED · WAIT FOR PULLBACK** (grey) and keeps its slot. At 4.00+ ATR it leaves the Red Zone, is listed in the HOT BUT EXTENDED note (a falling four-note sound plays when it newly appears and Sound alerts is ON), and returns under 3.50 ATR. Held, pinned and Manual-mode symbols are never removed.
 
 ## Evidence status and limits
 
@@ -37,7 +38,7 @@ Plan and evidence for the phases: [Intraday-Phase-Plan-20261201.md](Engineering/
 2. **[Operator]** Optional: WORKSPACE = INTRADAY MOMENTUM → 2.a: turn **Feed Red Zone** and **Phase-aware** ON between 08:30 and 13:00 AZ and report whether the first cards were worth watching.
 3. **[Operator]** When a card shows EXTENDED, or the HOT BUT EXTENDED note appears, tell Claude the symbol and time so the case can be replayed.
 4. **[Repo]** After about 10 sessions: re-run `scripts/Replay-ExtensionBlock.ps1` and `scripts/Compare-ExtensionUnits.ps1`; report by extension band (2–4 ATR, over 4 ATR), the phase-aware feed, and whether over-4-ATR stocks ever become READY later.
-5. **[Repo]** Make the phase clock early-close and holiday aware.
+5. **[Repo]** Analyse FOMC/CPI days and early-close days against the phase profile once enough sessions exist.
 6. Parked, do not start: Schwab integration and broker reconciliation. Order submission stays NOT IMPLEMENTED.
 
 ## Uncertainties

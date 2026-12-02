@@ -1,3 +1,4 @@
+using MomentumCommandCenterV2.API.BoringOvernight;
 using MomentumCommandCenterV2.Core.Models;
 
 namespace MomentumCommandCenterV2.API.MarketData.AutoScan;
@@ -47,7 +48,7 @@ public sealed record AutoScanMorningLeader(
 /// TYPE: AutoScanPhases
 /// PURPOSE: Intraday phase clock and the Morning leaders book (operator request 2026-12-01). Phases in America/New_York:
 /// OPENING_DRIVE 09:30–10:30, MIDDAY_PULLBACK 10:30–12:30, THIN_AFTERNOON 12:30–15:00, OVERNIGHT_WINDOW 15:00–16:00,
-/// otherwise CLOSED (weekends included; exchange holidays and early closes are not known here). Breakpoints moved from
+/// otherwise CLOSED (weekends and exchange holidays included). Early closes (UsEquitiesSessionCalendar) move the Overnight window to the final regular hour, 12:00–13:00 ET, and clip the earlier phases to it (2026-12-02). Breakpoints moved from
 /// 11:00 / 13:00 to 10:30 / 12:30 on 2026-12-01 (operator decision after the timeframe analysis in
 /// docs/Engineering/Intraday-Phase-Plan-20261201.md); the afternoon phase was AFTERNOON_BREAKOUT before that, and scan-log
 /// lines written earlier that day keep the old codes and boundaries.
@@ -85,15 +86,23 @@ public static class AutoScanPhases
     public static AutoScanPhaseInfo For(DateTimeOffset nowUtc)
     {
         var local = TimeZoneInfo.ConvertTime(nowUtc, Eastern);
-        if (local.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday)
+        var date = DateOnly.FromDateTime(local.Date);
+        if (!UsEquitiesSessionCalendar.IsTradingSession(date))
+            return new AutoScanPhaseInfo(Closed, "Closed", "No regular session today (weekend or exchange holiday).", null, null);
+
+        // Early close (day after Thanksgiving, Dec 24, Jul 3): the Overnight window is the final regular hour, as in the
+        // Boring Overnight buy window, and earlier phases are clipped to it. The 10:30 opening-drive end is unchanged.
+        var close = UsEquitiesSessionCalendar.GetRegularClose(date).ToTimeSpan();
+        var overnightStart = close - TimeSpan.FromHours(1);
+        foreach (var w in Windows)
         {
-            foreach (var w in Windows)
-            {
-                if (local.TimeOfDay >= w.Start && local.TimeOfDay < w.End)
-                    return new AutoScanPhaseInfo(w.Code, w.Name, w.Focus, EasternUtc(local.Date, w.Start), EasternUtc(local.Date, w.End));
-            }
+            var start = w.Code == OvernightWindow ? overnightStart : w.Start;
+            var end = w.Code == OvernightWindow ? close : (w.End < overnightStart ? w.End : overnightStart);
+            if (start >= end) continue;
+            if (local.TimeOfDay >= start && local.TimeOfDay < end)
+                return new AutoScanPhaseInfo(w.Code, w.Name, w.Focus, EasternUtc(local.Date, start), EasternUtc(local.Date, end));
         }
-        return new AutoScanPhaseInfo(Closed, "Closed", "Outside the regular session (09:30–16:00 ET).", null, null);
+        return new AutoScanPhaseInfo(Closed, "Closed", "Outside the regular session (09:30–" + close.ToString(@"hh\:mm") + " ET).", null, null);
     }
 
     /// <summary>

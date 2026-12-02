@@ -403,7 +403,16 @@ function trackRedZoneExtended(symbol,data){
  const decision=data?.decision||null;if(!decision)return;
  const ext=redZoneExtensionOf(data,decision),had=redZoneExtended.has(sym);
  const stays=ext!==null&&ext>=(had?RED_ZONE_EXTENDED_RETURN_ATR:RED_ZONE_EXTENDED_REMOVE_ATR);
- if(stays){redZoneExtended.set(sym,{extension:ext,at:Date.now()});if(had)renderRedZoneExtendedNote();else setTimeout(renderMorningReport,0);}
+ if(stays){
+  redZoneExtended.set(sym,{extension:ext,at:Date.now()});
+  if(had)renderRedZoneExtendedNote();
+  else{
+   // Alert sound (2026-12-02, operator request): a falling four-note cue when a symbol newly becomes HOT BUT EXTENDED. Silent
+   // for the first 20 s after page load (the first assessments are not a change) and when Sound alerts is OFF.
+   if(performance.now()>20000)playRedZoneAlert("extended");
+   setTimeout(renderMorningReport,0);
+  }
+ }
  else if(had){redZoneExtended.delete(sym);setTimeout(renderMorningReport,0);}
 }
 /// <summary>Writes "HOT BUT EXTENDED, not in the Red Zone: IRWD (Hot 88, 8.45 ATR above VWAP)" under the Red Zone status line, or hides it. Called by renderMorningReport and trackRedZoneExtended.</summary>
@@ -1480,7 +1489,7 @@ function writeRedZoneState(state){localStorage.setItem("mcc.redZoneState.v1",JSO
 /// <summary>Plays a short tone pattern: prepare = one soft tone, ready (EXECUTION READY) = rising pair twice, waning = falling pair, sell = low alternating, hot (Hot 70+, 2026-12-01) = three quick rising notes, newSymbol (a new stock in the Red Zone) = soft low pair. Called by observeRedZoneState, observeRedZoneHot, the new-symbol check and the sound toggle.</summary>
 function playRedZoneAlert(kind="ready"){
  if(!redZoneSoundEnabled)return;
- const patterns={prepare:{type:"sine",notes:[660]},ready:{type:"sine",notes:[880,1175,880,1175]},waning:{type:"triangle",notes:[784,523]},sell:{type:"square",notes:[440,330,440,330]},hot:{type:"triangle",notes:[1047,1319,1568]},newSymbol:{type:"sine",notes:[523,659]}};
+ const patterns={prepare:{type:"sine",notes:[660]},ready:{type:"sine",notes:[880,1175,880,1175]},waning:{type:"triangle",notes:[784,523]},sell:{type:"square",notes:[440,330,440,330]},hot:{type:"triangle",notes:[1047,1319,1568]},extended:{type:"triangle",notes:[880,698,554,698]},newSymbol:{type:"sine",notes:[523,659]}};
  const pattern=patterns[kind]||patterns.ready;
  const AudioContextType=window.AudioContext||window.webkitAudioContext;
  if(!AudioContextType)return;

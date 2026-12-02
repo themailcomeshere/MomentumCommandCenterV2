@@ -34,6 +34,25 @@ public sealed class AutoScanPhasesTests
         Assert.Equal(expected, AutoScanPhases.For(Open.AddMinutes(minutesAfterOpen)).Code);
     }
 
+    /// <summary>
+    /// PURPOSE: An exchange holiday is CLOSED all day; on an early close (2026-12-24, 13:00 ET) the Overnight window is the
+    /// final regular hour 12:00–13:00 ET, Midday pullback is clipped to 12:00 and there is no Thin afternoon.
+    /// WHEN CALLED: By xUnit.
+    /// </summary>
+    [Theory]
+    [InlineData(2026, 11, 26, 15, 0, AutoScanPhases.Closed)]           // Thanksgiving 10:00 ET
+    [InlineData(2026, 12, 25, 16, 0, AutoScanPhases.Closed)]           // Christmas 11:00 ET
+    [InlineData(2026, 12, 24, 15, 0, AutoScanPhases.OpeningDrive)]     // 10:00 ET
+    [InlineData(2026, 12, 24, 16, 59, AutoScanPhases.MiddayPullback)]  // 11:59 ET
+    [InlineData(2026, 12, 24, 17, 0, AutoScanPhases.OvernightWindow)]  // 12:00 ET
+    [InlineData(2026, 12, 24, 17, 59, AutoScanPhases.OvernightWindow)] // 12:59 ET
+    [InlineData(2026, 12, 24, 18, 0, AutoScanPhases.Closed)]           // 13:00 ET close
+    [InlineData(2026, 11, 27, 17, 30, AutoScanPhases.OvernightWindow)] // day after Thanksgiving, 12:30 ET
+    public void Phase_HonoursHolidaysAndEarlyCloses(int year, int month, int day, int hourUtc, int minute, string expected)
+    {
+        Assert.Equal(expected, AutoScanPhases.For(new DateTimeOffset(year, month, day, hourUtc, minute, 0, TimeSpan.Zero)).Code);
+    }
+
     /// <summary>PURPOSE: The window is in UTC for the day's ET offset (daylight time: 09:30 ET = 13:30 UTC). WHEN CALLED: By xUnit.</summary>
     [Fact]
     public void Phase_WindowFollowsDaylightTime()

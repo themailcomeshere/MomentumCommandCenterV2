@@ -171,7 +171,7 @@ Discovery ends about 10:30 ET, not 11:00. A dry spell runs 10:30–12:30 ET. A s
 - The profile uses 13 mostly large, liquid names; small caps may differ.
 - The "new flags" table has 5 sessions, the signal table 3. Both come from a short, mostly rising period.
 - The scan log starts at MCC start-up each day, so the first bucket includes a one-off flood.
-- Not analysed: day type. Early-close days (the data excludes 11-27) compress the whole clock; FOMC/CPI days (in `macro-events.json`) likely shift the profile; Monday/Friday effects are unknown. The phase clock ignores holidays and early closes.
+- Not analysed: day type. Early-close days (the data excludes 11-27) compress the whole clock (since 2026-12-02 the clock puts the Overnight window in the final regular hour on early closes and marks holidays CLOSED; that rule is not measured); FOMC/CPI days (in `macro-events.json`) likely shift the profile; Monday/Friday effects are unknown. The phase clock ignores holidays and early closes.
 - Applied 2026-12-01 after the operator's decision: phases are now 10:30 / 12:30 / 15:00 ET.
 
 ## What does not change
