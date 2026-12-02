@@ -1635,6 +1635,8 @@ function catalystBlockedSymbols(){return new Set(Object.keys(readCatalystBlocked
 function recordCatalystBlock(result){
  const symbol=String(result?.symbol||"").toUpperCase();if(!symbol||!result?.buySessionDate)return false;
  const all=readCatalystBlocked();const had=all[symbol];
+ // 2026-12-02: an operator "Mark catalyst negative" block is only lifted by the operator (Lift block), never by a re-check.
+ if(had&&had.manual)return false;
  if(result.catalystState==="BLOCKED"){
   const gate=(result.gates||[]).find(g=>g.code==="CATALYST");
   const reason=String(gate?.detail||"catalyst check").slice(0,300);
@@ -3047,6 +3049,45 @@ function readyReviewForm(result,article){
   });
   return f;
 }
+/// <summary>
+/// Saves or lifts an operator "Mark catalyst negative" block for one symbol (stored per browser with the Boring Top 4
+/// catalyst blocks, {date,reason,manual:true}). Called by the negative-catalyst form and its Lift block button.
+/// </summary>
+function setManualCatalystBlock(result,reason){
+ const symbol=String(result.symbol||"").toUpperCase();
+ let all={};try{all=JSON.parse(localStorage.getItem(CATALYST_BLOCKED_KEY)||"{}")||{};}catch{all={};}
+ if(reason)all[symbol]={date:result.buySessionDate,reason:String(reason).slice(0,400),manual:true};else delete all[symbol];
+ try{localStorage.setItem(CATALYST_BLOCKED_KEY,JSON.stringify(all));}catch{}
+ try{renderOvernightShortlistPicker(Array.isArray(scannerData.imported)?scannerData.imported:[]);}catch{}
+ updateOvernightShortlistMode();syncReadySymbolsFromTopFour();
+ if($("mode")?.value==="overnight")renderMorningReport();
+}
+/// <summary>
+/// Builds the "Mark catalyst negative" form for a READY card: choose the adverse reason, write 40+ characters of facts,
+/// optional source link. Needed when MCC found no article to label (for example news seen in Schwab or TOS). It never
+/// calls the server and never creates READY; it blocks the symbol for the buy-session day in this browser and removes
+/// it from the Boring Top 4. Called by renderReadyCard.
+/// </summary>
+function readyNegativeCatalystForm(result){
+ const f=readyEl("form","ready-review ready-negative");
+ f.append(readyEl("strong",null,"Mark catalyst negative (blocks "+result.symbol+" for "+result.buySessionDate+"): "));
+ const select=document.createElement("select");
+ [["","Select the negative catalyst reason…"],["LEGAL_REGULATORY","Legal or regulatory action"],["OFFERING_DILUTION","Offering, dilution or financing"],["EARNINGS_GUIDANCE","Earnings miss or guidance cut"],["DOWNGRADE","Analyst downgrade"],["LIQUIDITY_SOLVENCY","Liquidity, solvency or listing threat"],["PRODUCT_SAFETY","Product, safety or recall issue"],["OTHER_ADVERSE","Other adverse news (explain in the notes)"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o);});
+ const notes=document.createElement("textarea");notes.rows=2;notes.maxLength=1000;notes.className="ready-review-notes";notes.placeholder="What the news says and why it is adverse (at least 40 characters). A price drop alone is not a catalyst.";
+ const link=document.createElement("input");link.type="url";link.className="ready-note";link.placeholder="Source link (optional)";
+ const save=readyEl("button",null,"Mark negative and block");save.type="submit";
+ const msg=readyEl("span","muted small","");
+ f.append(select,notes,link,save,msg);
+ f.addEventListener("submit",event=>{
+  event.preventDefault();
+  if(!select.value){msg.textContent=" Select the negative catalyst reason.";return;}
+  if(notes.value.trim().length<40){msg.textContent=" Notes need at least 40 characters of facts.";return;}
+  const text=select.options[select.selectedIndex].textContent+" — "+notes.value.trim()+(link.value.trim()?" ("+link.value.trim()+")":"");
+  setManualCatalystBlock(result,"Marked negative by you: "+text);
+  handleReadyResult(result,"marked negative");
+ });
+ return f;
+}
 function renderReadyCard(result,captureNote){
  // 2026-11-17: a late-window READY is observe-only, so it must not look like a green buy signal.
  const lateObserve=result.status==="READY"&&result.entryWindow==="LATE";
@@ -3106,7 +3147,16 @@ function renderReadyCard(result,captureNote){
   const sum=readyEl("summary",null,"Change label · "+(article.currentLabel||"?")+" · "+(article.headline.length>90?article.headline.slice(0,90)+"…":article.headline));
   d.append(sum,readyReviewForm(result,article));card.append(d);
  });
- if(!nextSession&&result.catalystState!=="OPERATOR_ATTESTED"&&result.catalystState!=="BLOCKED"){
+ const manualBlock=readCatalystBlocked()[String(result.symbol||"").toUpperCase()];
+ if(manualBlock&&manualBlock.manual){
+  const box=readyEl("div","ready-review ready-negative");
+  box.append(readyEl("strong",null,"BLOCKED by you ("+manualBlock.date+"): "),document.createTextNode(manualBlock.reason+" "));
+  const lift=readyEl("button",null,"Lift block");lift.type="button";
+  lift.addEventListener("click",()=>{setManualCatalystBlock(result,null);handleReadyResult(result,"block lifted");});
+  box.append(lift,readyEl("span","muted small"," Saved in this browser only; the server still shows its own catalyst result above."));
+  card.append(box);
+ }else if(!nextSession&&result.catalystState!=="BLOCKED")card.append(readyNegativeCatalystForm(result));
+ if(!nextSession&&result.catalystState!=="OPERATOR_ATTESTED"&&result.catalystState!=="BLOCKED"&&!(manualBlock&&manualBlock.manual)){
   const form=readyEl("form","ready-signoff");
   form.append(readyEl("strong",null,"Catalyst sign-off for "+result.buySessionDate+" — tick what you checked:"));
   [["SCHWAB_NEWS","Schwab news"],["SEC_EDGAR","SEC EDGAR filings"],["COMPANY_IR","Company investor relations"],["OTHER","Other (name it in the note)"]].forEach(([value,label])=>{
@@ -3149,7 +3199,7 @@ function handleReadyResult(result,captureNote){
  }
  const previous=readyState.lastStatus[result.symbol];
  readyState.lastStatus[result.symbol]=result.status;
- if(result.status==="READY"&&previous!=="READY"&&result.effectiveMode==="live")playReadyAlert();
+ if(result.status==="READY"&&previous!=="READY"&&result.effectiveMode==="live"&&!readCatalystBlocked()[String(result.symbol||"").toUpperCase()])playReadyAlert();
 }
 /// <summary>True when the operator is typing in this symbol's card (focus inside it, or unsaved text). Called by the automatic re-check.</summary>
 function readyCardBusy(symbol){
