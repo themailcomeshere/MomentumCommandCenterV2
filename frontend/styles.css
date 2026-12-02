@@ -4615,3 +4615,11 @@ body.boring-overnight-mode .intraday-optional-tag{display:none}
 
 .ready-removed { margin-top: 10px; border: 1px dashed var(--border, #555); border-radius: 6px; padding: 6px 10px; }
 .ready-removed > summary { cursor: pointer; font-weight: 600; opacity: .85; }
+
+.premarket-gaps { margin-top: 10px; }
+.premarket-gaps > summary { cursor: pointer; font-weight: 600; }
+.premarket-gap-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.premarket-gap-table th, .premarket-gap-table td { text-align: left; padding: 4px 8px; vertical-align: top; border-bottom: 1px solid var(--border, #444); }
+.premarket-gap-table .gap-up { color: var(--green); font-weight: 600; }
+.premarket-gap-table .gap-down { color: var(--red); font-weight: 600; }
+.ready-similar { margin: 4px 0; }

@@ -76,6 +76,11 @@ builder.Services.AddSingleton(sp => new AutoMomentumScanService(
     sp.GetRequiredService<MomentumCommandCenterV2.API.Watchlists.ExclusionWatchlistStore>(),
     sp.GetRequiredService<ILogger<AutoMomentumScanService>>()));
 builder.Services.AddHostedService<AutoMomentumScanWorker>();
+// Pre-market gap watch (operator "Yes" 2026-12-02): detection only, free Alpaca sources.
+builder.Services.AddSingleton(sp => new PremarketGapWatchService(
+    sp.GetRequiredService<AlpacaAutoScanClient>(),
+    sp.GetRequiredService<AlpacaCatalystAssessmentClient>(),
+    sp.GetRequiredService<MomentumCommandCenterV2.API.Watchlists.ExclusionWatchlistStore>()));
 // TOS alert email bridge (2026-11-30): scan D alert emails add symbols to 2.a. Off unless MarketData:TosAlertEmail is set
 // up; the password lives in user secrets only.
 builder.Services.AddSingleton(sp => TosAlertEmailOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
@@ -91,6 +96,10 @@ builder.Services.AddSingleton(sp => new MomentumCommandCenterV2.API.BoringOverni
     MomentumCommandCenterV2.API.BoringOvernight.OvernightHistoryExportService.ResolveDataRoot(
         builder.Configuration["Research:DataRoot"], builder.Environment.ContentRootPath),
     (symbol, days, ct) => sp.GetRequiredService<AlpacaDailyMarketDataClient>().GetDailyHistoryAsync(symbol, DateTimeOffset.UtcNow, days, "split", ct)));
+// "Similar past nights" research line (operator "Yes" 2026-12-02): reads the newest History export pairs.csv.
+builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.SimilarNightsService(
+    MomentumCommandCenterV2.API.BoringOvernight.OvernightHistoryExportService.ResolveDataRoot(
+        builder.Configuration["Research:DataRoot"], builder.Environment.ContentRootPath)));
 builder.Services.AddHttpClient<AlpacaNewsClient>(client =>
 {
     client.BaseAddress = new Uri("https://data.alpaca.markets/");
@@ -1623,6 +1632,36 @@ app.MapGet("/api/boring-overnight/ready/shadow-log", async (
     CancellationToken ct) => Results.Ok(await readyService.GetShadowSummaryAsync(DateTimeOffset.UtcNow, ct)))
 .WithName("GetBoringOvernightReadyShadowLog")
 .WithSummary("READY shadow log with Day 2 outcomes");
+
+app.MapGet("/api/research/similar-nights", (
+    double winRatePct, double avg20, double avg5, double? prevPct,
+    MomentumCommandCenterV2.API.BoringOvernight.SimilarNightsService service) =>
+{
+    var result = service.Query(winRatePct, avg20, avg5, prevPct);
+    return result is null
+        ? Results.NotFound(new { error = "Data not found in sources: no History export, or the previous overnight move is missing." })
+        : Results.Ok(result);
+})
+.WithName("GetSimilarPastNights")
+.WithSummary("Research: what happened on past nights that looked like this one (history, not a forecast)")
+.WithDescription("GET ?winRatePct=70&avg20=0.7&avg5=1.06&prevPct=0.4. Matches nights in the newest History export by previous-overnight-move band and READY history-gate state. Returns count, win rate, mean, median and an approximate 95% range with a small-sample warning. Never READY, a quote or a trade instruction.");
+
+app.MapGet("/api/market-data/premarket-gaps", async (
+    decimal? thresholdPct, string? symbols, PremarketGapWatchService service, CancellationToken ct) =>
+{
+    var threshold = thresholdPct ?? 20m;
+    if (threshold is < 5m or > 100m) return Results.BadRequest(new { error = "thresholdPct must be between 5 and 100." });
+    var extra = (symbols ?? "").Split(new[] { ',', ' ', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Select(x => x.ToUpperInvariant()).Distinct().Take(200).ToList();
+    if (extra.Any(x => !IsValidSymbol(x))) return Results.BadRequest(new { error = "symbols must be 1-8 letters, digits, dot, or hyphen." });
+    try { return Results.Ok(await service.GetAsync(extra, threshold, DateTimeOffset.UtcNow, ct)); }
+    catch (InvalidOperationException ex) { return Results.Problem(ex.Message, statusCode: 503); }
+    catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+    { return Results.Problem($"{ex.GetType().Name}: {ex.Message}", statusCode: 502); }
+})
+.WithName("GetPremarketGaps")
+.WithSummary("Pre-market gap watch: symbols at least thresholdPct (default 20) from the prior close, with the newest headline (detection only)")
+.WithDescription("GET ?thresholdPct=20&symbols=ABC,DEF. Universe: Alpaca gainers and most-actives screeners plus the symbols given; excluded symbols are skipped. IEX latest trade vs prior completed Daily close (delayed SIP when configured). Not a signal, not READY, not a trade instruction.");
 
 app.MapPost("/api/boring-overnight/operator-blocks", async (
     MomentumCommandCenterV2.API.BoringOvernight.OperatorBlockInput input,

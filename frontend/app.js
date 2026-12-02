@@ -3077,6 +3077,32 @@ function readyHistoryLine(h){
  p.append(readyEl("span","muted small"," · last 20 nights, not a forecast"));
  return p;
 }
+var similarNightsCache=new Map();
+/// <summary>
+/// Builds the research-only "Similar past nights" line (operator "Yes" 2026-12-02): what happened on past nights with the
+/// same previous-overnight-move band and the same READY history-gate state, from the newest History export
+/// (GET /api/research/similar-nights). It fills in after the card is drawn, is cached 10 minutes per query, and is history,
+/// never a forecast, READY, a quote or a trade instruction. Called by renderReadyCard.
+/// </summary>
+function readySimilarNightsLine(h){
+ if(!h)return null;
+ const num=v=>typeof v==="number"&&Number.isFinite(v);
+ const p=readyEl("p","ready-similar muted small","Similar past nights (research): loading…");
+ if(![h.winRatePct,h.averagePct20,h.averagePct5].every(num)||!num(h.currentOvernightPct)){p.textContent="Similar past nights (research): Data not found in sources (needs the 20-night history and the previous overnight move).";return p;}
+ const query="winRatePct="+h.winRatePct+"&avg20="+h.averagePct20+"&avg5="+h.averagePct5+"&prevPct="+h.currentOvernightPct;
+ const show=data=>{
+  if(!data){p.textContent="Similar past nights (research): Data not found in sources (run History export first).";return;}
+  const f=(v,d)=>num(v)?(v>=0?"+":"")+v.toFixed(d)+"%":"n/a";
+  const g=data.similar,a=data.all;
+  p.textContent="Similar past nights (research, "+data.symbolCount+" symbols, "+(data.firstBuyDate||"?")+" to "+(data.lastBuyDate||"?")+"): "+data.pattern+" · "+g.nights+" nights · win "+(num(g.winPct)?g.winPct.toFixed(1)+"%":"n/a")+" · mean "+f(g.meanPct,2)+(num(g.meanLowPct)?" (95% range "+f(g.meanLowPct,2)+" to "+f(g.meanHighPct,2)+")":"")+" · median "+f(g.medianPct,2)+" · all nights: win "+(num(a.winPct)?a.winPct.toFixed(1)+"%":"n/a")+", mean "+f(a.meanPct,2)+". "+(data.warning?data.warning+" ":"")+data.disclaimer;
+ };
+ const cached=similarNightsCache.get(query);
+ if(cached&&Date.now()-cached.at<600000){show(cached.data);return p;}
+ fetch("/api/research/similar-nights?"+query,{cache:"no-store",headers:{Accept:"application/json"}})
+  .then(async response=>{const data=response.ok?await response.json():null;similarNightsCache.set(query,{at:Date.now(),data});show(data);})
+  .catch(error=>{p.textContent="Similar past nights (research): unavailable ("+error.message+").";});
+ return p;
+}
 /// <summary>True when the result is for a buy session other than the check's own Eastern date (after the late deadline,
 /// a weekend, or a holiday). Mirrors the server's sign-off rule. Called by renderReadyCard.</summary>
 function readyIsNextSession(result){
@@ -3175,6 +3201,7 @@ function renderReadyCard(result,captureNote){
  const late=result.entryWindow==="LATE";
  card.append(readyEl("p","muted small","Buy session "+result.buySessionDate+" · final hour "+readyAz(result.buyWindowStartUtc)+" – "+readyAz(result.buyDeadlineUtc)+" · late window (after-hours, LMT EXT) until "+readyAz(result.lateBuyDeadlineUtc)+(late?" · NOW IN LATE WINDOW":"")+" · sell session "+result.sellSessionDate+" · checked "+readyAz(result.evaluatedAtUtc)+(captureNote?" · "+captureNote:"")));
  const historyLine=readyHistoryLine(result.history);if(historyLine)card.append(historyLine);
+ const similarLine=readySimilarNightsLine(result.history);if(similarLine)card.append(similarLine);
  // 2026-11-17: after the late deadline (or on a non-session day) MCC evaluates the NEXT buy session. The server only
  // accepts a sign-off on the buy-session day itself, so say so up front and hide the form instead of failing on click.
  const nextSession=readyIsNextSession(result);
@@ -4117,3 +4144,38 @@ async function refreshDayChange(symbol,lastClose,lastBarUtc){
   paint((pct>=0?"+":"")+pct.toFixed(2)+"%",pct>0?"day-up":pct<0?"day-down":"","$"+close.toFixed(2)+" · 1M bar "+at+" AZ"+extended+" vs $"+prev.toFixed(2)+" close "+prior.sessionDate+" · Daily "+feed);
  }catch(error){paint("DATA?","","Daily prior close unavailable: "+error.message);}
 }
+
+/// <summary>
+/// Pre-market gap watch (operator "Yes" 2026-12-02): lists symbols 20% or more from the prior close with the newest
+/// headline (GET /api/market-data/premarket-gaps). Detection only: not a signal, not READY, not a trade instruction. Called
+/// by the Check gaps now button and by a 2-minute refresh while the page is open before the regular open.
+/// </summary>
+async function loadPremarketGaps(auto=false){
+ const status=$("premarketGapStatus"),body=$("premarketGapBody"),button=$("premarketGapCheck");if(!status||!body)return;
+ if(button)button.disabled=true;if(!auto)status.textContent="Checking gaps (screeners, IEX trades, prior closes, headlines)…";
+ try{
+  const extra=(Array.isArray(scannerData.imported)?scannerData.imported:[]).map(x=>String(x.symbol||"").trim().toUpperCase()).filter(x=>/^[A-Z0-9.-]{1,8}$/.test(x)).slice(0,150);
+  const response=await fetch("/api/market-data/premarket-gaps?thresholdPct=20"+(extra.length?"&symbols="+encodeURIComponent(extra.join(",")):""),{cache:"no-store",headers:{Accept:"application/json"}});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||data.detail||data.title||("HTTP "+response.status));
+  const failed=(data.sources||[]).filter(x=>!x.ok).map(x=>x.source+" "+(x.httpStatus||"")).join("; ");
+  status.textContent=data.rows.length+" symbol(s) at least "+data.thresholdPct+"% from the prior close · session "+data.session+" · "+data.symbolsChecked+" checked · "+new Date(data.asOfUtc).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})+" AZ"+(failed?" · source problem: "+failed:"")+". "+(data.notes||[]).join(" ");
+  body.replaceChildren();
+  if(!data.rows.length){body.append(readyEl("p","muted small","None found. IEX shows few pre-market trades, so a quiet list does not mean nothing is gapping."));return;}
+  const table=document.createElement("table");table.className="premarket-gap-table";
+  const head=document.createElement("thead");const hr=document.createElement("tr");["Symbol","Gap","Last (IEX)","Prior close","Last trade (AZ)","Newest headline"].forEach(t=>hr.append(readyEl("th",null,t)));head.append(hr);table.append(head);
+  const tbody=document.createElement("tbody");
+  data.rows.forEach(row=>{
+   const tr=document.createElement("tr");
+   const gap=(row.gapPct>=0?"+":"")+Number(row.gapPct).toFixed(2)+"%";
+   const headline=document.createElement("td");
+   if(row.headline){const a=document.createElement("a");a.textContent=row.headline;a.target="_blank";a.rel="noopener noreferrer";if(row.headlineUrl)a.href=row.headlineUrl;headline.append(a,readyEl("div","muted small",(row.headlineUtc?new Date(row.headlineUtc).toLocaleString("en-US",{timeZone:"America/Phoenix",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" AZ · ":"")+row.newsNote));}
+   else headline.append(readyEl("span","muted small",row.newsNote));
+   tr.append(readyEl("td",null,row.symbol),readyEl("td",row.gapPct>=0?"gap-up":"gap-down",gap),readyEl("td",null,Number(row.lastPrice).toFixed(2)),readyEl("td",null,Number(row.priorClose).toFixed(2)+" ("+row.priorCloseSource+")"),readyEl("td",null,new Date(row.lastTradeUtc).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})),headline);
+   tbody.append(tr);
+  });
+  table.append(tbody);body.append(table);
+ }catch(error){status.textContent="Gap watch unavailable: "+error.message;}
+ finally{if(button)button.disabled=false;}
+}
+$("premarketGapCheck")?.addEventListener("click",()=>void loadPremarketGaps(false));
+setInterval(()=>{const d=$("premarketGaps");if(d&&d.open&&!document.hidden)void loadPremarketGaps(true);},120000);

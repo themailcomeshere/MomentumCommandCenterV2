@@ -270,7 +270,7 @@ public static class BoringOvernightReadyEvaluator
         var r = snapshot.EvaluationRequest;
         return new ReadyHistorySummary(snapshot.AsOfUtc, snapshot.HistoricalCompleteness?.ValidPairCount,
             snapshot.HistoricalCompleteness?.RequiredWindow, r.OvernightWinRatePct, r.AverageOvernightPct20,
-            r.AverageOvernightPct5, r.MedianOvernightPct20, r.Price, r.Sma20, r.AverageDailyVolume20);
+            r.AverageOvernightPct5, r.MedianOvernightPct20, r.Price, r.Sma20, r.AverageDailyVolume20, r.CurrentOvernightPct);
     }
 
     /// <summary>Qualification inputs that exist only while the regular session is trading (used for the WAITING label).</summary>
@@ -508,7 +508,8 @@ public sealed record ReadyHistorySummary(
     double? MedianPct20,
     double? Close,
     double? Sma20,
-    double? AverageDailyVolume20);
+    double? AverageDailyVolume20,
+    double? CurrentOvernightPct = null);
 
 /// <summary>
 /// TYPE: EarningsOvernightGate
