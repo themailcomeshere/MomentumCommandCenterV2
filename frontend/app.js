@@ -1633,6 +1633,8 @@ function catalystBlockedSymbols(){return new Set(Object.keys(readCatalystBlocked
 /// the saved set changed. Called by handleReadyResult.
 /// </summary>
 function recordCatalystBlock(result){
+ // 2026-12-02 (operator request): a Qualification BLOCKED symbol (for example price not above the 20-day SMA) also leaves
+ // the Boring Top 4. It is stored with kind "QUALIFICATION" and lifts as soon as a re-check no longer shows it BLOCKED.
  const symbol=String(result?.symbol||"").toUpperCase();if(!symbol||!result?.buySessionDate)return false;
  const all=readCatalystBlocked();const had=all[symbol];
  // 2026-12-02: an operator "Mark catalyst negative" block is only lifted by the operator (Lift block), never by a re-check.
@@ -1642,6 +1644,11 @@ function recordCatalystBlock(result){
   const reason=String(gate?.detail||"catalyst check").slice(0,300);
   if(had&&had.date===result.buySessionDate&&had.reason===reason)return false;
   all[symbol]={date:result.buySessionDate,reason};
+ }else if((result.gates||[]).some(g=>g.code==="QUALIFICATION"&&g.state==="BLOCKED")){
+  const gate=(result.gates||[]).find(g=>g.code==="QUALIFICATION");
+  const reason=String(gate?.detail||"qualification check").replace(/^Qualification status BLOCKED\.\s*/,"").slice(0,300);
+  if(had&&had.date===result.buySessionDate&&had.reason===reason&&had.kind==="QUALIFICATION")return false;
+  all[symbol]={date:result.buySessionDate,reason,kind:"QUALIFICATION"};
  }else{
   if(!had)return false;
   delete all[symbol];
@@ -1664,10 +1671,10 @@ function renderCatalystBlockedNote(){
   const index=ranked.indexOf(symbol);
   const manualMember=overnightShortlistMode==="manual"&&overnightManualSymbols.includes(symbol);
   if(!manualMember&&(index<0||index>lastIndex))continue;
-  lines.push(symbol+" looks like a Top 4, but it is BLOCKED due to today's catalyst(s) ("+entry.date+"): "+entry.reason);
+  lines.push(symbol+" looks like a Top 4, but it is BLOCKED "+(entry.kind==="QUALIFICATION"?"by Qualification":"due to today's catalyst(s)")+" ("+entry.date+"): "+entry.reason);
  }
  let text=lines.join(" · ");
- if(text)text+=(overnightShortlistMode==="manual"?" My Top 4 is your own list, so nothing was replaced: change it yourself.":" Boring Top 4 now: "+(now.join(", ")||"none")+". Label the article NON_MATERIAL or IRRELEVANT and re-check to lift the block.");
+ if(text)text+=(overnightShortlistMode==="manual"?" My Top 4 is your own list, so nothing was replaced: change it yourself.":" Boring Top 4 now: "+(now.join(", ")||"none")+". Re-check to lift a block once the cause is gone (for a catalyst block, label the article NON_MATERIAL or IRRELEVANT first).");
  const placeAt=(id,after)=>{let node=$(id);if(!node&&after){node=document.createElement("p");node.id=id;node.className="notice overnight-blocked-note";node.setAttribute("role","status");after.insertAdjacentElement("afterend",node);}if(node){node.textContent=text;node.hidden=!text;}};
  placeAt("overnightBlockedNote",null);
  const top=$("overnightMccTopFourDisplay");if(top)placeAt("overnightBlockedNoteTop",top);
