@@ -2971,7 +2971,7 @@ function syncReadySymbolsFromTopFour(force=false){
  const symbols=activeTopFourSymbols();if(!symbols.length)return;
  box.value=readyAutoFilledValue=symbols.join(", ");
 }
-$("overnightReadyUseTopFour")?.addEventListener("click",()=>syncReadySymbolsFromTopFour(true));
+$("overnightReadyUseTopFour")?.addEventListener("click",()=>{syncReadySymbolsFromTopFour(true);tidyReadyCards();});
 function playReadyAlert(){
  if(!readyState.soundEnabled)return;
  try{
@@ -3188,10 +3188,32 @@ function renderReadyCard(result,captureNote){
  card.append(readyEl("p","muted small",result.modeNote||""));
  return card;
 }
+/// <summary>All READY cards, both the live list and the "Removed from the Top 4" box. Called by handleReadyResult and readyCardBusy.</summary>
+function allReadyCards(){return [...document.querySelectorAll("#overnightReadyCards > [data-symbol], #overnightReadyRemoved [data-symbol]")];}
+/// <summary>
+/// 2026-12-02 (operator report: blocked HUM stayed beside its replacement, 5 cards): moves the card of any symbol that is
+/// blocked (catalyst, Qualification or your negative mark) and is no longer in the Symbols box into a collapsed
+/// "Removed from the Top 4" box under the cards, and moves it back when the block lifts or the symbol is typed back in.
+/// Called after each READY result, each check and Use Top 4.
+/// </summary>
+function tidyReadyCards(){
+ const host=$("overnightReadyCards");if(!host)return;
+ let box=$("overnightReadyRemoved");
+ if(!box){box=document.createElement("details");box.id="overnightReadyRemoved";box.className="ready-removed";host.insertAdjacentElement("afterend",box);box.append(document.createElement("summary"));}
+ const blocked=catalystBlockedSymbols();const inBox=new Set(readySymbols());
+ for(const card of allReadyCards()){
+  const symbol=String(card.dataset.symbol||"").toUpperCase();const away=blocked.has(symbol)&&!inBox.has(symbol);
+  if(away&&card.parentElement===host)box.append(card);
+  else if(!away&&card.parentElement===box)host.append(card);
+ }
+ const moved=[...box.querySelectorAll("[data-symbol]")].map(x=>x.dataset.symbol);
+ box.querySelector("summary").textContent="Removed from the Top 4 (blocked): "+moved.join(", ")+" — open to read why or Lift block";
+ box.hidden=!moved.length;
+}
 function handleReadyResult(result,captureNote){
  const host=$("overnightReadyCards");if(!host)return;
  const card=renderReadyCard(result,captureNote);
- const existing=[...host.children].find(x=>x.dataset.symbol===result.symbol);
+ const existing=allReadyCards().find(x=>x.dataset.symbol===result.symbol);
  if(existing)existing.replaceWith(card);else host.append(card);
  // 2026-11-17: anything typed into a card (label notes, sign-off note, after-hours price) marks it dirty, so the
  // automatic re-check skips that card instead of re-rendering it and wiping the text. A save re-renders it clean.
@@ -3204,13 +3226,14 @@ function handleReadyResult(result,captureNote){
   updateOvernightShortlistMode();syncReadySymbolsFromTopFour();
   if($("mode")?.value==="overnight")renderMorningReport();
  }
+ tidyReadyCards();
  const previous=readyState.lastStatus[result.symbol];
  readyState.lastStatus[result.symbol]=result.status;
  if(result.status==="READY"&&previous!=="READY"&&result.effectiveMode==="live"&&!readCatalystBlocked()[String(result.symbol||"").toUpperCase()])playReadyAlert();
 }
 /// <summary>True when the operator is typing in this symbol's card (focus inside it, or unsaved text). Called by the automatic re-check.</summary>
 function readyCardBusy(symbol){
- const card=[...($("overnightReadyCards")?.children||[])].find(x=>x.dataset.symbol===symbol);
+ const card=allReadyCards().find(x=>x.dataset.symbol===symbol);
  return !!card&&(card.dataset.dirty==="1"||card.contains(document.activeElement));
 }
 async function runReadyCheck(auto=false){

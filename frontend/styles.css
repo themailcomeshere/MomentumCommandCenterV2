@@ -4611,3 +4611,6 @@ body.boring-overnight-mode .intraday-optional-tag{display:none}
 .leader-chip.below-vwap{border-color:#6f8fb3;color:#a9c1dc}
 .leader-chip.data-,.leader-chip.not-measured,.leader-chip.forming{border-style:dashed;font-weight:600}
 .leader-back-row td:nth-child(2){color:#58d68d}
+
+.ready-removed { margin-top: 10px; border: 1px dashed var(--border, #555); border-radius: 6px; padding: 6px 10px; }
+.ready-removed > summary { cursor: pointer; font-weight: 600; opacity: .85; }
