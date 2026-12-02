@@ -387,10 +387,13 @@ function redZoneExtensionOf(data,decision){
  return one.extensionAtr!=null&&Number.isFinite(ext)&&Number.isFinite(close)&&Number.isFinite(vwap)&&close>vwap&&ext>=2.00?ext:null;
 }
 var redZoneExtended=new Map();
+var RED_ZONE_EXTENDED_REMOVE_ATR=4.00,RED_ZONE_EXTENDED_RETURN_ATR=3.50;
 /// <summary>
-/// Hot-but-extended watch (2026-12-02, operator request): in Automatic mode an unpinned, unheld symbol that is 2.00+ ATR
-/// above VWAP leaves the Red Zone so the next candidate takes its slot, and is listed in the note under the Red Zone;
-/// it is re-checked every refresh and returns when it is back under 2.00 ATR. Called after each card assessment and for
+/// Hot-but-extended watch (2026-12-02, operator request; line moved to 4.00 ATR the same day because 2.00 is a study-parity
+/// value, not a measured edge): in Automatic mode an unpinned, unheld symbol that is 4.00+ ATR above VWAP leaves the Red Zone
+/// so the next candidate takes its slot, and is listed in the note under the Red Zone; it is re-checked every refresh and
+/// returns when it is back under 3.50 ATR (so it cannot flicker at the line). Between 2.00 and 4.00 ATR it keeps its slot
+/// and shows EXTENDED · WAIT FOR PULLBACK. Called after each card assessment and for
 /// the listed symbols in refreshRedZoneAssessments.
 /// </summary>
 function trackRedZoneExtended(symbol,data){
@@ -399,7 +402,8 @@ function trackRedZoneExtended(symbol,data){
  const state=readRedZoneState();if(state.mode==="manual"||(state.pinned||[]).includes(sym))return;
  const decision=data?.decision||null;if(!decision)return;
  const ext=redZoneExtensionOf(data,decision),had=redZoneExtended.has(sym);
- if(ext!==null){redZoneExtended.set(sym,{extension:ext,at:Date.now()});if(had)renderRedZoneExtendedNote();else setTimeout(renderMorningReport,0);}
+ const stays=ext!==null&&ext>=(had?RED_ZONE_EXTENDED_RETURN_ATR:RED_ZONE_EXTENDED_REMOVE_ATR);
+ if(stays){redZoneExtended.set(sym,{extension:ext,at:Date.now()});if(had)renderRedZoneExtendedNote();else setTimeout(renderMorningReport,0);}
  else if(had){redZoneExtended.delete(sym);setTimeout(renderMorningReport,0);}
 }
 /// <summary>Writes "HOT BUT EXTENDED, not in the Red Zone: IRWD (Hot 88, 8.45 ATR above VWAP)" under the Red Zone status line, or hides it. Called by renderMorningReport and trackRedZoneExtended.</summary>
@@ -408,7 +412,7 @@ function renderRedZoneExtendedNote(){
  if(!node){const anchor=$("redZoneManageStatus");if(!anchor)return;node=document.createElement("p");node.id="redZoneExtendedNote";node.className="notice";node.setAttribute("role","status");anchor.insertAdjacentElement("afterend",node);}
  const items=$("mode")?.value==="overnight"?[]:[...redZoneExtended.entries()];
  node.hidden=!items.length;
- node.textContent=items.length?"HOT BUT EXTENDED, not in the Red Zone (1M 2.00+ ATR above VWAP; EXECUTION READY stays withheld): "+items.map(([s,v])=>{const hot=autoScanCandidateFor(s)?.hot?.score;return s+" ("+(hot!=null?"Hot "+hot+", ":"")+v.extension.toFixed(2)+" ATR)";}).join(" · ")+". Each returns when it is back under 2.00 ATR.":"";
+ node.textContent=items.length?"HOT BUT EXTENDED, not in the Red Zone (1M "+RED_ZONE_EXTENDED_REMOVE_ATR.toFixed(2)+"+ ATR above VWAP; EXECUTION READY stays withheld): "+items.map(([s,v])=>{const hot=autoScanCandidateFor(s)?.hot?.score;return s+" ("+(hot!=null?"Hot "+hot+", ":"")+v.extension.toFixed(2)+" ATR)";}).join(" · ")+". Each returns when it is back under "+RED_ZONE_EXTENDED_RETURN_ATR.toFixed(2)+" ATR.":"";
 }
 function liveStateView(symbol,data){
  const held=readHeldSymbols().has(String(symbol||"").toUpperCase());
