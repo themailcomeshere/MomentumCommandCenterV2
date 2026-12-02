@@ -3080,10 +3080,10 @@ function readyReviewForm(result,article){
 /// Saves or lifts an operator "Mark catalyst negative" block for one symbol (stored per browser with the Boring Top 4
 /// catalyst blocks, {date,reason,manual:true}). Called by the negative-catalyst form and its Lift block button.
 /// </summary>
-function setManualCatalystBlock(result,reason){
+function setManualCatalystBlock(result,reason,kind){
  const symbol=String(result.symbol||"").toUpperCase();
  let all={};try{all=JSON.parse(localStorage.getItem(CATALYST_BLOCKED_KEY)||"{}")||{};}catch{all={};}
- if(reason)all[symbol]={date:result.buySessionDate,reason:String(reason).slice(0,400),manual:true};else delete all[symbol];
+ if(reason)all[symbol]={date:result.buySessionDate,reason:String(reason).slice(0,400),manual:true,...(kind?{kind}:{})};else delete all[symbol];
  try{localStorage.setItem(CATALYST_BLOCKED_KEY,JSON.stringify(all));}catch{}
  try{renderOvernightShortlistPicker(Array.isArray(scannerData.imported)?scannerData.imported:[]);}catch{}
  updateOvernightShortlistMode();syncReadySymbolsFromTopFour();
@@ -3097,9 +3097,9 @@ function setManualCatalystBlock(result,reason){
 /// </summary>
 function readyNegativeCatalystForm(result){
  const f=readyEl("form","ready-review ready-negative");
- f.append(readyEl("strong",null,"Mark catalyst negative (blocks "+result.symbol+" for "+result.buySessionDate+"): "));
+ f.append(readyEl("strong",null,"Mark catalyst negative or Qualification concern (blocks "+result.symbol+" for "+result.buySessionDate+"): "));
  const select=document.createElement("select");
- [["","Select the negative catalyst reason…"],["LEGAL_REGULATORY","Legal or regulatory action"],["OFFERING_DILUTION","Offering, dilution or financing"],["EARNINGS_GUIDANCE","Earnings miss or guidance cut"],["DOWNGRADE","Analyst downgrade"],["LIQUIDITY_SOLVENCY","Liquidity, solvency or listing threat"],["PRODUCT_SAFETY","Product, safety or recall issue"],["OTHER_ADVERSE","Other adverse news (explain in the notes)"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o);});
+ [["","Select the negative catalyst reason…"],["LEGAL_REGULATORY","Legal or regulatory action"],["OFFERING_DILUTION","Offering, dilution or financing"],["EARNINGS_GUIDANCE","Earnings miss or guidance cut"],["DOWNGRADE","Analyst downgrade"],["LIQUIDITY_SOLVENCY","Liquidity, solvency or listing threat"],["PRODUCT_SAFETY","Product, safety or recall issue"],["OTHER_ADVERSE","Other adverse news (explain in the notes)"],["QUALIFICATION","Qualification concern, not news (write the specific one in the notes)"]].forEach(([v,t])=>{const o=document.createElement("option");o.value=v;o.textContent=t;select.append(o);});
  const notes=document.createElement("textarea");notes.rows=2;notes.maxLength=1000;notes.className="ready-review-notes";notes.placeholder="What the news says and why it is adverse (at least 40 characters). A price drop alone is not a catalyst.";
  const link=document.createElement("input");link.type="url";link.className="ready-note";link.placeholder="Source link (optional)";
  const save=readyEl("button",null,"Mark negative and block");save.type="submit";
@@ -3110,7 +3110,7 @@ function readyNegativeCatalystForm(result){
   if(!select.value){msg.textContent=" Select the negative catalyst reason.";return;}
   if(notes.value.trim().length<40){msg.textContent=" Notes need at least 40 characters of facts.";return;}
   const text=select.options[select.selectedIndex].textContent+" — "+notes.value.trim()+(link.value.trim()?" ("+link.value.trim()+")":"");
-  setManualCatalystBlock(result,"Marked negative by you: "+text);
+  setManualCatalystBlock(result,(select.value==="QUALIFICATION"?"Marked by you (Qualification): ":"Marked negative by you: ")+text,select.value==="QUALIFICATION"?"QUALIFICATION":null);
   handleReadyResult(result,"marked negative");
  });
  return f;
