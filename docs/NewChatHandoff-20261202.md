@@ -13,7 +13,7 @@
 | `d8f499f` | Boring Overnight: a catalyst-BLOCKED symbol leaves the Boring Top 4; next-highest takes its place; note on the page | `46742791918` SUCCESS |
 | `7417401` | Intraday Red Zone: extended stocks labelled and listed as hot but extended | `46913899141` SUCCESS |
 | `0de58ff` | Red Zone removal line raised to 4.00 ATR (label stays at 2.00), return under 3.50 | `46918880316` SUCCESS |
-| (this stretch's last commit) | HOT BUT EXTENDED alert sound; phase clock holiday and early-close aware | see Master-To-Do |
+| `a1f38af` | HOT BUT EXTENDED alert sound; phase clock holiday and early-close aware | `46921211623` SUCCESS |
 
 Plan and evidence for the phases: [Intraday-Phase-Plan-20261201.md](Engineering/Intraday-Phase-Plan-20261201.md).
 
