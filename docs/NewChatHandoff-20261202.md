@@ -41,6 +41,14 @@ Plan and evidence for the phases: [Intraday-Phase-Plan-20261201.md](Engineering/
 5. **[Repo]** Analyse FOMC/CPI days and early-close days against the phase profile once enough sessions exist.
 6. Parked, do not start: Schwab integration and broker reconciliation. Order submission stays NOT IMPLEMENTED.
 
+## Operator answers 2026-12-02
+
+- Phase label confirmed on the live Dashboard (MIDDAY PULLBACK 8:30–10:30 AZ).
+- `exclusions-watchlist.json` stays tracked: exclusions must keep working and untracking would make a `git pull` delete the local copy. A safer update-script fix is proposed in the To-Do (needs OK).
+- The pre-market gap watch is an INTRADAY idea, not Overnight; still awaiting a yes or no.
+- The READY shadow log is automatic; no manual logging. The 2026-12-24 early-close TOS check is low priority.
+- Phase-aware and EXTENDED-card feedback not reported yet.
+
 ## Uncertainties
 
 - The catalyst-block and extended-stock state is stored per browser; another browser or device will not share it.
