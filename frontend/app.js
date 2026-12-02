@@ -1648,6 +1648,7 @@ function catalystBlockedSymbols(){return new Set(Object.keys(readCatalystBlocked
 /// the saved set changed. Called by handleReadyResult.
 /// </summary>
 function recordCatalystBlock(result){
+ // 2026-12-02 (operator request, "Yes, remove WATCH"): a Qualification WATCH (gate state FAIL, for example "overnight move 3%+, too hot") leaves the Top 4 too.
  // 2026-12-02 (operator request): a Qualification BLOCKED symbol (for example price not above the 20-day SMA) also leaves
  // the Boring Top 4. It is stored with kind "QUALIFICATION" and lifts as soon as a re-check no longer shows it BLOCKED.
  const symbol=String(result?.symbol||"").toUpperCase();if(!symbol||!result?.buySessionDate)return false;
@@ -1659,9 +1660,9 @@ function recordCatalystBlock(result){
   const reason=String(gate?.detail||"catalyst check").slice(0,300);
   if(had&&had.date===result.buySessionDate&&had.reason===reason)return false;
   all[symbol]={date:result.buySessionDate,reason};
- }else if((result.gates||[]).some(g=>g.code==="QUALIFICATION"&&g.state==="BLOCKED")){
+ }else if((result.gates||[]).some(g=>g.code==="QUALIFICATION"&&(g.state==="BLOCKED"||g.state==="FAIL"))){
   const gate=(result.gates||[]).find(g=>g.code==="QUALIFICATION");
-  const reason=String(gate?.detail||"qualification check").replace(/^Qualification status BLOCKED\.\s*/,"").slice(0,300);
+  const reason=String(gate?.detail||"qualification check").replace(/^Qualification status (BLOCKED|WATCH)\.\s*/,"").slice(0,300);
   if(had&&had.date===result.buySessionDate&&had.reason===reason&&had.kind==="QUALIFICATION")return false;
   all[symbol]={date:result.buySessionDate,reason,kind:"QUALIFICATION"};
  }else{
