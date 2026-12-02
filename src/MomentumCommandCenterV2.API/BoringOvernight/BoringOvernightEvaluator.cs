@@ -4,8 +4,9 @@ namespace MomentumCommandCenterV2.API.BoringOvernight;
 /// TYPE: BoringOvernightEvaluationMode
 /// PURPOSE: Which qualification rules apply (operator decision 2026-11-16).
 /// Full = original rules (5M permission YES and 5M structure BULLISH required).
-/// ReadyFinalHour = READY in the final regular hour: 5M permission/structure are informational notes; intraday data
-/// must still be fresh and present; the V2 end-of-day "Exit/SELL" (from 15:55 ET) is a note, not a stock signal; the 1M
+/// ReadyFinalHour = READY in the final regular hour: 5M permission/structure are informational notes; only Daily data
+/// must be fresh (operator decision 2026-12-02: thin IEX stocks have no recent 1M/5M bars, so absent or stale intraday
+/// values are notes, never DATA?; intraday values that ARE present and fresh still apply, e.g. a 1M SELL blocks); the V2 end-of-day "Exit/SELL" (from 15:55 ET) is a note, not a stock signal; the 1M
 /// extension is a note, never a warning or a missing input (operator decision 2026-11-30).
 /// ReadyLate = READY in the late window (regular close to close + 60 min): only Daily data must be fresh; intraday
 /// 1M/5M, extension and volume checks are not evaluated after the close and are shown as notes.
@@ -72,12 +73,20 @@ public static class BoringOvernightEvaluator
         var warnings = new List<string>();
         var notes = new List<string>();
         var late = mode == BoringOvernightEvaluationMode.ReadyLate;
+        // Daily-only freshness applies to both Ready modes (final hour since 2026-12-02, late window since 2026-11).
+        // Final-hour relaxation needs the capture's Daily flag; without it the original strict rules apply.
+        var finalHour = mode == BoringOvernightEvaluationMode.ReadyFinalHour && r.DailyDataFresh is not null;
+        var dailyOnly = late || finalHour;
         var momentumRequired = mode == BoringOvernightEvaluationMode.Full;
 
         // Late window: intraday bars stop updating at the regular close, so only the Daily data must be fresh.
-        var fresh = late ? r.DailyDataFresh ?? r.DataFresh : r.DataFresh;
+        // The final hour uses Daily-only freshness when the capture supplied it; without it the combined flag still applies.
+        var dailyFlagUsed = dailyOnly;
+        var fresh = dailyOnly ? r.DailyDataFresh ?? r.DataFresh : r.DataFresh;
         if (fresh is null) missing.Add(late ? "dailyDataFresh" : "dataFresh");
-        else if (!fresh.Value) blockers.Add(late ? "Daily data is stale." : "Market/metric data is stale.");
+        else if (!fresh.Value) blockers.Add(dailyFlagUsed ? "Daily data is stale." : "Market/metric data is stale.");
+        if (finalHour && r.DataFresh == false && r.DailyDataFresh == true)
+            notes.Add("Intraday 1M/5M bars are stale or absent (thin IEX trading); shown as informational, not a Boring Overnight READY gate.");
 
         if (r.Excluded is null) missing.Add("excluded");
         else if (r.Excluded.Value) blockers.Add("Symbol is on the excluded list.");
@@ -143,6 +152,7 @@ public static class BoringOvernightEvaluator
         if (string.IsNullOrWhiteSpace(r.OneMinuteState))
         {
             if (late) notes.Add("1M state not evaluated after the regular close.");
+            else if (finalHour) notes.Add("1M state unavailable (no fresh IEX 1M bar; informational).");
             else missing.Add("oneMinuteState");
         }
         else if (!momentumRequired && r.OneMinuteState.StartsWith("Exit", StringComparison.OrdinalIgnoreCase))
@@ -174,6 +184,7 @@ public static class BoringOvernightEvaluator
         if (r.CurrentVolumeVsAverage is null)
         {
             if (late) notes.Add("Intraday relative volume not evaluated after the regular close.");
+            else if (finalHour) notes.Add("Intraday relative volume unavailable (no fresh IEX 5M bar; informational).");
             else missing.Add("currentVolumeVsAverage");
         }
         else if (r.CurrentVolumeVsAverage.Value >= 3.0)

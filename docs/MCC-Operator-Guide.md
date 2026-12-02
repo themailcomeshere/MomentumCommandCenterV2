@@ -7,6 +7,7 @@
 **Golden rules:**
 - MCC never places orders. You act in Schwab/Thinkorswim.
 - READY is decision support, and it stays **shadow** (logged, no sound) until you've reviewed 10 sessions.
+- **Thin stocks in the final hour (2026-12-02):** BORING OVERNIGHT READY needs fresh **Daily** data only. A stock with no recent IEX 1M/5M bar (thin trading) used to show **DATA?**; it now shows a "thin IEX" note. A fresh 1M SELL still blocks. Catalyst sign-off and a trade in the last 2 minutes for the sell limit are still required.
 - Missing data shows as DATA?, never as a pass.
 
 ---

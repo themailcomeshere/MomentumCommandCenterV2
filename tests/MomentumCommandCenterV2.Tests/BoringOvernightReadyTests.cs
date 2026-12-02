@@ -181,6 +181,38 @@ public sealed class BoringOvernightReadyTests
         Assert.Equal("BLOCKED", BoringOvernightEvaluator.Evaluate(snapshot.EvaluationRequest with { CatalystStatus = "CLEAR" }).Status);
     }
 
+    /// <summary>
+    /// Operator decision 2026-12-02: in the final hour only Daily freshness gates READY. A thin IEX stock with no fresh
+    /// 1M/5M bar (all intraday fields null, DataFresh false) is no longer DATA?; stale Daily data still is.
+    /// </summary>
+    [Fact]
+    public void FinalHour_ThinIexStockWithoutIntradayBars_IsReadyWhenDailyIsFresh()
+    {
+        var at = InWindow;
+        EvaluationWith(at, daily: true, out var thin);
+        EvaluationWith(at, daily: false, out var staleDaily);
+
+        var ready = BoringOvernightReadyEvaluator.Evaluate(thin);
+        Assert.Equal("READY", ready.Status);
+        Assert.Contains(ready.QualificationNotes!, n => n.Contains("thin IEX", StringComparison.Ordinal));
+        Assert.NotEqual("READY", BoringOvernightReadyEvaluator.Evaluate(staleDaily).Status);
+        // The Full mode (other screens) keeps requiring fresh intraday data.
+        Assert.Equal("DATA?", BoringOvernightEvaluator.Evaluate(thin.Snapshot!.EvaluationRequest with { CatalystStatus = "CLEAR" }).Status);
+    }
+
+    private static void EvaluationWith(DateTimeOffset at, bool daily, out ReadyInputs inputs)
+    {
+        var snapshot = Snapshot(at.AddMinutes(-2)) with
+        {
+            EvaluationRequest = Snapshot(at).EvaluationRequest with
+            {
+                DataFresh = false, DailyDataFresh = daily, FiveMinutePermission = null, FiveMinuteStructure = null,
+                OneMinuteState = null, ExtensionAtr = null, CurrentVolumeVsAverage = null
+            }
+        };
+        inputs = Inputs(at) with { Snapshot = snapshot };
+    }
+
     /// <summary>The V2 end-of-day "Exit/SELL" (from 15:55 ET) is a clock rule, not a stock signal; a real SELL still blocks.</summary>
     [Fact]
     public void EndOfDayExit_IsNoteButRealSellBlocks()
