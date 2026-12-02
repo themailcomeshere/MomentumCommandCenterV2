@@ -3050,7 +3050,8 @@ function readyHistoryLine(h){
  ];
  const pairs=num(h.validPairs)?h.validPairs+"/"+(h.requiredPairs??20)+" nights":"nights DATA?";
  const p=readyEl("p","ready-history","History ("+pairs+", as of "+readyAz(h.asOfUtc)+"): "+parts.join(" · "));
- p.title="From the 20-night capture snapshot (SIP). ✓/✗ use the published thresholds for display; the READY gates decide.";
+ p.title="From the 20-night capture snapshot (SIP). ✓/✗ use the published thresholds for display; the READY gates decide. This describes the last 20 nights; in MCC's 2-year research history (49 symbols) a stock's trailing overnight statistics did not predict its next night (docs/Research/Overnight-Prior-Gap-And-History-Predictiveness-20261202.md).";
+ p.append(readyEl("span","muted small"," · last 20 nights, not a forecast"));
  return p;
 }
 /// <summary>True when the result is for a buy session other than the check's own Eastern date (after the late deadline,

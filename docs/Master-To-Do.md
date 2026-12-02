@@ -46,18 +46,15 @@ Schwab and broker reconciliation stay parked at the bottom.
 
 ## Next operator actions
 
-The full, click-by-click sequence is in the [current handoff](NewChatHandoff-20261117.md).
-
-Daily routine for both workspaces: [MCC-Operator-Guide.md](MCC-Operator-Guide.md). Open items, in order (standard time; subtract 1 hour in daylight time; all from `D:\source\repos\MomentumCommandCenterV2`):
-1. Before 07:30 AZ: `MCC.ps1 stop`, `Get-Latest-And-Test.ps1` (expect 567+, SHA `0693755` or later), `MCC.ps1 start`; Ctrl+F5. (2026-11-18: MCC already running `7fb58e9`; `f847ca3` is Dashboard-only, so Ctrl+F5 is enough.)
-2. INTRADAY MOMENTUM, from 07:35 AZ: **2.a Automatic momentum scan** shows `COMPLETED`, no FAILED source (§2b). 2026-11-18 08:11 AZ: COMPLETED, 192 universe, 110 evaluated, 21 flagged.
-3. INTRADAY MOMENTUM: TOS watchlist export → **2.b Import TOS CSV** (side-by-side session 2 of 5) (§2b).
-4. INTRADAY MOMENTUM: **4 Red Zone**: check the **Opening hold** bar (default 15 min: no EXECUTION READY until 07:45 AZ in standard time; exits not held) (§2b). Then compare the **5M Permission** line and 1M/5M colours with TOS on 2–3 symbols; **Mark holding** on a stock you own (§2b).
-5. Left dock (either workspace): **Earnings** (your symbols reporting this week), **Catalysts**, **Exclusions**.
-6. BORING OVERNIGHT, 12:30–13:00 AZ: **1** click **Import TOS CSV** (Overnight columns showing; wait for V3 Rank to finish loading before exporting); **2.3** read the Boring Top 4 tags; **4** confirm the **Symbols** box (or click **Use Top 4**).
-7. BORING OVERNIGHT, 13:00–14:00 AZ: **4** click **Check READY now** (auto re-check every 2 min is on); label listed articles on the card; sign off with **Sign off: nothing blocking**; buy only on a green **READY** before 14:00 AZ. The 14:00–15:00 AZ late window is observe-only.
-8. After 14:16 AZ: click **History export** in the Dashboard header (§2c).
-9. Any time: catalyst batch 1 (§7); backup (§8). (V3 Rank sorting: done 2026-11-16.)
+Refreshed 2026-12-02 (the list that stood here dated from 2026-11-18). Times are AZ standard time (07:30-14:00 regular session); all commands from `D:\source\repos\MomentumCommandCenterV2`. Daily routine: [MCC-Operator-Guide.md](MCC-Operator-Guide.md). Older per-item operator checks further down are kept as history until you confirm them.
+1. Before 07:30 AZ, once: `.\scripts\MCC.ps1 stop`, then `.\scripts\Get-Latest-And-Test.ps1` (expect all tests passing; it also keeps your `exclusions-watchlist.json`, first real run pending), then `.\scripts\MCC.ps1 start`, then Ctrl+F5. This brings in the phase clock, early-close handling, the final-hour freshness relaxation and the block log.
+2. INTRADAY MOMENTUM, during the session: report any EXTENDED / HOT BUT EXTENDED case and whether the sound was right (see the Intraday phase items).
+3. BORING OVERNIGHT, 12:30-13:00 AZ: step **1** Import TOS CSV, **Fetch Daily + catalyst**, then **Use Top 4** in step **4**.
+4. BORING OVERNIGHT, 13:00-14:00 AZ: step **4** **Check READY now**. Label listed articles, use **Mark negative and block** for news MCC did not return, sign off only when nothing blocks. You are not trading while shadow logs build; each buy session with one in-window check counts toward the 10 needed.
+5. After 14:16 AZ: **History export** in the Dashboard header (needs a same-day TOS scan).
+6. After the first restart: open `http://localhost:53360/api/boring-overnight/operator-blocks` and confirm a block you made is listed.
+7. Ask Claude to extend the SOXS and SQQQ outcomes to +30 / +60 minutes (data exist after 10:30 AZ on 2026-12-02).
+8. Decide yes/no: pre-market gap watch (intraday, not built).
 
 ---
 
@@ -96,6 +93,8 @@ Profile on a copy of the operator's file (138.6 MB, 276,441 lines, 254,048 keys)
 - [ ] **[Operator]** Compare the displayed final-60-minute window, buy deadline and next-session GTC_EXT 7:00–20:00 ET window with the operator's actual order ticket (standard time, daylight time, early close).
 
 ### READY definition and V3 study
+- [x] **[Repo]** Evidence on what MCC's history can and cannot forecast (operator question 2026-12-02): [Overnight-Prior-Gap-And-History-Predictiveness-20261202.md](Research/Overnight-Prior-Gap-And-History-Predictiveness-20261202.md). In 2 years / 49 symbols a stock's trailing 20-night statistics did not predict its next night (rank correlation about 0.00; scanner-like nights +0.087% vs +0.079% for the rest), and a previous 3%+ overnight move is followed by a weaker, fatter-tailed night (mean -0.17%, 5th percentile -4.24% vs -1.89%). The READY card history line now says "last 20 nights, not a forecast".
+- [ ] **[Repo]** Proposal, not approved: a research-only "similar past nights" line (count, win rate, mean, median, 95% range, small-sample warning) for a symbol and a pattern, from the research history. On current evidence it would show about +0.1% and about 54% wins with a wide range, not a large expected gain. Needs the operator's yes before any build; never READY, a quote or a trade instruction.
 - [ ] **[Operator]** After the next MCC restart, check that blocks reach the server log: block or mark one stock in BORING OVERNIGHT step **4 READY check**, then open `GET http://localhost:53360/api/boring-overnight/operator-blocks` (or the file `%LOCALAPPDATA%\MomentumCommandCenterV2\operator-block-log.jsonl`) and tell Claude whether the event is there.
 - [x] **[Repo]** Block log (operator "Yes, build it", 2026-12-02). Every Top 4 block or lift (automatic catalyst or Qualification block/WATCH from a READY check, your **Mark negative and block**, your **Lift block**) is appended to `operator-block-log.jsonl` (same folder as the shadow log) with server time, symbol, buy-session date, kind, source and reason. `POST/GET /api/boring-overnight/operator-blocks` (`OperatorBlockLog.cs`, 8 new tests, 628/628 Debug). Only state changes are logged (a repeated re-check adds nothing). Research and audit only; it never changes READY and the Top 4 still reads the browser copy. Blocks made before this change are not in it. Needs an MCC restart for the API route; verified in the browser pane with the network call stubbed, not against the live API. Open: join the log to Day 2 outcomes to test whether blocked stocks would have won.
 - [x] **[Repo]** Qualification WATCH also removes a stock from the Boring Top 4 (operator "Yes, remove WATCH", 2026-12-02; NAT: overnight move 3%+, too hot). A READY result whose QUALIFICATION gate is FAIL (status WATCH) or BLOCKED is replaced by the next-highest candidate with the page note "BLOCKED by Qualification"; it returns on the first re-check where Qualification passes. Frontend only (Ctrl+F5); verified on a fresh load (no console errors) with synthetic cards (WATCH removal, replacement, lift).
