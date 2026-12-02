@@ -35,30 +35,44 @@ try {
         throw "MCC is still running (PID $ids) and locks the Release build. Run .\scripts\MCC.ps1 stop, then run this script again."
     }
 
+    # 2026-12-02 (operator decision: exclusions-watchlist.json stays tracked): adding an exclusion in the Dashboard dirties
+    # that one file. It no longer blocks the update; it is saved, set aside for the pull, and restored. Any other change
+    # still stops the script.
+    . (Join-Path $PSScriptRoot "lib\MccExclusionsGuard.ps1")
     $dirty = @(git status --porcelain)
     if ($LASTEXITCODE -ne 0) { throw "Unable to read Git working-tree status." }
-    if ($dirty.Count -gt 0) {
-        $dirty | ForEach-Object { Write-Host $_ -ForegroundColor Yellow }
+    $blocking = @(Get-NonExclusionDirtyLines -Porcelain $dirty)
+    if ($blocking.Count -gt 0) {
+        $blocking | ForEach-Object { Write-Host $_ -ForegroundColor Yellow }
         throw "Working tree is not clean. Commit or safely stash your changes before updating; this script will not overwrite them."
     }
+    $exclusionsDirty = $dirty.Count -gt 0
 
     Invoke-Checked -Command "git" -Arguments @("fetch", "origin", "+refs/heads/${Branch}:refs/remotes/origin/${Branch}")
 
-    $currentBranch = (git branch --show-current).Trim()
-    if ($LASTEXITCODE -ne 0) { throw "Unable to determine current Git branch." }
+    $exclusionsState = $null
+    if ($exclusionsDirty) { $exclusionsState = Protect-LocalExclusions -RepoRoot $repoRoot -Branch $Branch }
 
-    if ($currentBranch -ne $Branch) {
-        $localBranch = git branch --list $Branch
-        if ($LASTEXITCODE -ne 0) { throw "Unable to inspect local branches." }
-        if ([string]::IsNullOrWhiteSpace(($localBranch -join ""))) {
-            Invoke-Checked -Command "git" -Arguments @("switch", "--track", "-c", $Branch, "origin/$Branch")
+    try {
+        $currentBranch = (git branch --show-current).Trim()
+        if ($LASTEXITCODE -ne 0) { throw "Unable to determine current Git branch." }
+
+        if ($currentBranch -ne $Branch) {
+            $localBranch = git branch --list $Branch
+            if ($LASTEXITCODE -ne 0) { throw "Unable to inspect local branches." }
+            if ([string]::IsNullOrWhiteSpace(($localBranch -join ""))) {
+                Invoke-Checked -Command "git" -Arguments @("switch", "--track", "-c", $Branch, "origin/$Branch")
+            }
+            else {
+                Invoke-Checked -Command "git" -Arguments @("switch", $Branch)
+            }
         }
-        else {
-            Invoke-Checked -Command "git" -Arguments @("switch", $Branch)
-        }
+
+        Invoke-Checked -Command "git" -Arguments @("pull", "--ff-only", "origin", $Branch)
     }
-
-    Invoke-Checked -Command "git" -Arguments @("pull", "--ff-only", "origin", $Branch)
+    finally {
+        if ($exclusionsState) { Restore-LocalExclusions -State $exclusionsState }
+    }
     $head = (git rev-parse HEAD).Trim()
     if ($LASTEXITCODE -ne 0) { throw "Unable to read the updated commit SHA." }
     Write-Host "`nUpdated branch: $Branch" -ForegroundColor Green
