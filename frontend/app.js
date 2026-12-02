@@ -1647,6 +1647,17 @@ function catalystBlockedSymbols(){return new Set(Object.keys(readCatalystBlocked
 /// day, any other catalystState lifts it (for example after the article was relabelled NON_MATERIAL). Returns true when
 /// the saved set changed. Called by handleReadyResult.
 /// </summary>
+/// <summary>
+/// Sends one block event (SET or LIFT) to the server log (POST /api/boring-overnight/operator-blocks), so blocks and their
+/// reasons survive a browser reset and can be compared with Day 2 outcomes later (operator request 2026-12-02). Fire and
+/// forget: a failure never changes the Top 4 and is only written to the console. Called by recordCatalystBlock and setManualCatalystBlock.
+/// </summary>
+function logBlockEvent(symbol,action,kind,source,buySessionDate,reason){
+ try{
+  fetch("/api/boring-overnight/operator-blocks",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({symbol,action,kind,source,buySessionDate,reason:String(reason||"").slice(0,590)})})
+   .then(response=>{if(!response.ok)console.warn("Block log not saved: HTTP "+response.status);}).catch(error=>console.warn("Block log not saved: "+error.message));
+ }catch(error){console.warn("Block log not saved: "+error.message);}
+}
 function recordCatalystBlock(result){
  // 2026-12-02 (operator request, "Yes, remove WATCH"): a Qualification WATCH (gate state FAIL, for example "overnight move 3%+, too hot") leaves the Top 4 too.
  // 2026-12-02 (operator request): a Qualification BLOCKED symbol (for example price not above the 20-day SMA) also leaves
@@ -1670,6 +1681,9 @@ function recordCatalystBlock(result){
   delete all[symbol];
  }
  try{localStorage.setItem(CATALYST_BLOCKED_KEY,JSON.stringify(all));}catch{}
+ const now=all[symbol];
+ if(now)logBlockEvent(symbol,"SET",now.kind==="QUALIFICATION"?"QUALIFICATION":"CATALYST","AUTO_READY_CHECK",now.date,now.reason);
+ else if(had)logBlockEvent(symbol,"LIFT",had.kind==="QUALIFICATION"?"QUALIFICATION":"CATALYST","AUTO_READY_CHECK",had.date,"");
  return true;
 }
 /// <summary>
@@ -3084,6 +3098,9 @@ function readyReviewForm(result,article){
 function setManualCatalystBlock(result,reason,kind){
  const symbol=String(result.symbol||"").toUpperCase();
  let all={};try{all=JSON.parse(localStorage.getItem(CATALYST_BLOCKED_KEY)||"{}")||{};}catch{all={};}
+ const hadBlock=all[symbol];
+ if(reason)logBlockEvent(symbol,"SET",kind==="QUALIFICATION"?"OPERATOR_QUALIFICATION":"OPERATOR_NEGATIVE","OPERATOR_FORM",result.buySessionDate,reason);
+ else if(hadBlock)logBlockEvent(symbol,"LIFT",hadBlock.kind==="QUALIFICATION"?"OPERATOR_QUALIFICATION":"OPERATOR_NEGATIVE","OPERATOR_LIFT",hadBlock.date,"");
  if(reason)all[symbol]={date:result.buySessionDate,reason:String(reason).slice(0,400),manual:true,...(kind?{kind}:{})};else delete all[symbol];
  try{localStorage.setItem(CATALYST_BLOCKED_KEY,JSON.stringify(all));}catch{}
  try{renderOvernightShortlistPicker(Array.isArray(scannerData.imported)?scannerData.imported:[]);}catch{}

@@ -122,6 +122,7 @@ builder.Services.AddSingleton<MomentumCommandCenterV2.API.BoringOvernight.Boring
 builder.Services.AddSingleton<MomentumCommandCenterV2.API.BoringOvernight.ThinkorswimDailyGapReferenceStore>();
 builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.CatalystAttestationStore());
 builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.ReadyShadowLogStore());
+builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.OperatorBlockLogStore());
 builder.Services.AddTransient<MomentumCommandCenterV2.API.BoringOvernight.BoringOvernightReadyService>();
 builder.Services.AddSingleton<MorningBriefSnapshotStore>();
 // Earnings calendar (operator request 2026-11-17): public Nasdaq calendar, only the date is sent. Nasdaq rejects
@@ -1622,6 +1623,25 @@ app.MapGet("/api/boring-overnight/ready/shadow-log", async (
     CancellationToken ct) => Results.Ok(await readyService.GetShadowSummaryAsync(DateTimeOffset.UtcNow, ct)))
 .WithName("GetBoringOvernightReadyShadowLog")
 .WithSummary("READY shadow log with Day 2 outcomes");
+
+app.MapPost("/api/boring-overnight/operator-blocks", async (
+    MomentumCommandCenterV2.API.BoringOvernight.OperatorBlockInput input,
+    MomentumCommandCenterV2.API.BoringOvernight.OperatorBlockLogStore store,
+    CancellationToken ct) =>
+{
+    try { return Results.Ok(await store.AppendAsync(input, DateTimeOffset.UtcNow, ct)); }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+})
+.WithName("AddBoringOvernightOperatorBlock")
+.WithSummary("Log a Boring Top 4 block or lift (catalyst, Qualification, or the operator mark)")
+.WithDescription("POST { symbol, action: SET|LIFT, kind: CATALYST|QUALIFICATION|OPERATOR_NEGATIVE|OPERATOR_QUALIFICATION, source: AUTO_READY_CHECK|OPERATOR_FORM|OPERATOR_LIFT, buySessionDate, reason }. Append-only research log; it never changes a READY result.");
+
+app.MapGet("/api/boring-overnight/operator-blocks", async (
+    string? buySessionDate,
+    MomentumCommandCenterV2.API.BoringOvernight.OperatorBlockLogStore store,
+    CancellationToken ct) => Results.Ok(await store.GetAllAsync(buySessionDate, ct)))
+.WithName("GetBoringOvernightOperatorBlocks")
+.WithSummary("Logged Boring Top 4 block events, optionally for one buy-session date");
 
 app.MapPost("/api/boring-overnight/catalyst-attestations", async (
     MomentumCommandCenterV2.API.BoringOvernight.CatalystAttestationInput input,
