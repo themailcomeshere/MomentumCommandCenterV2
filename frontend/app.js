@@ -1615,17 +1615,19 @@ function getBoringOvernightRankedRows(){
 /// </summary>
 function getBoringOvernightCandidateRows(limit=4){
  const blocked=catalystBlockedSymbols();
- return getBoringOvernightRankedRows().filter(item=>{const sym=String(item.symbol||"").trim().toUpperCase();return !blocked.has(sym)&&!excludedSymbolsCache.has(sym);}).slice(0,limit);
+ return getBoringOvernightRankedRows().filter(item=>{const sym=String(item.symbol||"").trim().toUpperCase();return !blocked.has(sym)&&!(excludedSymbolsCache&&excludedSymbolsCache.has(sym));}).slice(0,limit);
 }
 /// <summary>
 /// The symbols on your Exclusions list (GET /api/watchlists/exclusions), cached so the Boring Top 4 can skip them
 /// (operator report 2026-12-02: excluded LYSDY still appeared). Updated by setExcludedSymbols, which refreshExclusions calls at page load and after every change to the list.
 /// </summary>
+/// Declared with a guard at every early use: this runs before page start-up code that already calls getBoringOvernightCandidateRows (a var hoisted but not yet assigned broke the page on 2026-12-02).
 var excludedSymbolsCache=new Set();
 /// <summary>Replaces the cached exclusion set; when it changed, rebuilds the Top 4 group, the READY box and the Morning report. Called at load and after the Exclusions dialog refreshes.</summary>
 function setExcludedSymbols(symbols){
  const next=new Set((symbols||[]).map(x=>String(x||"").trim().toUpperCase()).filter(Boolean));
- const changed=next.size!==excludedSymbolsCache.size||[...next].some(x=>!excludedSymbolsCache.has(x));
+ const prior=excludedSymbolsCache||new Set();
+ const changed=next.size!==prior.size||[...next].some(x=>!prior.has(x));
  excludedSymbolsCache=next;if(!changed)return;
  try{renderOvernightShortlistPicker(Array.isArray(scannerData.imported)?scannerData.imported:[]);}catch{}
  try{updateOvernightShortlistMode();syncReadySymbolsFromTopFour();tidyReadyCards();if($("mode")?.value==="overnight")renderMorningReport();}catch{}
@@ -1686,7 +1688,7 @@ function renderCatalystBlockedNote(){
   if(!manualMember&&(index<0||index>lastIndex))continue;
   lines.push(symbol+" looks like a Top 4, but it is BLOCKED "+(entry.kind==="QUALIFICATION"?"by Qualification":"due to today's catalyst(s)")+" ("+entry.date+"): "+entry.reason);
  }
- for(const symbol of excludedSymbolsCache){const index=ranked.indexOf(symbol);if(index>=0&&index<=lastIndex+excludedSymbolsCache.size)lines.push(symbol+" looks like a Top 4, but it is on your Exclusions list");}
+ for(const symbol of (excludedSymbolsCache||[])){const index=ranked.indexOf(symbol);if(index>=0&&index<=lastIndex+excludedSymbolsCache.size)lines.push(symbol+" looks like a Top 4, but it is on your Exclusions list");}
  let text=lines.join(" · ");
  if(text)text+=(overnightShortlistMode==="manual"?" My Top 4 is your own list, so nothing was replaced: change it yourself.":" Boring Top 4 now: "+(now.join(", ")||"none")+". Re-check to lift a block once the cause is gone (for a catalyst block, label the article NON_MATERIAL or IRRELEVANT first).");
  const placeAt=(id,after)=>{let node=$(id);if(!node&&after){node=document.createElement("p");node.id=id;node.className="notice overnight-blocked-note";node.setAttribute("role","status");after.insertAdjacentElement("afterend",node);}if(node){node.textContent=text;node.hidden=!text;}};
