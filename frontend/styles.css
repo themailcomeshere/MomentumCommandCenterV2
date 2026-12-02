@@ -3534,6 +3534,7 @@ body.boring-overnight-mode #overnightImportStatus {
 
 .ready-gate .gate-detail {
     color: var(--muted);
+    margin-left: 15px;
     overflow-wrap: anywhere
 }
 

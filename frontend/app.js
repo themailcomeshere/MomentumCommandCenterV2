@@ -1615,7 +1615,20 @@ function getBoringOvernightRankedRows(){
 /// </summary>
 function getBoringOvernightCandidateRows(limit=4){
  const blocked=catalystBlockedSymbols();
- return getBoringOvernightRankedRows().filter(item=>!blocked.has(String(item.symbol||"").trim().toUpperCase())).slice(0,limit);
+ return getBoringOvernightRankedRows().filter(item=>{const sym=String(item.symbol||"").trim().toUpperCase();return !blocked.has(sym)&&!excludedSymbolsCache.has(sym);}).slice(0,limit);
+}
+/// <summary>
+/// The symbols on your Exclusions list (GET /api/watchlists/exclusions), cached so the Boring Top 4 can skip them
+/// (operator report 2026-12-02: excluded LYSDY still appeared). Updated by setExcludedSymbols, which refreshExclusions calls at page load and after every change to the list.
+/// </summary>
+var excludedSymbolsCache=new Set();
+/// <summary>Replaces the cached exclusion set; when it changed, rebuilds the Top 4 group, the READY box and the Morning report. Called at load and after the Exclusions dialog refreshes.</summary>
+function setExcludedSymbols(symbols){
+ const next=new Set((symbols||[]).map(x=>String(x||"").trim().toUpperCase()).filter(Boolean));
+ const changed=next.size!==excludedSymbolsCache.size||[...next].some(x=>!excludedSymbolsCache.has(x));
+ excludedSymbolsCache=next;if(!changed)return;
+ try{renderOvernightShortlistPicker(Array.isArray(scannerData.imported)?scannerData.imported:[]);}catch{}
+ try{updateOvernightShortlistMode();syncReadySymbolsFromTopFour();tidyReadyCards();if($("mode")?.value==="overnight")renderMorningReport();}catch{}
 }
 var CATALYST_BLOCKED_KEY="mcc.overnightCatalystBlocked.v1";
 /// <summary>Reads the saved catalyst blocks ({SYMBOL:{date,reason}}), dropping any whose buy-session date has passed (America/New_York). Called by the Top 4 builders and the note.</summary>
@@ -1673,6 +1686,7 @@ function renderCatalystBlockedNote(){
   if(!manualMember&&(index<0||index>lastIndex))continue;
   lines.push(symbol+" looks like a Top 4, but it is BLOCKED "+(entry.kind==="QUALIFICATION"?"by Qualification":"due to today's catalyst(s)")+" ("+entry.date+"): "+entry.reason);
  }
+ for(const symbol of excludedSymbolsCache){const index=ranked.indexOf(symbol);if(index>=0&&index<=lastIndex+excludedSymbolsCache.size)lines.push(symbol+" looks like a Top 4, but it is on your Exclusions list");}
  let text=lines.join(" · ");
  if(text)text+=(overnightShortlistMode==="manual"?" My Top 4 is your own list, so nothing was replaced: change it yourself.":" Boring Top 4 now: "+(now.join(", ")||"none")+". Re-check to lift a block once the cause is gone (for a catalyst block, label the article NON_MATERIAL or IRRELEVANT first).");
  const placeAt=(id,after)=>{let node=$(id);if(!node&&after){node=document.createElement("p");node.id=id;node.className="notice overnight-blocked-note";node.setAttribute("role","status");after.insertAdjacentElement("afterend",node);}if(node){node.textContent=text;node.hidden=!text;}};
@@ -2178,6 +2192,7 @@ async function refreshExclusions() {
    return li;
   }));
   status.textContent = data.count + " excluded symbol(s) · API-backed MCC list";
+  setExcludedSymbols((data.symbols || []).map(entry => entry.symbol));
   const badge=$("exclusionCountBadge");if(badge)badge.textContent=String(data.count);
  } catch (e) {
   status.textContent = "Exclusion API unavailable: " + e.message + ". Serve this page through the MCC API.";
@@ -2964,12 +2979,15 @@ function activeTopFourSymbols(){
  return getBoringOvernightCandidateRows(4).map(x=>String(x.symbol||"").trim().toUpperCase()).filter(Boolean);
 }
 var readyAutoFilledValue="";
+/// <summary>True only after the operator types in the Symbols box. A value the browser restored on refresh is not typing, so a new import may replace it (operator report 2026-12-02). Set by the input listener, cleared by MCC's own fill.</summary>
+var readyBoxTyped=false;
+$("overnightReadySymbols")?.addEventListener("input",event=>{if(event.isTrusted)readyBoxTyped=true;});
 /// <summary>Fills the READY symbol box from the active Top 4 group when it is empty or still holds MCC's own last fill (never overwrites typed symbols unless force). Called after import, group switch, the Use Top 4 button, and an empty Check READY.</summary>
 function syncReadySymbolsFromTopFour(force=false){
  const box=$("overnightReadySymbols");if(!box)return;
- const current=box.value.trim();if(!force&&current&&current!==readyAutoFilledValue)return;
+ const current=box.value.trim();if(!force&&current&&readyBoxTyped&&current!==readyAutoFilledValue)return;
  const symbols=activeTopFourSymbols();if(!symbols.length)return;
- box.value=readyAutoFilledValue=symbols.join(", ");
+ box.value=readyAutoFilledValue=symbols.join(", ");readyBoxTyped=false;
 }
 $("overnightReadyUseTopFour")?.addEventListener("click",()=>{syncReadySymbolsFromTopFour(true);tidyReadyCards();});
 function playReadyAlert(){
