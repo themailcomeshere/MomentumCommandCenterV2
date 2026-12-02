@@ -4024,6 +4024,16 @@ body.boring-overnight-mode #redZoneStateLegend, body.boring-overnight-mode #redZ
     display: inline-block
 }
 
+/* 2026-12-02 (operator report, step 5.2): .classification.high / .boring / .watch set a text colour that beat the state
+   tone, so "EXECUTION READY · EXTENDED" was green on a green fill. A filled tone keeps its dark text. */
+.classification.state-tone-ready {
+    color: #06210f
+}
+
+.classification.state-tone-sell {
+    color: #2a0606
+}
+
 .classification.state-tone-prepare, .classification.state-tone-waning {
     color: var(--yellow);
     background: none
