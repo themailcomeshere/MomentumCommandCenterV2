@@ -377,6 +377,39 @@ function opportunityQualityTag(classification,reasons){
  const lead=tag[1]==="high"?"Hot: ":tag[1]==="low"?"Ready but not exciting: ":tag[1]==="extended"?"Late entry: ":"Moderate: ";
  return{text:tag[0],kind:tag[1],why:lead+(why.length?why.join(", "):"RVOL 1.5–2.5x, momentum and range OK")+". Provisional grade; does not change the V2 state."};
 }
+/// <summary>
+/// The 1M distance above VWAP in ATR when it is at or over the 2.00 entry block and the V2 state is PREPARE TO BUY or
+/// BUY (so the card would otherwise look like a candidate); otherwise null. Called by liveStateView and trackRedZoneExtended.
+/// </summary>
+function redZoneExtensionOf(data,decision){
+ if(!decision||!/^(PrepareBuy|Buy)$/.test(String(decision.state)))return null;
+ const one=data?.oneMinute||{},ext=Number(one.extensionAtr),close=Number(one.close),vwap=Number(one.vwap);
+ return one.extensionAtr!=null&&Number.isFinite(ext)&&Number.isFinite(close)&&Number.isFinite(vwap)&&close>vwap&&ext>=2.00?ext:null;
+}
+var redZoneExtended=new Map();
+/// <summary>
+/// Hot-but-extended watch (2026-12-02, operator request): in Automatic mode an unpinned, unheld symbol that is 2.00+ ATR
+/// above VWAP leaves the Red Zone so the next candidate takes its slot, and is listed in the note under the Red Zone;
+/// it is re-checked every refresh and returns when it is back under 2.00 ATR. Called after each card assessment and for
+/// the listed symbols in refreshRedZoneAssessments.
+/// </summary>
+function trackRedZoneExtended(symbol,data){
+ const sym=String(symbol||"").toUpperCase();
+ if(!sym||$("mode")?.value==="overnight"||readHeldSymbols().has(sym))return;
+ const state=readRedZoneState();if(state.mode==="manual"||(state.pinned||[]).includes(sym))return;
+ const decision=data?.decision||null;if(!decision)return;
+ const ext=redZoneExtensionOf(data,decision),had=redZoneExtended.has(sym);
+ if(ext!==null){redZoneExtended.set(sym,{extension:ext,at:Date.now()});if(had)renderRedZoneExtendedNote();else setTimeout(renderMorningReport,0);}
+ else if(had){redZoneExtended.delete(sym);setTimeout(renderMorningReport,0);}
+}
+/// <summary>Writes "HOT BUT EXTENDED, not in the Red Zone: IRWD (Hot 88, 8.45 ATR above VWAP)" under the Red Zone status line, or hides it. Called by renderMorningReport and trackRedZoneExtended.</summary>
+function renderRedZoneExtendedNote(){
+ let node=$("redZoneExtendedNote");
+ if(!node){const anchor=$("redZoneManageStatus");if(!anchor)return;node=document.createElement("p");node.id="redZoneExtendedNote";node.className="notice";node.setAttribute("role","status");anchor.insertAdjacentElement("afterend",node);}
+ const items=$("mode")?.value==="overnight"?[]:[...redZoneExtended.entries()];
+ node.hidden=!items.length;
+ node.textContent=items.length?"HOT BUT EXTENDED, not in the Red Zone (1M 2.00+ ATR above VWAP; EXECUTION READY stays withheld): "+items.map(([s,v])=>{const hot=autoScanCandidateFor(s)?.hot?.score;return s+" ("+(hot!=null?"Hot "+hot+", ":"")+v.extension.toFixed(2)+" ATR)";}).join(" · ")+". Each returns when it is back under 2.00 ATR.":"";
+}
 function liveStateView(symbol,data){
  const held=readHeldSymbols().has(String(symbol||"").toUpperCase());
  const decision=held&&data?.heldPositionDecision?data.heldPositionDecision:(data?.decision||null);
@@ -398,6 +431,10 @@ function liveStateView(symbol,data){
  if(!held&&decision.executionWindowWithheld===true){
   return{label:label+" · WAIT FOR 1M TRIGGER",tone,held,decision,hint:"Entry conditions met, but EXECUTION READY needs a new 1M trigger (breakout, reclaim, retest, continuation or confirmation candle) and lasts 2 bars, as on the TOS 1M chart. Exits are never held."};
  }
+ // Extended (2026-12-02, operator request after IRWD at 8.45 ATR still showed PREPARE TO BUY): above VWAP by 2.00 ATR or
+ // more on 1M, the card says so, in the TOS wording (CANDIDATE BLOCKED: EXTENSION DANGER). Grey tone: no PREPARE alert.
+ const extendedBy=!held?redZoneExtensionOf(data,decision):null;
+ if(extendedBy!==null)return{label:"EXTENDED · WAIT FOR PULLBACK",tone:"wait",held,decision,extended:extendedBy,hint:"1M close is "+extendedBy.toFixed(2)+" ATR above VWAP (entry block 2.00), so EXECUTION READY is withheld; the TOS 1M study shows CANDIDATE BLOCKED: EXTENSION DANGER. It can return when it is back under 2.00 ATR."};
  const quality=!held&&decision.entryAllowed===true?opportunityQualityTag(data?.opportunityQuality?.classification,data?.opportunityQuality?.reasons):null;
  if(quality)return{label:label+" · "+quality.text,tone,held,decision,quality,hint:(RED_ZONE_TONE_HINTS[tone]?RED_ZONE_TONE_HINTS[tone]+" ":"")+quality.why};
  return{label,tone,held,decision,hint:RED_ZONE_TONE_HINTS[tone]||""};
@@ -1479,6 +1516,7 @@ async function updateRedZoneCardAssessment(symbol,statusNode,scoreNode,extension
   const data=await fetchLiveAssessment(symbol),one=data.oneMinute||{},five=data.fiveMinute||{},decision=data.decision||null;
   extensionNode.hidden=false;freshnessNode.hidden=false;participationNode.hidden=false;
   applyRedZoneCardState(symbol,statusNode,liveStateView(symbol,data));
+  trackRedZoneExtended(symbol,data);
   setV2ScoreDisplay(scoreNode,five.scoreBreakdown,decision,data.evaluationStatus);
   const money=value=>value!==null&&value!==undefined&&Number.isFinite(Number(value))?"$"+Number(value).toFixed(3):"DATA?";
   extensionNode.textContent="1M close "+money(one.close)+" · Daily VWAP "+money(one.vwap)+" · ATR14 "+money(one.atr)+" · Extension "+(one.extensionAtr!==null&&one.extensionAtr!==undefined&&Number.isFinite(Number(one.extensionAtr))?Number(one.extensionAtr).toFixed(2)+" ATR":"DATA?");
@@ -1543,6 +1581,7 @@ function applyRedZoneCardState(symbol,statusNode,view){
 }
 async function refreshRedZoneAssessments(){
  await Promise.allSettled(redZoneAssessmentRefreshers.map(refresh=>refresh()));
+ if($("mode")?.value!=="overnight"&&redZoneExtended.size)await Promise.allSettled([...redZoneExtended.keys()].map(async s=>{try{trackRedZoneExtended(s,await fetchLiveAssessment(s));}catch{/* unknown data keeps the symbol listed */}}));
  const state=readRedZoneState();
  if(state.mode==="automatic"&&$("mode")?.value!=="overnight"){
   const shown=new Set((scannerData[$("scannerGroup")?.value||"momentum"]||[]).slice(0,4).map(x=>String(x.symbol||"").toUpperCase()));
@@ -1630,7 +1669,7 @@ function renderOvernightRedZone(){
  grid.replaceChildren(...(cards.length?cards:[Object.assign(document.createElement("article"),{className:"redzone-empty",textContent:rows.length?"No candidates meet the boring-profile shortlist rules. Review imported metrics and qualification.":"Import an Overnight Scanner CSV above to populate this shortlist."})]));previousRedZoneSymbols=new Set(ranked.map(x=>String(x.symbol||"").toUpperCase()));const status=$("redZoneManageStatus");if(status)status.textContent=ranked.length?"Boring Overnight shortlist: "+ranked.map(x=>x.symbol).join(", ")+". Intraday V2 permission and 5M/1M execution are not used in this workspace.":"No boring-profile candidates currently meet the shortlist display rules.";if(status){const blockedNote=renderCatalystBlockedNote();if(blockedNote)status.textContent+=" "+blockedNote;}
 }
 function renderMorningReport(){
- if($("mode")?.value==="overnight"){renderOvernightRedZone();return;}
+ if($("mode")?.value==="overnight"){renderOvernightRedZone();renderRedZoneExtendedNote();return;}
  const grid=$("redZoneGrid");if(!grid)return;
  // Restore the intraday Red Zone heading; renderOvernightRedZone() rewrites it when the Overnight workspace is shown.
  const intradayEyebrow=document.querySelector("#red-zone .eyebrow");if(intradayEyebrow)intradayEyebrow.textContent="TOP CANDIDATES · MULTI-PANE MONITOR";
@@ -1658,7 +1697,8 @@ function renderMorningReport(){
  });
  const dismissed=new Set(state.dismissed);
  const pinnedSet=new Set(state.pinned);
- const automaticRows=sortedRows.filter(item=>!dismissed.has(String(item.symbol||"").toUpperCase()));
+ const automaticRows=sortedRows.filter(item=>{const sym=String(item.symbol||"").toUpperCase();return !dismissed.has(sym)&&(!redZoneExtended.has(sym)||pinnedSet.has(sym));});
+ renderRedZoneExtendedNote();
  const ranked=(state.mode==="manual"
   ? pinnedRows
   : automaticRows)
