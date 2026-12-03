@@ -217,7 +217,7 @@ public sealed class ReadyWatchStore(string? path = null)
 /// <summary>
 /// TYPE: ReadyWatchWorker
 /// PURPOSE: During the regular session, every MarketData:ReadyWatch:IntervalSeconds (default 60, minimum 45), assesses the
-/// automatic scan's flagged symbols (MarketData:ReadyWatch:MaxSymbols, default 30, maximum 60) with the same live
+/// automatic scan's flagged symbols (MarketData:ReadyWatch:MaxSymbols, default 60, maximum 60) with the same live
 /// assessment as the Dashboard (which also writes the signal log), records every new EXECUTION READY and sounds a Windows
 /// alert (MarketData:ReadyWatch:Sound, default true). No Dashboard is needed. Disabled with
 /// MarketData:ReadyWatch:Enabled=false. Decision support only: it never places an order.
@@ -235,7 +235,7 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
         var sound = configuration.GetValue("MarketData:ReadyWatch:Sound", true);
         if (!configuration.GetValue("MarketData:ReadyWatch:Enabled", true)) { store.SetStatus(false, sound, "Disabled in configuration."); return; }
         var interval = TimeSpan.FromSeconds(Math.Clamp(configuration.GetValue("MarketData:ReadyWatch:IntervalSeconds", 60), 45, 600));
-        var max = Math.Clamp(configuration.GetValue("MarketData:ReadyWatch:MaxSymbols", 30), 1, 60);
+        var max = Math.Clamp(configuration.GetValue("MarketData:ReadyWatch:MaxSymbols", 60), 1, 60);
         store.SetStatus(true, sound, "Waiting for the regular session (09:30-16:00 ET; 07:30-14:00 AZ in standard time).");
         while (!stoppingToken.IsCancellationRequested)
         {

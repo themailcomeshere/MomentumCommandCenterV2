@@ -23,6 +23,7 @@ public sealed class LiveSymbolAssessmentService(
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromSeconds(10);
     private readonly ConcurrentDictionary<string, (DateTimeOffset ExpiresAt, object Value)> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _locks = new(StringComparer.OrdinalIgnoreCase);
+    private readonly CompletedBarCache _barCache = new();
 
     /// <summary>
     /// PURPOSE: Drops every cached assessment so the next request re-evaluates with current settings.
@@ -95,12 +96,12 @@ public sealed class LiveSymbolAssessmentService(
             var oneMinuteFetchStopwatch = Stopwatch.StartNew();
             var oneMinuteFetchTask = oneMinuteFromWebSocket
                 ? Task.FromResult(oneMinute)
-                : provider.GetBarsAsync(normalizedSymbol, TimeSpan.FromMinutes(1),
-                    now.AddDays(-3), now, cancellationToken);
+                : _barCache.GetAsync(cacheKey + "/" + configuredFeed, TimeSpan.FromMinutes(1), now,
+                    () => provider.GetBarsAsync(normalizedSymbol, TimeSpan.FromMinutes(1), now.AddDays(-3), now, cancellationToken));
             var oneMinuteTask = MeasureFetchAsync(oneMinuteFetchTask, oneMinuteFetchStopwatch);
             var fiveMinuteFetchStopwatch = Stopwatch.StartNew();
-            var fiveMinuteFetchTask = provider.GetBarsAsync(normalizedSymbol, TimeSpan.FromMinutes(5),
-                now.AddDays(-21), now, cancellationToken);
+            var fiveMinuteFetchTask = _barCache.GetAsync(cacheKey + "/" + configuredFeed, TimeSpan.FromMinutes(5), now,
+                () => provider.GetBarsAsync(normalizedSymbol, TimeSpan.FromMinutes(5), now.AddDays(-21), now, cancellationToken));
             var fiveMinuteTask = MeasureFetchAsync(fiveMinuteFetchTask, fiveMinuteFetchStopwatch);
             var providerFetchStopwatch = Stopwatch.StartNew();
             await Task.WhenAll(oneMinuteTask, fiveMinuteTask);
