@@ -101,7 +101,7 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
      - Listed symbols show **⚑ Binary catalyst pending** on Red Zone cards and can never reach READY in BORING OVERNIGHT.
      - Click **Remove (readout public)** once the result is out.
 6. **4 Red Zone:**
-   - Click **Enable sound alerts** once after each page load (the browser allows sound only after a click; the button then reads **Sound alerts: ON**). The sounds (updated 2026-12-01):
+   - Sound is **ON by default** (2026-12-03). If the button reads **Sound alerts: ON (click page to unlock)**, click anywhere on the page once (the browser blocks sound until then); it then reads **Sound alerts: ON**. Turning it off with that button is remembered in this browser. The sounds (updated 2026-12-01):
      - **EXECUTION READY:** a rising two-note chime, played twice, when a card turns EXECUTION READY. This also fires after STALE/DATA? and when a stock arrives in the Red Zone already READY. A READY that only flickers through STALE does not repeat within 5 minutes.
      - **🔥 Hot 70+:** three quick rising notes when a Red Zone card's Hot score reaches 70 or more. It sounds again only after the stock drops back to WARM or COOL; Hot DATA? does not re-arm it.
      - **New stock in the Red Zone:** a soft low two-note tone (was the same chime as EXECUTION READY until 2026-12-01).

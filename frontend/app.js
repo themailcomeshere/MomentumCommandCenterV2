@@ -300,7 +300,7 @@ const scannerData={
 
 /// MODULE STATE: Declare Red Zone state before startup refreshes or restored imports can render it.
 let redZoneAssessmentRefreshers=[];
-let redZoneSoundEnabled=false,redZoneAudioContext=null,previousRedZoneSymbols=null,suppressNextRedZoneAlert=false;
+let redZoneSoundEnabled=(()=>{try{return localStorage.getItem("mcc.redZoneSound.v1")!=="off";}catch{return true;}})(),redZoneAudioContext=null,previousRedZoneSymbols=null,suppressNextRedZoneAlert=false;
 /// RED ZONE STATE COLOURS (2026-11-16): last displayed tone per symbol, used to detect state transitions.
 const previousRedZoneTone=new Map();
 const redZoneStateLog=[];
@@ -1495,7 +1495,12 @@ function playRedZoneAlert(kind="ready"){
  if(!AudioContextType)return;
  try{
   redZoneAudioContext=redZoneAudioContext||new AudioContextType();
-  if(redZoneAudioContext.state==="suspended")void redZoneAudioContext.resume();
+  if(redZoneAudioContext.state!=="running"){
+   // The browser has not unlocked audio yet. Play only if it unlocks right away; never replay an old alert later.
+   const asked=Date.now();
+   void redZoneAudioContext.resume().then(()=>{if(Date.now()-asked<2000&&redZoneAudioContext.state==="running")playRedZoneAlert(kind);});
+   syncRedZoneSoundButton();return;
+  }
   const now=redZoneAudioContext.currentTime;
   pattern.notes.forEach((frequency,index)=>{
    const oscillator=redZoneAudioContext.createOscillator(),gain=redZoneAudioContext.createGain(),start=now+index*.18;
@@ -1505,16 +1510,42 @@ function playRedZoneAlert(kind="ready"){
   });
  }catch(error){const button=$("toggleRedZoneSound");if(button)button.title="Sound unavailable: "+error.message;}
 }
+/// <summary>
+/// Red Zone sound is ON by default (operator request 2026-12-03, after a missed EXECUTION READY); turning it off is
+/// remembered in this browser. Browsers keep audio locked until the page gets a click or key press, so the button says
+/// so until then. Called at page load, on audio state changes and by the toggle.
+/// </summary>
+function syncRedZoneSoundButton(){
+ const button=$("toggleRedZoneSound");if(!button)return;
+ const locked=redZoneSoundEnabled&&redZoneAudioContext?.state!=="running";
+ button.textContent=!redZoneSoundEnabled?"Enable sound alerts":locked?"Sound alerts: ON (click page to unlock)":"Sound alerts: ON";
+ button.setAttribute("aria-pressed",String(redZoneSoundEnabled));
+}
+/// <summary>Creates the audio context and asks the browser to start it. Called at page load, on the first click or key press, and by the toggle.</summary>
+function unlockRedZoneAudio(){
+ const AudioContextType=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContextType||!redZoneSoundEnabled)return Promise.resolve();
+ if(!redZoneAudioContext)redZoneAudioContext=new AudioContextType();
+ redZoneAudioContext.onstatechange=syncRedZoneSoundButton;
+ return redZoneAudioContext.state==="running"?Promise.resolve():redZoneAudioContext.resume().then(syncRedZoneSoundButton);
+}
+["pointerdown","keydown"].forEach(type=>document.addEventListener(type,event=>{
+ // The sound button handles its own click, so unlocking there never turns the sound off.
+ if(event.target?.id!=="toggleRedZoneSound")void unlockRedZoneAudio();
+},true));
 $("toggleRedZoneSound")?.addEventListener("click",async()=>{
- redZoneSoundEnabled=!redZoneSoundEnabled;
- const button=$("toggleRedZoneSound");
- if(button){button.textContent=redZoneSoundEnabled?"Sound alerts: ON":"Enable sound alerts";button.setAttribute("aria-pressed",String(redZoneSoundEnabled));}
- if(redZoneSoundEnabled){
-  const AudioContextType=window.AudioContext||window.webkitAudioContext;
-  if(AudioContextType){redZoneAudioContext=redZoneAudioContext||new AudioContextType();if(redZoneAudioContext.state==="suspended")await redZoneAudioContext.resume();playRedZoneAlert();}
-  else{redZoneSoundEnabled=false;if(button){button.textContent="Sound unavailable";button.setAttribute("aria-pressed","false");}}
+ const AudioContextType=window.AudioContext||window.webkitAudioContext;
+ if(!AudioContextType){redZoneSoundEnabled=false;const button=$("toggleRedZoneSound");if(button){button.textContent="Sound unavailable";button.setAttribute("aria-pressed","false");}return;}
+ const locked=redZoneSoundEnabled&&redZoneAudioContext?.state!=="running";
+ if(!locked){
+  redZoneSoundEnabled=!redZoneSoundEnabled;
+  try{localStorage.setItem("mcc.redZoneSound.v1",redZoneSoundEnabled?"on":"off");}catch{}
  }
+ syncRedZoneSoundButton();
+ if(redZoneSoundEnabled){await unlockRedZoneAudio();syncRedZoneSoundButton();playRedZoneAlert();}
 });
+void unlockRedZoneAudio();
+syncRedZoneSoundButton();
 async function updateRedZoneCardAssessment(symbol,statusNode,scoreNode,extensionNode,freshnessNode,participationNode,reasonNode,gateNode,chartNode){
  if($("mode")?.value!=="overnight")void ensureMinuteBarSubscription(symbol);
  try{
