@@ -524,6 +524,12 @@
             <details id="autoScanLeaders" class="auto-scan-leaders" hidden><summary id="autoScanLeadersSummary">Morning leaders</summary><p class="muted small">Stocks 2.a flagged in the opening drive (09:30–10:30 ET; 07:30–08:30 AZ in standard time), top 20 by their highest % move from today's open. MCC keeps scanning them all day. From 10:30 ET (08:30 AZ) each shows its <b>1m distance from VWAP in ATR</b>, the same measure as the EXECUTION READY entry block (2.00). <b>BACK IN RANGE</b> = above VWAP and under 2.00. Display only: not READY, not a buy signal; confirm on the Red Zone and TOS 1M. Plan: docs/Engineering/Intraday-Phase-Plan-20261201.md.</p><div id="autoScanLeadersTable" class="auto-scan-table-wrap"></div></details>
             <div id="autoScanTable" class="auto-scan-table-wrap"></div>
             <p id="autoScanComparison" class="muted small" role="status">Side-by-side with TOS (optional): import your TOS watchlist in 2.b during the session to record a comparison. Target: 5 sessions.</p>
+            <details id="readyWatch" class="premarket-gaps" open><summary>READY watcher (no Dashboard needed)</summary>
+                <p class="muted small">While MCC runs, it checks the 2.a flagged symbols about once a minute and, on a new EXECUTION READY, beeps and says the ticker on this computer. It is decision support, not an order; check Thinkorswim.</p>
+                <button id="readyWatchTest" type="button">Test alert sound</button>
+                <p id="readyWatchStatus" class="muted small" role="status">Loading…</p>
+                <div id="readyWatchBody" class="auto-scan-table-wrap"></div>
+            </details>
             <details id="premarketGaps" class="premarket-gaps"><summary>Pre-market gap watch (optional, detection only)</summary>
                 <p class="muted small">Symbols 20% or more above or below the prior close, with the newest headline. Not a signal, not READY, not a trade instruction. IEX shows few pre-market trades, so confirm in Thinkorswim. Excluded symbols are skipped. While this box is open it refreshes every 2 minutes.</p>
                 <button id="premarketGapCheck" type="button">Check gaps now</button>

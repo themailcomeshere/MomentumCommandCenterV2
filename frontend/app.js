@@ -4240,3 +4240,33 @@ async function loadPremarketGapLatest(){
 $("premarketGapCheck")?.addEventListener("click",()=>void loadPremarketGaps(false));
 void loadPremarketGapLatest();
 setInterval(()=>{if(!document.hidden)void loadPremarketGapLatest();},60000);
+/// <summary>
+/// Shows the server-side READY watcher (GET /api/market-data/ready-watch): its status and today's EXECUTION READY alerts
+/// with AZ times. The sound comes from MCC on this computer, not from this page. Called at load and every 30 seconds.
+/// </summary>
+async function loadReadyWatch(){
+ const status=$("readyWatchStatus"),body=$("readyWatchBody");if(!status||!body)return;
+ try{
+  const response=await fetch("/api/market-data/ready-watch",{cache:"no-store",headers:{Accept:"application/json"}});
+  if(!response.ok){status.textContent="This MCC version has no READY watcher. Restart MCC.";return;}
+  const data=await response.json();
+  const az=v=>new Date(v).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"});
+  status.textContent=data.status+(data.lastCycleUtc?" Last check "+az(data.lastCycleUtc)+" AZ.":"")+(data.soundEnabled?"":" Sound is off in configuration.")+(data.soundStatus&&data.soundStatus!=="played"?" "+data.soundStatus:"")+(data.watched&&data.watched.length?" Watching: "+data.watched.join(", ")+".":"");
+  body.replaceChildren();
+  const alerts=(data.todayAlerts||[]).slice().reverse();
+  if(!alerts.length){body.append(readyEl("p","muted small","No EXECUTION READY from the watcher today."));return;}
+  const table=document.createElement("table");table.className="premarket-gap-table";
+  const head=document.createElement("thead"),hr=document.createElement("tr");["Time (AZ)","Symbol","1m close","Quality","Chase tags"].forEach(t=>hr.append(readyEl("th",null,t)));head.append(hr);table.append(head);
+  const tbody=document.createElement("tbody");
+  alerts.forEach(a=>{const tr=document.createElement("tr");tr.append(readyEl("td",null,az(a.alertedAtUtc)),readyEl("td",null,a.symbol),readyEl("td",null,typeof a.lastClose==="number"?a.lastClose.toFixed(2):"Data not found in sources"),readyEl("td",null,a.quality||""),readyEl("td",null,(a.chaseReasons||[]).join(", ")));tbody.append(tr);});
+  table.append(tbody);body.append(table);
+ }catch(error){status.textContent="READY watcher unavailable: "+error.message;}
+}
+$("readyWatchTest")?.addEventListener("click",async()=>{
+ const status=$("readyWatchStatus"),button=$("readyWatchTest");button.disabled=true;if(status)status.textContent="Playing the test alert…";
+ try{const response=await fetch("/api/market-data/ready-watch/test",{method:"POST"});const data=await response.json();if(status)status.textContent=data.result==="played"?"Test alert played. If you heard nothing, check the Windows volume and output device.":data.result;}
+ catch(error){if(status)status.textContent="Test failed: "+error.message;}
+ finally{button.disabled=false;}
+});
+void loadReadyWatch();
+setInterval(()=>{if(!document.hidden)void loadReadyWatch();},30000);
