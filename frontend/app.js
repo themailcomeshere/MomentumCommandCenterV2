@@ -4157,8 +4157,19 @@ async function loadPremarketGaps(auto=false){
   const extra=(Array.isArray(scannerData.imported)?scannerData.imported:[]).map(x=>String(x.symbol||"").trim().toUpperCase()).filter(x=>/^[A-Z0-9.-]{1,8}$/.test(x)).slice(0,150);
   const response=await fetch("/api/market-data/premarket-gaps?thresholdPct=20"+(extra.length?"&symbols="+encodeURIComponent(extra.join(",")):""),{cache:"no-store",headers:{Accept:"application/json"}});
   const data=await response.json();if(!response.ok)throw new Error(data.error||data.detail||data.title||("HTTP "+response.status));
+  renderPremarketGaps(data,"");
+ }catch(error){status.textContent="Gap watch unavailable: "+error.message;}
+ finally{if(button)button.disabled=false;}
+}
+/// <summary>
+/// Draws a gap result (live check or the server worker's latest) into the Pre-market gap watch box. prefix is shown before
+/// the status line. Called by loadPremarketGaps and loadPremarketGapLatest.
+/// </summary>
+function renderPremarketGaps(data,prefix){
+ const status=$("premarketGapStatus"),body=$("premarketGapBody");if(!status||!body)return;
+ {
   const failed=(data.sources||[]).filter(x=>!x.ok).map(x=>x.source+" "+(x.httpStatus||"")).join("; ");
-  status.textContent=data.rows.length+" symbol(s) at least "+data.thresholdPct+"% from the prior close · session "+data.session+" · "+data.symbolsChecked+" checked · "+new Date(data.asOfUtc).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})+" AZ"+(failed?" · source problem: "+failed:"")+". "+(data.notes||[]).join(" ");
+  status.textContent=prefix+data.rows.length+" symbol(s) at least "+data.thresholdPct+"% from the prior close · session "+data.session+" · "+data.symbolsChecked+" checked · "+new Date(data.asOfUtc).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})+" AZ"+(failed?" · source problem: "+failed:"")+". "+(data.notes||[]).join(" ");
   body.replaceChildren();
   if(!data.rows.length){body.append(readyEl("p","muted small","None found. IEX shows few pre-market trades, so a quiet list does not mean nothing is gapping."));return;}
   const table=document.createElement("table");table.className="premarket-gap-table";
@@ -4174,8 +4185,27 @@ async function loadPremarketGaps(auto=false){
    tbody.append(tr);
   });
   table.append(tbody);body.append(table);
- }catch(error){status.textContent="Gap watch unavailable: "+error.message;}
- finally{if(button)button.disabled=false;}
+ }
+}
+/// <summary>
+/// Shows what the server's automatic gap worker found (GET /api/market-data/premarket-gaps/latest; no Alpaca call from the
+/// browser): the worker state, the latest list, and today's first sightings with their times. Detection only. Called at page
+/// load and every 60 seconds. When symbols were logged today the box title says how many.
+/// </summary>
+async function loadPremarketGapLatest(){
+ const status=$("premarketGapStatus"),summary=document.querySelector("#premarketGaps > summary");if(!status)return;
+ try{
+  const response=await fetch("/api/market-data/premarket-gaps/latest",{cache:"no-store",headers:{Accept:"application/json"}});
+  if(!response.ok)return;
+  const data=await response.json();
+  const seen=data.todayFirstSightings||[];
+  if(summary)summary.textContent="Pre-market gap watch (automatic, detection only)"+(seen.length?" · "+seen.length+" logged today":"");
+  const sighted=seen.length?" Logged today (first seen, AZ): "+seen.map(s=>s.symbol+" "+(s.gapPct>=0?"+":"")+Number(s.gapPct).toFixed(1)+"% at "+new Date(s.firstSeenUtc).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})).join("; ")+".":"";
+  if(data.result)renderPremarketGaps(data.result,"Automatic check: ");
+  else status.textContent="Automatic check: no result yet. "+(data.workerStatus||"");
+  status.textContent+=" Worker: "+(data.workerStatus||(data.workerEnabled?"starting":"disabled"))+sighted+" Log file: "+data.logPath;
+ }catch(error){/* the manual button still works */}
 }
 $("premarketGapCheck")?.addEventListener("click",()=>void loadPremarketGaps(false));
-setInterval(()=>{const d=$("premarketGaps");if(d&&d.open&&!document.hidden)void loadPremarketGaps(true);},120000);
+void loadPremarketGapLatest();
+setInterval(()=>{if(!document.hidden)void loadPremarketGapLatest();},60000);

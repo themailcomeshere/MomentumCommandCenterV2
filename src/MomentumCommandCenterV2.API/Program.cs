@@ -81,6 +81,9 @@ builder.Services.AddSingleton(sp => new PremarketGapWatchService(
     sp.GetRequiredService<AlpacaAutoScanClient>(),
     sp.GetRequiredService<AlpacaCatalystAssessmentClient>(),
     sp.GetRequiredService<MomentumCommandCenterV2.API.Watchlists.ExclusionWatchlistStore>()));
+// Automatic pre-market gap check (operator request 2026-12-02): runs without the Dashboard, logs each new gap symbol once a day.
+builder.Services.AddSingleton<PremarketGapStore>();
+builder.Services.AddHostedService<PremarketGapWorker>();
 // TOS alert email bridge (2026-11-30): scan D alert emails add symbols to 2.a. Off unless MarketData:TosAlertEmail is set
 // up; the password lives in user secrets only.
 builder.Services.AddSingleton(sp => TosAlertEmailOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
@@ -1645,6 +1648,17 @@ app.MapGet("/api/research/similar-nights", (
 .WithName("GetSimilarPastNights")
 .WithSummary("Research: what happened on past nights that looked like this one (history, not a forecast)")
 .WithDescription("GET ?winRatePct=70&avg20=0.7&avg5=1.06&prevPct=0.4. Matches nights in the newest History export by previous-overnight-move band and READY history-gate state. Returns count, win rate, mean, median and an approximate 95% range with a small-sample warning. Never READY, a quote or a trade instruction.");
+
+app.MapGet("/api/market-data/premarket-gaps/latest", (PremarketGapStore store) => Results.Ok(store.GetLatest(DateTimeOffset.UtcNow)))
+.WithName("GetPremarketGapsLatest")
+.WithSummary("Newest automatic pre-market gap check and today's first sightings (no Alpaca call; detection only)");
+
+app.MapGet("/api/market-data/premarket-gaps/log", (string? date, PremarketGapStore store) =>
+    date is not null && !DateOnly.TryParseExact(date, "yyyy-MM-dd", out _)
+        ? Results.BadRequest(new { error = "date must be YYYY-MM-DD." })
+        : Results.Ok(store.GetLog(date)))
+.WithName("GetPremarketGapsLog")
+.WithSummary("Every logged first sighting of a gap symbol, optionally for one Eastern date (research data, not signals)");
 
 app.MapGet("/api/market-data/premarket-gaps", async (
     decimal? thresholdPct, string? symbols, PremarketGapWatchService service, CancellationToken ct) =>

@@ -111,6 +111,41 @@ public sealed class SimilarNightsAndGapWatchTests
         Assert.Equal(expected, PremarketGapRules.SessionLabel(DateTimeOffset.Parse(utc)));
     }
 
+    /// <summary>The automatic worker runs weekdays only, 04:00-09:30 ET.</summary>
+    [Theory]
+    [InlineData("2026-12-02T09:00:00Z", true)]   // Wednesday 04:00 ET
+    [InlineData("2026-12-02T14:29:00Z", true)]   // 09:29 ET
+    [InlineData("2026-12-02T14:30:00Z", false)]  // 09:30 ET: regular session
+    [InlineData("2026-12-02T08:59:00Z", false)]  // 03:59 ET
+    [InlineData("2026-12-05T12:00:00Z", false)]  // Saturday
+    [InlineData("2026-12-06T12:00:00Z", false)]  // Sunday
+    public void Worker_InWindow_WeekdaysPreMarketOnly(string utc, bool expected) =>
+        Assert.Equal(expected, PremarketGapWorker.InWindow(DateTimeOffset.Parse(utc)));
+
+    /// <summary>The store logs each symbol once per Eastern date, keeps the latest result, and ignores damaged lines.</summary>
+    [Fact]
+    public void Store_LogsFirstSightingOncePerDate()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "mcc-gap-test-" + Guid.NewGuid().ToString("N") + ".jsonl");
+        try
+        {
+            var store = new PremarketGapStore(path);
+            var t1 = DateTimeOffset.Parse("2026-12-02T12:00:00Z");
+            PremarketGapResult Result(DateTimeOffset at, params string[] symbols) => new(at, "PRE_MARKET", 20m, 10,
+                symbols.Select(s => new PremarketGapRow(s, 25m, 12.5m, at, 10m, "sip_delayed_daily", "Headline " + s, at, null, "note")).ToList(),
+                new List<AutoScanSourceStatus>(), new List<string>());
+            Assert.Equal(2, store.Record(Result(t1, "AAA", "BBB")).Count);
+            Assert.Single(store.Record(Result(t1.AddMinutes(5), "AAA", "CCC")));
+            File.AppendAllText(path, "not json" + Environment.NewLine);
+            Assert.Empty(store.Record(Result(t1.AddMinutes(10), "AAA")));
+            Assert.Equal(3, store.GetLatest(t1.AddMinutes(11)).TodayFirstSightings.Count);
+            Assert.Single(store.Record(Result(t1.AddDays(1), "AAA")));      // next date logs AAA again
+            Assert.Equal(4, store.GetLog(null).Count);
+            Assert.Equal(3, store.GetLog("2026-12-02").Count);
+        }
+        finally { File.Delete(path); }
+    }
+
     /// <summary>The gap needs a trade from today at or after 04:00 ET, positive prices, and a move at or above the threshold.</summary>
     [Fact]
     public void GapPct_RequiresTodayTradeAndThreshold()
