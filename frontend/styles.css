@@ -4623,3 +4623,7 @@ body.boring-overnight-mode .intraday-optional-tag{display:none}
 .premarket-gap-table .gap-up { color: var(--green); font-weight: 600; }
 .premarket-gap-table .gap-down { color: var(--red); font-weight: 600; }
 .ready-similar { margin: 4px 0; }
+/* Newest server READY watcher alert, above the Red Zone cards (2026-12-04): green fill with dark text while fresh. */
+.ready-watch-line { margin: 8px 0; padding: 8px 12px; border: 2px solid var(--line); border-radius: 8px; color: var(--muted); font-weight: 600; }
+.ready-watch-line.is-fresh { background: var(--green); border-color: var(--green); color: #06210f; font-weight: 800; font-size: 1.1rem; }
+body.boring-overnight-mode .ready-watch-line { display: none; }

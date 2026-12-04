@@ -4261,16 +4261,38 @@ async function loadPremarketGapLatest(){
 $("premarketGapCheck")?.addEventListener("click",()=>void loadPremarketGaps(false));
 void loadPremarketGapLatest();
 setInterval(()=>{if(!document.hidden)void loadPremarketGapLatest();},60000);
+// A watcher alert stays highlighted for about as long as a READY lasts (two 1m bars). Alerts from one watcher pass are
+// seconds apart, so those within READY_WATCH_GROUP_MS of the newest are named together.
+const READY_WATCH_FRESH_MS=120000,READY_WATCH_GROUP_MS=45000;
+/// <summary>
+/// The line above the Red Zone cards (2026-12-04, operator request): the newest server watcher alert, so a spoken
+/// "Execution ready" can be matched to its ticker without opening 2.a. Bold green for 2 minutes, then grey. It states
+/// when the alert fired, never that the stock is still READY. Called by loadReadyWatch.
+/// </summary>
+function renderReadyWatchLine(alerts,problem){
+ const line=$("readyWatchLine");if(!line)return;
+ const show=(text,fresh)=>{line.textContent=text;line.classList.toggle("is-fresh",fresh);};
+ if(problem){show("READY watcher: "+problem,false);return;}
+ if(!alerts.length){show("READY watcher: no alert today.",false);return;}
+ const times=alerts.map(a=>Date.parse(a.alertedAtUtc)),newest=Math.max(...times),age=Date.now()-newest;
+ const symbols=[...new Set(alerts.filter((a,i)=>newest-times[i]<=READY_WATCH_GROUP_MS).map(a=>a.symbol))].join(", ");
+ const at=new Date(newest).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"});
+ const ago=age<60000?"under 1 min ago":Math.floor(age/60000)+" min ago";
+ if(age<=READY_WATCH_FRESH_MS)show("READY WATCHER: "+symbols+" · EXECUTION READY alert at "+at+" AZ · "+ago+" · Check Thinkorswim; it may already be over.",true);
+ else show("Last READY watcher alert: "+symbols+" · "+at+" AZ · "+ago+" · No new alert since.",false);
+}
 /// <summary>
 /// Shows the server-side READY watcher (GET /api/market-data/ready-watch): its status and today's EXECUTION READY alerts
-/// with AZ times. The sound comes from MCC on this computer, not from this page. Called at load and every 30 seconds.
+/// with AZ times, plus the line above the Red Zone cards. The sound comes from MCC on this computer, not from this page.
+/// Called at load, every 10 seconds, and when the page becomes visible again.
 /// </summary>
 async function loadReadyWatch(){
  const status=$("readyWatchStatus"),body=$("readyWatchBody");if(!status||!body)return;
  try{
   const response=await fetch("/api/market-data/ready-watch",{cache:"no-store",headers:{Accept:"application/json"}});
-  if(!response.ok){status.textContent="This MCC version has no READY watcher. Restart MCC.";return;}
+  if(!response.ok){status.textContent="This MCC version has no READY watcher. Restart MCC.";renderReadyWatchLine([],"not in this MCC version. Restart MCC.");return;}
   const data=await response.json();
+  renderReadyWatchLine(data.todayAlerts||[],data.enabled===false?"off in configuration.":null);
   const az=v=>new Date(v).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"});
   status.textContent=data.status+(data.lastCycleUtc?" Last check "+az(data.lastCycleUtc)+" AZ.":"")+(data.soundEnabled?"":" Sound is off in configuration.")+(data.soundStatus&&data.soundStatus!=="played"?" "+data.soundStatus:"")+(data.watched&&data.watched.length?" Watching: "+data.watched.join(", ")+".":"");
   body.replaceChildren();
@@ -4281,7 +4303,7 @@ async function loadReadyWatch(){
   const tbody=document.createElement("tbody");
   alerts.forEach(a=>{const tr=document.createElement("tr");tr.append(readyEl("td",null,az(a.alertedAtUtc)),readyEl("td",null,a.symbol),readyEl("td",null,typeof a.lastClose==="number"?a.lastClose.toFixed(2):"Data not found in sources"),readyEl("td",null,a.quality||""),readyEl("td",null,(a.chaseReasons||[]).join(", ")));tbody.append(tr);});
   table.append(tbody);body.append(table);
- }catch(error){status.textContent="READY watcher unavailable: "+error.message;}
+ }catch(error){status.textContent="READY watcher unavailable: "+error.message;renderReadyWatchLine([],"unavailable. Is MCC running?");}
 }
 $("readyWatchTest")?.addEventListener("click",async()=>{
  const status=$("readyWatchStatus"),button=$("readyWatchTest");button.disabled=true;if(status)status.textContent="Playing the test alert…";
@@ -4290,4 +4312,5 @@ $("readyWatchTest")?.addEventListener("click",async()=>{
  finally{button.disabled=false;}
 });
 void loadReadyWatch();
-setInterval(()=>{if(!document.hidden)void loadReadyWatch();},30000);
+setInterval(()=>{if(!document.hidden)void loadReadyWatch();},10000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)void loadReadyWatch();});
