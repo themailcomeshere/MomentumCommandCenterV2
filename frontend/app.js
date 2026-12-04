@@ -4305,6 +4305,43 @@ async function loadReadyWatch(){
   table.append(tbody);body.append(table);
  }catch(error){status.textContent="READY watcher unavailable: "+error.message;renderReadyWatchLine([],"unavailable. Is MCC running?");}
 }
+/// <summary>
+/// Fills the 2.a After-alert prices section (GET /api/market-data/ready-watch/outcomes): a per-horizon summary and one
+/// row per alert. A missing value shows its reason, never a number. Called when the section opens and by its button.
+/// </summary>
+async function loadReadyOutcomes(){
+ const status=$("readyOutcomesStatus"),body=$("readyOutcomesBody"),button=$("readyOutcomesRefresh");if(!status||!body)return;
+ status.textContent="Measuring finished sessions…";if(button)button.disabled=true;
+ try{
+  const response=await fetch("/api/market-data/ready-watch/outcomes",{cache:"no-store",headers:{Accept:"application/json"}});
+  if(!response.ok){status.textContent="This MCC version has no after-alert report. Restart MCC.";return;}
+  const data=await response.json();
+  const pct=v=>typeof v==="number"?(v>0?"+":"")+v.toFixed(2)+"%":"";
+  const tone=v=>typeof v!=="number"||v===0?null:v>0?"gap-up":"gap-down";
+  const table=(titles,rows)=>{
+   const node=document.createElement("table");node.className="premarket-gap-table";
+   const head=document.createElement("thead"),hr=document.createElement("tr");titles.forEach(t=>hr.append(readyEl("th",null,t)));head.append(hr);
+   const tbody=document.createElement("tbody");
+   rows.forEach(cells=>{const tr=document.createElement("tr");cells.forEach(([text,cls])=>tr.append(readyEl("td",cls||null,text)));tbody.append(tr);});
+   node.append(head,tbody);return node;
+  };
+  const waiting=[...(data.pending||[]),...(data.errors||[])];
+  status.textContent=(data.outcomes.length?data.summaryScope+": "+data.summaryAlerts+" alert(s).":"No measured alerts yet.")+(waiting.length?" "+waiting.join(" "):"");
+  body.replaceChildren();
+  if(!data.outcomes.length)return;
+  body.append(table(["After","Alerts with a price","Median change","Above the alert price"],
+   data.summary.map(s=>[[s.label],[String(s.count)],[s.count?pct(s.medianPct):"Data not found in sources",tone(s.medianPct)],[s.count?s.above+" of "+s.count:""]])));
+  const when=v=>new Date(v).toLocaleString("en-US",{timeZone:"America/Phoenix",month:"2-digit",day:"2-digit",hour:"numeric",minute:"2-digit"});
+  const labels=data.summary.map(s=>s.label);
+  body.append(table(["Alert (AZ)","Symbol","Alert price",...labels,"High, 60 min","Low, 60 min","Bars"],
+   data.outcomes.map(o=>[[when(o.alertedAtUtc)],[o.symbol],[typeof o.referenceClose==="number"?o.referenceClose.toFixed(2):"Data not found in sources"],
+    ...labels.map(label=>{const h=o.horizons.find(x=>x.label===label);return h&&typeof h.changePct==="number"?[pct(h.changePct),tone(h.changePct)]:[h?.missing||"no value","muted"];}),
+    [pct(o.highPct),tone(o.highPct)],[pct(o.lowPct),tone(o.lowPct)],[o.barsPresent+" of "+o.barsPossible]])));
+ }catch(error){status.textContent="After-alert report unavailable: "+error.message;}
+ finally{if(button)button.disabled=false;}
+}
+$("readyOutcomes")?.addEventListener("toggle",event=>{if(event.target.open)void loadReadyOutcomes();});
+$("readyOutcomesRefresh")?.addEventListener("click",()=>void loadReadyOutcomes());
 $("readyWatchTest")?.addEventListener("click",async()=>{
  const status=$("readyWatchStatus"),button=$("readyWatchTest");button.disabled=true;if(status)status.textContent="Playing the test alert…";
  try{const response=await fetch("/api/market-data/ready-watch/test",{method:"POST"});const data=await response.json();if(status)status.textContent=data.result==="played"?"Test alert played. If you heard nothing, check the Windows volume and output device.":data.result;}

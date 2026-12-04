@@ -196,19 +196,29 @@ public sealed class ReadyWatchStore(string? path = null)
         }
     }
 
-    /// <summary>PURPOSE: Current state and the alerts for one Eastern date. WHEN CALLED: By the API route.</summary>
-    public ReadyWatchSnapshot Snapshot(DateTimeOffset nowUtc)
+    /// <summary>PURPOSE: Every logged alert, oldest first; a damaged line is skipped. WHEN CALLED: By the after-alert report.</summary>
+    public IReadOnlyList<ReadyWatchAlert> ReadAll()
     {
-        var today = AutoMomentumScanRules.EasternDate(nowUtc).ToString("yyyy-MM-dd");
         lock (_lock)
         {
             var alerts = new List<ReadyWatchAlert>();
             if (File.Exists(_path))
                 foreach (var line in File.ReadLines(_path))
                 {
-                    try { var a = JsonSerializer.Deserialize<ReadyWatchAlert>(line, JsonOptions); if (a is not null && a.SessionDate == today) alerts.Add(a); }
+                    try { var a = JsonSerializer.Deserialize<ReadyWatchAlert>(line, JsonOptions); if (a is not null) alerts.Add(a); }
                     catch (JsonException) { /* a damaged line is skipped, never repaired */ }
                 }
+            return alerts;
+        }
+    }
+
+    /// <summary>PURPOSE: Current state and the alerts for one Eastern date. WHEN CALLED: By the API route.</summary>
+    public ReadyWatchSnapshot Snapshot(DateTimeOffset nowUtc)
+    {
+        var today = AutoMomentumScanRules.EasternDate(nowUtc).ToString("yyyy-MM-dd");
+        lock (_lock)
+        {
+            var alerts = ReadAll().Where(a => a.SessionDate == today).ToList();
             return new ReadyWatchSnapshot(_enabled, _sound, _status, _lastCycle, _watched, _notWatched, _errors, _soundStatus, alerts, _path);
         }
     }

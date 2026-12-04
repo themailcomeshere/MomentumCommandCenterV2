@@ -88,6 +88,14 @@ builder.Services.AddHostedService<PremarketGapWorker>();
 builder.Services.AddSingleton<ReadyWatchStore>();
 builder.Services.AddSingleton<IReadyAlertSink, WindowsReadyAlertSink>();
 builder.Services.AddHostedService<ReadyWatchWorker>();
+// After-alert price report for the intraday observe-only review (operator "Yes, build it" 2026-12-04). IEX history only.
+builder.Services.AddSingleton<ReadyOutcomeStore>();
+builder.Services.AddSingleton(sp =>
+{
+    var alpaca = sp.GetRequiredService<AlpacaMarketDataAdapter>();
+    return new ReadyOutcomeService(sp.GetRequiredService<ReadyWatchStore>(), sp.GetRequiredService<ReadyOutcomeStore>(),
+        (symbol, from, to, ct) => alpaca.GetBarsAsync(symbol, TimeSpan.FromMinutes(1), from, to, ct));
+});
 // TOS alert email bridge (2026-11-30): scan D alert emails add symbols to 2.a. Off unless MarketData:TosAlertEmail is set
 // up; the password lives in user secrets only.
 builder.Services.AddSingleton(sp => TosAlertEmailOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
@@ -1663,6 +1671,11 @@ app.MapGet("/api/research/similar-nights", (
 app.MapGet("/api/market-data/ready-watch", (ReadyWatchStore store) => Results.Ok(store.Snapshot(DateTimeOffset.UtcNow)))
 .WithName("GetReadyWatch")
 .WithSummary("Server-side READY watcher: what it is watching and today's EXECUTION READY alerts (decision support only)");
+
+app.MapGet("/api/market-data/ready-watch/outcomes", async (ReadyOutcomeService service, CancellationToken ct) =>
+    Results.Ok(await service.GetReportAsync(DateTimeOffset.UtcNow, ct)))
+.WithName("GetReadyWatchOutcomes")
+.WithSummary("Research: what the price did after each READY watcher alert (history, not a trade result)");
 
 app.MapPost("/api/market-data/ready-watch/test", async (ReadyWatchStore store, IReadyAlertSink sink, CancellationToken ct) =>
 {
