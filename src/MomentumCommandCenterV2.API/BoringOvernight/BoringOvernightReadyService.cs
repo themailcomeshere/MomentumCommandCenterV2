@@ -12,7 +12,8 @@ namespace MomentumCommandCenterV2.API.BoringOvernight;
 /// delayed-SIP capture per symbol per completed session. Logs evaluations made inside the buy window to the shadow log.
 /// Settings: BoringOvernight:ReadySignalMode (shadow | live; default shadow) and BoringOvernight:ReadyTargetQuantilePct
 /// (default 50). Never submits an order.
-/// WHEN CALLED: POST /api/boring-overnight/ready/evaluate and GET /api/boring-overnight/ready/shadow-log.
+/// WHEN CALLED: POST /api/boring-overnight/ready/evaluate, GET /api/boring-overnight/ready/shadow-log and the automatic
+/// outcome check.
 /// </summary>
 public sealed class BoringOvernightReadyService(
     IConfiguration configuration,
@@ -30,6 +31,9 @@ public sealed class BoringOvernightReadyService(
 {
     // One delayed-SIP sell-window capture per symbol per latest completed sell session (process-wide).
     private static readonly ConcurrentDictionary<string, DateOnly> CapturedThrough = new(StringComparer.OrdinalIgnoreCase);
+
+    // The Dashboard and the automatic outcome check must not capture the same history at the same time.
+    private static readonly SemaphoreSlim OutcomeGate = new(1, 1);
 
     /// <summary>Requested signal mode from configuration.</summary>
     public string RequestedMode =>
@@ -139,20 +143,25 @@ public sealed class BoringOvernightReadyService(
         var signalledSymbols = entries.Where(e => e.Status == "READY").Select(e => e.Symbol.ToUpperInvariant()).Distinct().ToArray();
         var windows = new Dictionary<(string, DateOnly), BoringOvernightSellWindowAudit>();
         var errors = new List<string>();
-        foreach (var symbol in signalledSymbols)
+        await OutcomeGate.WaitAsync(ct);
+        try
         {
-            try
+            foreach (var symbol in signalledSymbols)
             {
-                await EnsureSellWindowHistoryAsync(symbol, nowUtc, ct);
-                var history = await new BoringOvernightSellWindowHistoryService(barStore)
-                    .GetHistoryAsync(symbol, "Alpaca", "sip", nowUtc - AlpacaDailyMarketDataClient.SipDelay, ct);
-                foreach (var window in history.Windows) windows[(symbol, window.SellSessionDate)] = window;
-            }
-            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or ArgumentException or TaskCanceledException)
-            {
-                errors.Add($"{symbol}: {ex.Message}");
+                try
+                {
+                    await EnsureSellWindowHistoryAsync(symbol, nowUtc, ct);
+                    var history = await new BoringOvernightSellWindowHistoryService(barStore)
+                        .GetHistoryAsync(symbol, "Alpaca", "sip", nowUtc - AlpacaDailyMarketDataClient.SipDelay, ct);
+                    foreach (var window in history.Windows) windows[(symbol, window.SellSessionDate)] = window;
+                }
+                catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or ArgumentException or TaskCanceledException)
+                {
+                    errors.Add($"{symbol}: {ex.Message}");
+                }
             }
         }
+        finally { OutcomeGate.Release(); }
 
         var rows = ReadyShadowSummary.Build(entries, windows, nowUtc);
         var resolved = rows.Where(r => r.Outcome is "TOUCHED" or "NOT_TOUCHED").ToArray();

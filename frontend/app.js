@@ -3390,7 +3390,9 @@ $("overnightReadyAuto")?.addEventListener("change",event=>{
  },120000);
 });
 {const box=$("overnightReadyAuto");if(box){let on=true;try{const v=localStorage.getItem(READY_AUTO_KEY);if(v!==null)on=v==="true";}catch{}box.checked=on;if(on)box.dispatchEvent(new Event("change"));}}
-$("overnightReadyShadowRefresh")?.addEventListener("click",async()=>{
+/// MODULE: READY shadow log
+/// PURPOSE: Shows the shadow log table, and the automatic Day 2 outcome check on the section title so no click is needed.
+async function loadReadyShadowLog(){
  const body=$("overnightReadyShadowBody");if(!body)return;
  body.textContent="Loading shadow log (may fetch Day 2 SIP history)…";
  try{
@@ -3406,7 +3408,26 @@ $("overnightReadyShadowRefresh")?.addEventListener("click",async()=>{
   if((data.errors||[]).length)body.append(readyEl("p","notice","Errors: "+data.errors.join(" | ")));
   body.append(readyEl("p","muted small",data.note));
  }catch(error){body.textContent="Shadow log failed: "+error.message;}
-});
+}
+$("overnightReadyShadowRefresh")?.addEventListener("click",()=>void loadReadyShadowLog());
+$("overnightReadyShadow")?.addEventListener("toggle",event=>{if(event.target.open)void loadReadyShadowLog();});
+let readyOutcomeCheckedAt=null;
+async function loadReadyOutcomeCheck(){
+ const title=$("overnightReadyShadowTitle");if(!title)return;
+ try{
+  const response=await fetch("/api/boring-overnight/ready/outcome-check",{cache:"no-store",headers:{Accept:"application/json"}});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const data=await response.json();
+  const counts=data.checkedAtUtc?" · "+data.loggedSessions+"/"+data.minimumSessions+" sessions · limit touched "+data.touched+" of "+data.resolved+" · "+data.pending+" pending · checked "+readyAz(data.checkedAtUtc):"";
+  const note=data.status==="Checked automatically."?"":" · "+data.status;
+  title.textContent="Shadow log and Day 2 outcomes"+counts+note;
+  const changed=readyOutcomeCheckedAt!==null&&readyOutcomeCheckedAt!==data.checkedAtUtc;
+  readyOutcomeCheckedAt=data.checkedAtUtc||"";
+  if(changed&&$("overnightReadyShadow")?.open)void loadReadyShadowLog();
+ }catch{title.textContent="Shadow log and Day 2 outcomes · automatic check status unavailable (restart MCC?)";}
+}
+void loadReadyOutcomeCheck();
+setInterval(()=>{if(!document.hidden)void loadReadyOutcomeCheck();},60000);
 
 /// MODULE: MCC automatic scan (2026-11-16, Intraday step 2.a)
 /// PURPOSE: Shows the server-side automatic scan (operator TOS scans 1, 2A, 2B, Momentum Pivot, D on free Alpaca data),

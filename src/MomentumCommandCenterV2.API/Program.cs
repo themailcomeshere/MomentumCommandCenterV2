@@ -140,6 +140,8 @@ builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernig
 builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.ReadyShadowLogStore());
 builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.OperatorBlockLogStore());
 builder.Services.AddTransient<MomentumCommandCenterV2.API.BoringOvernight.BoringOvernightReadyService>();
+builder.Services.AddSingleton<MomentumCommandCenterV2.API.BoringOvernight.ReadyOutcomeCheckStore>();
+builder.Services.AddHostedService<MomentumCommandCenterV2.API.BoringOvernight.ReadyOutcomeCheckWorker>();
 builder.Services.AddSingleton<MorningBriefSnapshotStore>();
 // Earnings calendar (operator request 2026-11-17): public Nasdaq calendar, only the date is sent. Nasdaq rejects
 // requests without a browser-like User-Agent.
@@ -1639,6 +1641,11 @@ app.MapGet("/api/boring-overnight/ready/shadow-log", async (
     CancellationToken ct) => Results.Ok(await readyService.GetShadowSummaryAsync(DateTimeOffset.UtcNow, ct)))
 .WithName("GetBoringOvernightReadyShadowLog")
 .WithSummary("READY shadow log with Day 2 outcomes");
+
+app.MapGet("/api/boring-overnight/ready/outcome-check", (
+    MomentumCommandCenterV2.API.BoringOvernight.ReadyOutcomeCheckStore store) => Results.Ok(store.Current))
+.WithName("GetBoringOvernightReadyOutcomeCheck")
+.WithSummary("What the automatic Day 2 outcome check last did");
 
 app.MapGet("/api/research/similar-nights", (
     double winRatePct, double avg20, double avg5, double? prevPct,
