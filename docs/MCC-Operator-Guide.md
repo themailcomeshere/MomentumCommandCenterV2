@@ -6,7 +6,7 @@
 
 **Golden rules:**
 - MCC never places orders. You act in Schwab/Thinkorswim.
-- READY is decision support, and it stays **shadow** (logged, no sound) until you've reviewed 10 sessions.
+- READY is decision support. **BORING OVERNIGHT** READY stays **shadow** (logged, no sound) until you've reviewed 10 sessions. For INTRADAY MOMENTUM see the **draft** observe-only rule in section A.
 - **Thin stocks in the final hour (2026-12-02):** BORING OVERNIGHT READY needs fresh **Daily** data only. A stock with no recent IEX 1M/5M bar (thin trading) used to show **DATA?**; it now shows a "thin IEX" note. A fresh 1M SELL still blocks. Catalyst sign-off and a trade in the last 2 minutes for the sell limit are still required.
 - **Qualification-blocked stocks leave the Top 4 (2026-12-02), BORING OVERNIGHT:** once a READY check shows a stock's QUALIFICATION gate BLOCKED or WATCH (for example "overnight move 3%+, too hot", or "Price is not above the 20-day SMA"), it leaves the Boring Top 4, the next-highest takes its place and a note says so. It returns on the first re-check that no longer shows it BLOCKED. Saved in this browser only.
 - **Similar past nights (2026-12-02), BORING OVERNIGHT step 4:** each READY card has a research line under the History line: how past nights with the same previous-overnight-move band and the same history-gate state turned out (nights, win rate, mean with a 95% range, median, all-night baseline). It is history, not a forecast; in the 2026-12-02 data it sits close to the all-night average. It needs a History export on disk.
@@ -155,6 +155,17 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
 - MCC's live data is IEX, a partial feed, so volume figures differ from TOS.
 
 ---
+
+### Intraday observe-only period (DRAFT 2026-12-04, not in effect until you approve it)
+
+1. **No buying** from an INTRADAY MOMENTUM **EXECUTION READY**, whether it comes from a Red Zone card, the READY watcher, or the Signal log.
+2. **Length:** at least 10 sessions, counted from 2026-12-07. 2026-12-04 does not count because the opening-hold rule changed during that session.
+3. **A session counts** when MCC ran with the READY watcher on from 07:30 to 14:00 AZ (standard time).
+4. **Rule changes restart the count:** any change to what makes EXECUTION READY starts again at session 1. Display and sound changes do not.
+5. **Optional each session:** compare one alert with the Thinkorswim 1-minute chart and tell Claude whether they matched.
+6. **Review before it ends:** number of alerts, matches and mismatches with Thinkorswim, and what the price did after each alert. MCC has no automatic after-alert report yet.
+7. **It ends only when you say so.** Ten sessions alone do not end it, and no pass mark is set in advance.
+8. **Not covered:** exits and positions you already hold. This is a written rule; MCC does not enforce it, and sounds stay on.
 
 ## B. BORING OVERNIGHT (buy 13:00–14:00 AZ; late window to 15:00 AZ is observe-only; sell next day)
 
