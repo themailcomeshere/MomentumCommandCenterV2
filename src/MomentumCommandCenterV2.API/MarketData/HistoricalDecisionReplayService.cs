@@ -120,7 +120,7 @@ public sealed class HistoricalDecisionReplayService(IMarketBarObservationStore s
             coveragePresent, coveragePossible, executionWindow);
         // Opening entry hold (2026-11-21): the caller passes the minutes so a replay can compare the hold on and off.
         var result = new V2SignalEngine(new V2Config(OpeningEntryHoldMinutes: openingHoldMinutes)).Evaluate(snapshot, hasPosition);
-        var hold = OpeningEntryHold.Evaluate(asOfUtc, openingHoldMinutes);
+        var hold = OpeningEntryHold.ForEntry(one.Timestamp, asOfUtc, openingHoldMinutes);
         return new
         {
             symbol = normalizedSymbol,

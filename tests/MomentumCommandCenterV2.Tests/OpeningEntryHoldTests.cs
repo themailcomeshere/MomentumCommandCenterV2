@@ -161,6 +161,23 @@ public sealed class OpeningEntryHoldTests
     }
 
     /// <summary>
+    /// PURPOSE: The 07:44 AZ bar evaluated at 07:45 stays held (as in Thinkorswim); the 07:45 bar is released; a pre-open
+    /// bar evaluated just after the open is still held.
+    /// WHEN CALLED: By xUnit.
+    /// </summary>
+    [Fact]
+    public void HoldFollowsTheOneMinuteBarStartAndTheClock()
+    {
+        CommandCenterSnapshot At(int barMinute, int clockSeconds) =>
+            EntrySnapshot(StandardOpen.AddMinutes(barMinute)) with { Timestamp = StandardOpen.AddSeconds(clockSeconds) };
+
+        Assert.Equal(SignalState.PrepareBuy, Engine(15).Evaluate(At(14, 15 * 60 + 28), false).State);
+        Assert.Equal(SignalState.Buy, Engine(15).Evaluate(At(15, 16 * 60 + 17), false).State);
+        Assert.Equal(SignalState.PrepareBuy, Engine(15).Evaluate(At(-1, 30), false).State);
+        Assert.Equal(SignalState.Buy, Engine(0).Evaluate(At(14, 15 * 60 + 28), false).State);
+    }
+
+    /// <summary>
     /// PURPOSE: The settings store starts from the configured default, persists the operator's value across instances,
     /// refuses out-of-range values and ignores a corrupt file.
     /// WHEN CALLED: By xUnit.

@@ -33,7 +33,7 @@ public static class OpeningEntryHold
     public const int MaxMinutes = 120;
 
     /// <summary>Rules version shown wherever the hold is reported.</summary>
-    public const string RulesVersion = "MCC-OPENING-HOLD-1";
+    public const string RulesVersion = "MCC-OPENING-HOLD-2";
 
     private static readonly TimeSpan RegularOpenEastern = new(9, 30, 0);
     private static readonly TimeZoneInfo Eastern = ResolveEastern();
@@ -62,6 +62,19 @@ public static class OpeningEntryHold
         var remaining = active ? (int)Math.Ceiling((releaseUtc - timestamp).TotalMinutes) : 0;
         return new OpeningEntryHoldStatus(minutes, minutes > 0, active, openUtc, releaseUtc, remaining,
             DateOnly.FromDateTime(eastern.DateTime));
+    }
+
+    /// <summary>
+    /// PURPOSE: The hold for a fresh entry. Like the Thinkorswim study, a 1M bar that STARTS inside the hold stays held
+    /// after the clock passes the release time (MCC-OPENING-HOLD-2, operator "Yes, fix it" 2026-12-04: the 07:44 AZ bar
+    /// read EXECUTION READY at 07:45). The clock is still checked, so a pre-open bar evaluated just after the open is
+    /// held too.
+    /// WHEN CALLED: By <see cref="V2SignalEngine.Evaluate"/> and the historical replay.
+    /// </summary>
+    public static OpeningEntryHoldStatus ForEntry(DateTimeOffset oneMinuteBarStart, DateTimeOffset evaluatedAt, int minutes)
+    {
+        var byBar = Evaluate(oneMinuteBarStart, minutes);
+        return byBar.Active ? byBar : Evaluate(evaluatedAt, minutes);
     }
 
     /// <summary>

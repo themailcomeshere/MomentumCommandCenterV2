@@ -450,14 +450,14 @@ public sealed class V2SignalEngine
         // entry is withheld (PREPARE TO BUY) with an OPENING HOLD reason. The underlying conditions are kept in the
         // evaluation context (OpeningHoldWithheld = true) so held entries can be studied later. Exits never wait.
         if (freshBuy && _config.OpeningEntryHoldMinutes > 0 &&
-            OpeningEntryHold.Evaluate(snapshot.Timestamp, _config.OpeningEntryHoldMinutes) is { Active: true } hold)
+            OpeningEntryHold.ForEntry(snapshot.OneMinute.Timestamp, snapshot.Timestamp, _config.OpeningEntryHoldMinutes) is { Active: true } hold)
         {
             return Decision(
                 SignalState.PrepareBuy,
                 MomentumAction.PREPARE_BUY,
                 score,
                 BuildReason(
-                    $"OPENING HOLD: entry conditions met inside the first {hold.Minutes} min after the 09:30 ET open; EXECUTION READY withheld until {OpeningEntryHold.FormatEasternAndArizona(hold.ReleaseUtc)}.",
+                    $"OPENING HOLD: entry conditions met in the first {hold.Minutes} min after the 09:30 ET open; EXECUTION READY withheld until {OpeningEntryHold.FormatEasternAndArizona(hold.ReleaseUtc)}, and then needs a 1M bar that starts at or after that time.",
                     reasons),
                 true,
                 false,
