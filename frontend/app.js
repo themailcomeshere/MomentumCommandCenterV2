@@ -4282,6 +4282,25 @@ function renderReadyWatchLine(alerts,problem){
  else show("Last READY watcher alert: "+symbols+" · "+at+" AZ · "+ago+" · No new alert since.",false);
 }
 /// <summary>
+/// The amber line above the READY watcher line (2026-12-07, operator request): the newest HOT · EXTENDED alert, a stock
+/// where every READY condition passed except the extension block and the Hot score is high. It is NOT an EXECUTION READY
+/// and the decision is the operator's. Bold amber for 2 minutes, then grey; hidden when there is none today.
+/// Called by loadReadyWatch.
+/// </summary>
+function renderHotExtendedLine(alerts){
+ const line=$("hotExtendedLine");if(!line)return;
+ if(!alerts.length){line.hidden=true;line.textContent="";line.classList.remove("is-fresh");return;}
+ const times=alerts.map(a=>Date.parse(a.alertedAtUtc)),newest=Math.max(...times),age=Date.now()-newest;
+ const recent=alerts.filter((a,i)=>newest-times[i]<=READY_WATCH_GROUP_MS);
+ const names=[...new Map(recent.map(a=>[a.symbol,a])).values()].map(a=>a.symbol+" (Hot "+a.hotScore+", "+Number(a.extensionAtr).toFixed(1)+" ATR above VWAP)").join(", ");
+ const at=new Date(newest).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"});
+ const ago=age<60000?"under 1 min ago":Math.floor(age/60000)+" min ago";
+ const fresh=age<=READY_WATCH_FRESH_MS;
+ line.hidden=false;line.classList.toggle("is-fresh",fresh);
+ line.textContent=fresh?"HOT · EXTENDED (not READY): "+names+" · alert at "+at+" AZ · "+ago+" · Your call; check Thinkorswim."
+  :"Last HOT · EXTENDED alert (not READY): "+names+" · "+at+" AZ · "+ago+".";
+}
+/// <summary>
 /// Shows the server-side READY watcher (GET /api/market-data/ready-watch): its status and today's EXECUTION READY alerts
 /// with AZ times, plus the line above the Red Zone cards. The sound comes from MCC on this computer, not from this page.
 /// Called at load, every 10 seconds, and when the page becomes visible again.
@@ -4290,9 +4309,23 @@ async function loadReadyWatch(){
  const status=$("readyWatchStatus"),body=$("readyWatchBody");if(!status||!body)return;
  try{
   const response=await fetch("/api/market-data/ready-watch",{cache:"no-store",headers:{Accept:"application/json"}});
-  if(!response.ok){status.textContent="This MCC version has no READY watcher. Restart MCC.";renderReadyWatchLine([],"not in this MCC version. Restart MCC.");return;}
+  if(!response.ok){status.textContent="This MCC version has no READY watcher. Restart MCC.";renderReadyWatchLine([],"not in this MCC version. Restart MCC.");renderHotExtendedLine([]);return;}
   const data=await response.json();
   renderReadyWatchLine(data.todayAlerts||[],data.enabled===false?"off in configuration.":null);
+  renderHotExtendedLine(data.todayHotExtended||[]);
+  const hotBody=$("hotExtendedBody");
+  if(hotBody){
+   hotBody.replaceChildren();
+   const hot=(data.todayHotExtended||[]).slice().reverse(),azTime=v=>new Date(v).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"});
+   if(!hot.length)hotBody.append(readyEl("p","muted small",data.hotExtendedMinHot?"No HOT · EXTENDED alert today (Hot "+data.hotExtendedMinHot+"+).":"HOT · EXTENDED alerts are off in configuration."));
+   else{
+    const t=document.createElement("table");t.className="premarket-gap-table";
+    const h=document.createElement("thead"),r=document.createElement("tr");["Time (AZ)","Symbol","1m close","Hot score","ATR above VWAP"].forEach(x=>r.append(readyEl("th",null,x)));h.append(r);t.append(h);
+    const tb=document.createElement("tbody");
+    hot.forEach(a=>{const tr=document.createElement("tr");tr.append(readyEl("td",null,azTime(a.alertedAtUtc)),readyEl("td","winner-symbol",a.symbol),readyEl("td",null,typeof a.lastClose==="number"?a.lastClose.toFixed(2):"Data not found in sources"),readyEl("td",null,String(a.hotScore)),readyEl("td",null,Number(a.extensionAtr).toFixed(1)));tb.append(tr);});
+    t.append(tb);hotBody.append(t);
+   }
+  }
   const az=v=>new Date(v).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"});
   status.textContent=data.status+(data.lastCycleUtc?" Last check "+az(data.lastCycleUtc)+" AZ.":"")+(data.soundEnabled?"":" Sound is off in configuration.")+(data.soundStatus&&data.soundStatus!=="played"?" "+data.soundStatus:"")+(data.watched&&data.watched.length?" Watching: "+data.watched.join(", ")+".":"");
   body.replaceChildren();
@@ -4303,7 +4336,7 @@ async function loadReadyWatch(){
   const tbody=document.createElement("tbody");
   alerts.forEach(a=>{const tr=document.createElement("tr");tr.append(readyEl("td",null,az(a.alertedAtUtc)),readyEl("td",null,a.symbol),readyEl("td",null,typeof a.lastClose==="number"?a.lastClose.toFixed(2):"Data not found in sources"),readyEl("td",null,a.quality||""),readyEl("td",null,(a.chaseReasons||[]).join(", ")));tbody.append(tr);});
   table.append(tbody);body.append(table);
- }catch(error){status.textContent="READY watcher unavailable: "+error.message;renderReadyWatchLine([],"unavailable. Is MCC running?");}
+ }catch(error){status.textContent="READY watcher unavailable: "+error.message;renderReadyWatchLine([],"unavailable. Is MCC running?");renderHotExtendedLine([]);}
 }
 /// <summary>
 /// Fills the 2.a After-alert prices section (GET /api/market-data/ready-watch/outcomes): a per-horizon summary and one
@@ -4329,12 +4362,14 @@ async function loadReadyOutcomes(){
   status.textContent=(data.outcomes.length?data.summaryScope+": "+data.summaryAlerts+" alert(s).":"No measured alerts yet.")+(waiting.length?" "+waiting.join(" "):"");
   body.replaceChildren();
   if(!data.outcomes.length)return;
-  body.append(table(["After","Alerts with a price","Median change","Above the alert price"],
-   data.summary.map(s=>[[s.label],[String(s.count)],[s.count?pct(s.medianPct):"Data not found in sources",tone(s.medianPct)],[s.count?s.above+" of "+s.count:""]])));
+  const summaryRows=list=>list.map(s=>[[s.label],[String(s.count)],[s.count?pct(s.medianPct):"Data not found in sources",tone(s.medianPct)],[s.count?s.above+" of "+s.count:""]]);
+  const summaryHead=["After","Alerts with a price","Median change","Above the alert price"];
+  body.append(readyEl("p","muted small","EXECUTION READY alerts"),table(summaryHead,summaryRows(data.summary)));
+  if(data.hotExtendedAlerts)body.append(readyEl("p","muted small","HOT · EXTENDED alerts ("+data.hotExtendedAlerts+", not READY)"),table(summaryHead,summaryRows(data.hotExtendedSummary||[])));
   const when=v=>new Date(v).toLocaleString("en-US",{timeZone:"America/Phoenix",month:"2-digit",day:"2-digit",hour:"numeric",minute:"2-digit"});
   const labels=data.summary.map(s=>s.label);
-  body.append(table(["Alert (AZ)","Symbol","Alert price",...labels,"High, 60 min","Low, 60 min","Bars"],
-   data.outcomes.map(o=>[[when(o.alertedAtUtc)],[o.symbol],[typeof o.referenceClose==="number"?o.referenceClose.toFixed(2):"Data not found in sources"],
+  body.append(table(["Alert (AZ)","Type","Symbol","Alert price",...labels,"High, 60 min","Low, 60 min","Bars"],
+   data.outcomes.map(o=>[[when(o.alertedAtUtc)],[o.kind==="HOT_EXTENDED"?"HOT · EXT":"READY",o.kind==="HOT_EXTENDED"?"winner-ext":"winner-ready"],[o.symbol],[typeof o.referenceClose==="number"?o.referenceClose.toFixed(2):"Data not found in sources"],
     ...labels.map(label=>{const h=o.horizons.find(x=>x.label===label);return h&&typeof h.changePct==="number"?[pct(h.changePct),tone(h.changePct)]:[h?.missing||"no value","muted"];}),
     [pct(o.highPct),tone(o.highPct)],[pct(o.lowPct),tone(o.lowPct)],[o.barsPresent+" of "+o.barsPossible]])));
  }catch(error){status.textContent="After-alert report unavailable: "+error.message;}
@@ -4354,7 +4389,7 @@ async function loadDayWinners(){
   const data=await response.json();
   const at=v=>v?new Date(v).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"}):"";
   const pct=v=>typeof v==="number"?(v>0?"+":"")+v.toFixed(1)+"%":"";
-  const verdictClass=v=>v==="READY alert"?"winner-ready":v==="Extended, READY withheld"?"winner-ext":"winner-miss";
+  const verdictClass=v=>v==="READY alert"?"winner-ready":v==="Hot-extended alert"?"winner-hotext":v==="Extended, READY withheld"?"winner-ext":"winner-miss";
   body.replaceChildren();
   if(!data.snapshots){status.textContent=data.date+": no top-gainers snapshots saved for this date (Data not found in sources).";return;}
   const counts=data.verdictCounts.filter(c=>c.value>0).map(c=>c.value+" "+c.key.toLowerCase()).join(" · ");

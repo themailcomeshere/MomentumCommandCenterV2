@@ -529,6 +529,8 @@
                 <button id="readyWatchTest" type="button">Test alert sound</button>
                 <p id="readyWatchStatus" class="muted small" role="status">Loading…</p>
                 <div id="readyWatchBody" class="auto-scan-table-wrap"></div>
+                <p class="muted small"><strong>HOT · EXTENDED alerts today (not READY).</strong> Every READY condition passed except the 2.00 ATR extension block, and the 2.a Hot score was at the watcher's setting (70 or higher unless changed). Awareness only: the decision is yours, so check Thinkorswim.</p>
+                <div id="hotExtendedBody" class="auto-scan-table-wrap"></div>
             </details>
             <details id="readyOutcomes" class="premarket-gaps"><summary>After-alert prices (observe-only review)</summary>
                 <p class="muted small">What the price did after each READY watcher alert, measured from the first whole minute after the alert against the last 1-minute close at the alert. A day is measured 15 minutes after its close. IEX bars only; a missing minute stays blank. History, not a trade result: no fills or costs.</p>
@@ -600,6 +602,7 @@
                 <p id="opportunityPoolRankingStatus" class="muted small" role="status">Opportunity Quality pool ranking is diagnostic. It assesses the top 50 imported scanner-score candidates; missing/stale evidence remains DATA?.</p>
                 <details id="opportunityPoolRankingDetails" class="pool-ranking-details" hidden><summary id="opportunityPoolRankingSummary">4.1 Quality ranking</summary><div id="opportunityPoolRanking" class="catalyst-review-queue"></div></details>
                 <div id="redZoneStateLegend" class="redzone-state-legend" aria-label="Red Zone state colours, matching the Thinkorswim 1M/5M study labels"><span class="legend-title">States (TOS colours):</span><span class="state-chip state-tone-wait">WAIT</span><span class="state-chip state-tone-prepare">PREPARE TO BUY</span><span class="state-chip state-tone-ready">EXECUTION READY</span><span class="state-chip state-tone-runner">RUNNER</span><span class="state-chip state-tone-waning">RUNNER WANING · PREPARE TO SELL</span><span class="state-chip state-tone-sell">SELL · GET OUT</span><span class="state-chip state-tone-data">DATA? (no live state)</span><span class="legend-note">Sell-side states appear only on cards you mark <strong>HOLDING</strong>.</span></div>
+                <p id="hotExtendedLine" class="ready-watch-line hot-extended-line" hidden></p>
                 <p id="readyWatchLine" class="ready-watch-line">READY watcher: loading…</p>
                 <div id="redZoneGrid" class="redzone-grid"><article class="redzone-empty" id="mcc-static-0078-article">No candidate rows available.</article></div>
                 <p id="redZoneStateLog" class="redzone-state-log muted small" role="log" aria-live="polite">State changes: none yet this session.</p>

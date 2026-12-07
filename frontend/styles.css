@@ -4626,9 +4626,11 @@ body.boring-overnight-mode .intraday-optional-tag{display:none}
 /* Newest server READY watcher alert, above the Red Zone cards (2026-12-04): green fill with dark text while fresh. */
 .ready-watch-line { margin: 8px 0; padding: 8px 12px; border: 2px solid var(--line); border-radius: 8px; color: var(--muted); font-weight: 600; }
 .ready-watch-line.is-fresh { background: var(--green); border-color: var(--green); color: #06210f; font-weight: 800; font-size: 1.1rem; }
+.ready-watch-line.hot-extended-line.is-fresh { background: #ffb454; border-color: #ffb454; color: #2b1700; }
 body.boring-overnight-mode .ready-watch-line { display: none; }
 /* End of Day: Day's Winners verdicts (2026-12-07) */
 .premarket-gap-table .winner-symbol { font-weight: 700; }
 .premarket-gap-table .winner-ready { color: var(--green); font-weight: 800; }
 .premarket-gap-table .winner-ext { color: var(--yellow); font-weight: 700; }
+.premarket-gap-table .winner-hotext { color: #ffb454; font-weight: 800; }
 .premarket-gap-table .winner-miss { color: var(--red); font-weight: 600; }

@@ -19,7 +19,7 @@ public sealed record AlertHorizon(string Label, double? Close, double? ChangePct
 /// </summary>
 public sealed record AlertOutcome(string SessionDate, DateTimeOffset AlertedAtUtc, string Symbol, double? ReferenceClose,
     DateTimeOffset MeasuredFromUtc, IReadOnlyList<AlertHorizon> Horizons, double? HighPct, double? LowPct,
-    int BarsPresent, int BarsPossible, string? Feed);
+    int BarsPresent, int BarsPossible, string? Feed, string? Kind = null);
 
 /// <summary>
 /// TYPE: AlertHorizonSummary
@@ -36,7 +36,8 @@ public sealed record AlertHorizonSummary(string Label, int Count, double? Median
 /// </summary>
 public sealed record ReadyOutcomeReport(string ObserveOnlyStart, string SummaryScope, int SummaryAlerts,
     IReadOnlyList<AlertHorizonSummary> Summary, IReadOnlyList<AlertOutcome> Outcomes, IReadOnlyList<string> Pending,
-    IReadOnlyList<string> Errors, string LogPath);
+    IReadOnlyList<string> Errors, string LogPath, int HotExtendedAlerts = 0,
+    IReadOnlyList<AlertHorizonSummary>? HotExtendedSummary = null);
 
 /// <summary>
 /// TYPE: ReadyOutcomeRules
@@ -92,7 +93,7 @@ public static class ReadyOutcomeRules
     /// after MeasureFrom. High and low cover the first 60 minutes, cut at the session close.
     /// WHEN CALLED: Once per alert after its session ended.
     /// </summary>
-    public static AlertOutcome Measure(ReadyWatchAlert alert, IReadOnlyList<MarketBar> bars, DateTimeOffset sessionCloseUtc)
+    public static AlertOutcome Measure(ReadyWatchAlert alert, IReadOnlyList<MarketBar> bars, DateTimeOffset sessionCloseUtc, string? kind = null)
     {
         var from = MeasureFrom(alert.AlertedAtUtc);
         var reference = alert.LastClose is > 0 ? alert.LastClose : null;
@@ -116,7 +117,7 @@ public static class ReadyOutcomeRules
         return new AlertOutcome(alert.SessionDate, alert.AlertedAtUtc, alert.Symbol, reference, from, horizons,
             window.Count == 0 ? null : Change(window.Max(b => b.High)),
             window.Count == 0 ? null : Change(window.Min(b => b.Low)),
-            window.Count, Math.Max(0, (int)(end - from).TotalMinutes), bars.Count > 0 ? bars[0].Feed : null);
+            window.Count, Math.Max(0, (int)(end - from).TotalMinutes), bars.Count > 0 ? bars[0].Feed : null, kind);
     }
 
     /// <summary>
@@ -183,7 +184,13 @@ public sealed class ReadyOutcomeService(ReadyWatchStore alerts, ReadyOutcomeStor
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    private static string Key(string symbol, DateTimeOffset alertedAtUtc) => symbol + "|" + alertedAtUtc.UtcTicks;
+    /// <summary>Kind of an alert that is not READY (operator request 2026-12-07).</summary>
+    public const string HotExtendedKind = "HOT_EXTENDED";
+
+    private static string Key(string? kind, string symbol, DateTimeOffset alertedAtUtc) => (kind ?? "READY") + "|" + symbol + "|" + alertedAtUtc.UtcTicks;
+
+    private static (ReadyWatchAlert Alert, string? Kind) Hot(HotExtendedAlert a) =>
+        (new ReadyWatchAlert(a.SessionDate, a.AlertedAtUtc, a.Symbol, a.LastClose, a.BarUtc, a.ExtensionAtr, "HotExtended", a.Reason, []), HotExtendedKind);
 
     /// <summary>PURPOSE: Captures what is due and returns the report. WHEN CALLED: Per request; calls do not overlap.</summary>
     public async Task<ReadyOutcomeReport> GetReportAsync(DateTimeOffset nowUtc, CancellationToken ct)
@@ -191,13 +198,13 @@ public sealed class ReadyOutcomeService(ReadyWatchStore alerts, ReadyOutcomeStor
         await _gate.WaitAsync(ct);
         try
         {
-            var all = alerts.ReadAll();
-            var saved = store.ReadAll().GroupBy(o => Key(o.Symbol, o.AlertedAtUtc)).ToDictionary(g => g.Key, g => g.First());
+            var all = alerts.ReadAll().Select(a => (Alert: a, Kind: (string?)null)).Concat(alerts.ReadAllHotExtended().Select(Hot)).ToList();
+            var saved = store.ReadAll().GroupBy(o => Key(o.Kind, o.Symbol, o.AlertedAtUtc)).ToDictionary(g => g.Key, g => g.First());
             var pending = new List<string>();
             var errors = new List<string>();
 
-            foreach (var day in all.Where(a => !saved.ContainsKey(Key(a.Symbol, a.AlertedAtUtc)))
-                         .GroupBy(a => a.SessionDate).OrderBy(g => g.Key))
+            foreach (var day in all.Where(a => !saved.ContainsKey(Key(a.Kind, a.Alert.Symbol, a.Alert.AlertedAtUtc)))
+                         .GroupBy(a => a.Alert.SessionDate).OrderBy(g => g.Key))
             {
                 var close = ReadyOutcomeRules.SessionCloseUtc(day.Key);
                 if (close is null) { errors.Add($"{day.Key}: not a trading session; {day.Count()} alert(s) not measured."); continue; }
@@ -208,20 +215,20 @@ public sealed class ReadyOutcomeService(ReadyWatchStore alerts, ReadyOutcomeStor
                             TimeZoneInfo.FindSystemTimeZoneById("America/Phoenix")).ToString("HH:mm") + " AZ.");
                     continue;
                 }
-                foreach (var group in day.GroupBy(a => a.Symbol))
+                foreach (var group in day.GroupBy(a => a.Alert.Symbol))
                 {
                     try
                     {
                         // The request starts before the first alert, so an empty answer means the request failed.
-                        var start = group.Min(a => a.AlertedAtUtc).AddMinutes(-30);
+                        var start = group.Min(a => a.Alert.AlertedAtUtc).AddMinutes(-30);
                         var bars = (await fetchOneMinute(group.Key, start, close.Value, ct))
                             .Where(b => b.Timestamp < close.Value).OrderBy(b => b.Timestamp).ToList();
                         if (bars.Count == 0) { errors.Add($"{day.Key} {group.Key}: no bars returned; will retry."); continue; }
-                        foreach (var alert in group)
+                        foreach (var (alert, kind) in group)
                         {
-                            var outcome = ReadyOutcomeRules.Measure(alert, bars, close.Value);
+                            var outcome = ReadyOutcomeRules.Measure(alert, bars, close.Value, kind);
                             store.Append(outcome);
-                            saved[Key(outcome.Symbol, outcome.AlertedAtUtc)] = outcome;
+                            saved[Key(kind, outcome.Symbol, outcome.AlertedAtUtc)] = outcome;
                         }
                     }
                     catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or JsonException && !ct.IsCancellationRequested)
@@ -232,13 +239,18 @@ public sealed class ReadyOutcomeService(ReadyWatchStore alerts, ReadyOutcomeStor
             }
 
             var outcomes = saved.Values.OrderByDescending(o => o.AlertedAtUtc).ToList();
-            var observed = outcomes.Where(o => string.CompareOrdinal(o.SessionDate, ReadyOutcomeRules.ObserveOnlyStart) >= 0).ToList();
+            var hotAll = outcomes.Where(o => o.Kind == HotExtendedKind).ToList();
+            var hotObserved = hotAll.Where(o => string.CompareOrdinal(o.SessionDate, ReadyOutcomeRules.ObserveOnlyStart) >= 0).ToList();
+            var readyOnly = outcomes.Where(o => o.Kind != HotExtendedKind).ToList();
+            var observed = readyOnly.Where(o => string.CompareOrdinal(o.SessionDate, ReadyOutcomeRules.ObserveOnlyStart) >= 0).ToList();
             var scope = observed.Count > 0
                 ? $"Observe-only period (from {ReadyOutcomeRules.ObserveOnlyStart})"
                 : $"Before the observe-only period (does not count; it starts {ReadyOutcomeRules.ObserveOnlyStart})";
-            var summarized = observed.Count > 0 ? observed : outcomes;
+            var summarized = observed.Count > 0 ? observed : readyOnly;
+            var hotSummarized = hotObserved.Count > 0 ? hotObserved : hotAll;
             return new ReadyOutcomeReport(ReadyOutcomeRules.ObserveOnlyStart, scope, summarized.Count,
-                ReadyOutcomeRules.Summarize(summarized), outcomes, pending, errors, store.FilePath);
+                ReadyOutcomeRules.Summarize(summarized), outcomes, pending, errors, store.FilePath,
+                hotSummarized.Count, ReadyOutcomeRules.Summarize(hotSummarized));
         }
         finally { _gate.Release(); }
     }

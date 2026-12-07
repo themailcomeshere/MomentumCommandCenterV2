@@ -14,8 +14,9 @@ public sealed record GainerSighting(string Symbol, DateTimeOffset At, double Per
 
 /// <summary>
 /// TYPE: DayWinnerRow
-/// PURPOSE: One of the day's winners and what MCC did with it. Verdict is the furthest MCC got: READY alert, Extended
-/// (READY withheld), Assessed (never READY), Flagged (not assessed), Scanned (not flagged), or Not scanned.
+/// PURPOSE: One of the day's winners and what MCC did with it. Verdict is the furthest MCC got: READY alert, Hot-extended
+/// alert (HOT · EXTENDED, not READY), Extended (READY withheld), Assessed (never READY), Flagged (not assessed), Scanned
+/// (not flagged), or Not scanned.
 /// ReadyToPeakPct compares an IEX READY price with a consolidated peak price, so it is approximate.
 /// WHEN CALLED: Part of <see cref="DayWinnersReport"/>.
 /// </summary>
@@ -23,7 +24,7 @@ public sealed record DayWinnerRow(string Symbol, double PeakPct, DateTimeOffset 
     double LastSeenPct, DateTimeOffset LastSeenAtUtc, DateTimeOffset FirstListedUtc, DateTimeOffset? ScannedAtUtc,
     DateTimeOffset? FlaggedAtUtc, string? FlaggedTags, int? HotPeak, IReadOnlyList<string> StatesSeen,
     DateTimeOffset? ReadyAtUtc, double? ReadyPrice, double? ReadyToPeakPct, DateTimeOffset? ExtendedAtUtc,
-    double? ExtendedPeakAtr, string Verdict);
+    double? ExtendedPeakAtr, string Verdict, DateTimeOffset? HotExtendedAtUtc = null);
 
 /// <summary>
 /// TYPE: DayWinnersReport
@@ -46,7 +47,7 @@ public static partial class DayWinnersRules
     /// <summary>Verdicts from best to worst; the order is also the order of the summary.</summary>
     public static readonly IReadOnlyList<string> Verdicts =
     [
-        "READY alert", "Extended, READY withheld", "Assessed, never READY", "Flagged, not assessed", "Scanned, not flagged", "Not scanned"
+        "READY alert", "Hot-extended alert", "Extended, READY withheld", "Assessed, never READY", "Flagged, not assessed", "Scanned, not flagged", "Not scanned"
     ];
 
     [GeneratedRegex(@"^[A-Z]{4,}[WRU]$|\.(WS|WT|W|U|R|RT)$")]
@@ -71,7 +72,7 @@ public static partial class DayWinnersRules
     /// </summary>
     public static DayWinnersReport Build(DateOnly date, IReadOnlyList<GainerSighting> sightings,
         IReadOnlyList<AutoScanLogEntry> scans, IReadOnlyList<LiveSignalLogEntry> signals,
-        IReadOnlyList<ReadyWatchAlert> alerts, int top, bool provisional)
+        IReadOnlyList<ReadyWatchAlert> alerts, int top, bool provisional, IReadOnlyList<HotExtendedAlert>? hotExtended = null)
     {
         var bySymbol = sightings.GroupBy(s => s.Symbol, StringComparer.OrdinalIgnoreCase).ToList();
         var notRanked = bySymbol.Where(g => IsNonCommon(g.Key)).Select(g => g.Key.ToUpperInvariant()).OrderBy(s => s, StringComparer.Ordinal).ToList();
@@ -97,6 +98,9 @@ public static partial class DayWinnersRules
         var alertsBySymbol = alerts.GroupBy(a => a.Symbol, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.OrderBy(a => a.AlertedAtUtc).First(), StringComparer.OrdinalIgnoreCase);
 
+        var hotBySymbol = (hotExtended ?? []).GroupBy(a => a.Symbol, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.Min(a => a.AlertedAtUtc), StringComparer.OrdinalIgnoreCase);
+
         var rows = new List<DayWinnerRow>();
         foreach (var (symbol, peak, last, first) in ranked)
         {
@@ -119,13 +123,14 @@ public static partial class DayWinnersRules
                 extendedPeak = Math.Max(extendedPeak ?? 0, atr);
             }
 
-            var verdict = readyAt is not null ? Verdicts[0] : extendedAt is not null ? Verdicts[1] : entries.Count > 0 ? Verdicts[2]
-                : flagged.ContainsKey(symbol) ? Verdicts[3] : scanned.ContainsKey(symbol) ? Verdicts[4] : Verdicts[5];
+            DateTimeOffset? hotExtendedAt = hotBySymbol.TryGetValue(symbol, out var hx) ? hx : null;
+            var verdict = readyAt is not null ? Verdicts[0] : hotExtendedAt is not null ? Verdicts[1] : extendedAt is not null ? Verdicts[2]
+                : entries.Count > 0 ? Verdicts[3] : flagged.ContainsKey(symbol) ? Verdicts[4] : scanned.ContainsKey(symbol) ? Verdicts[5] : Verdicts[6];
             rows.Add(new DayWinnerRow(symbol, peak.PercentChange, peak.At, peak.Price, last.PercentChange, last.At, first,
                 scanned.TryGetValue(symbol, out var s1) ? s1 : null,
                 flagged.TryGetValue(symbol, out var f) ? f.At : null, flagged.TryGetValue(symbol, out var f2) ? f2.Tags : null,
                 hot.TryGetValue(symbol, out var h) ? h : null, states, readyAt, readyPrice,
-                readyPrice is > 0 ? (peak.Price - readyPrice.Value) / readyPrice.Value * 100.0 : null, extendedAt, extendedPeak, verdict));
+                readyPrice is > 0 ? (peak.Price - readyPrice.Value) / readyPrice.Value * 100.0 : null, extendedAt, extendedPeak, verdict, hotExtendedAt));
         }
 
         var counts = Verdicts.Select(v => new KeyValuePair<string, int>(v, rows.Count(r => r.Verdict == v))).ToList();
@@ -204,7 +209,8 @@ public sealed class DayWinnersService(string discoveryPath, Func<CancellationTok
                 return cached.Report;
             var sightings = await Task.Run(() => DayWinnersReader.ReadGainers(discoveryPath, date), ct);
             var report = DayWinnersRules.Build(date, sightings, await readScans(ct), await signals.ReadAsync(date, null, ct),
-                watcher.ReadAll().Where(a => a.SessionDate == date.ToString("yyyy-MM-dd")).ToList(), top, provisional);
+                watcher.ReadAll().Where(a => a.SessionDate == date.ToString("yyyy-MM-dd")).ToList(), top, provisional,
+                watcher.ReadAllHotExtended().Where(a => a.SessionDate == date.ToString("yyyy-MM-dd")).ToList());
             _cache[(date, top)] = (nowUtc, report);
             return report;
         }

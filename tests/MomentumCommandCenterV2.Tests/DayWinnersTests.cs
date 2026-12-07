@@ -89,6 +89,24 @@ public sealed class DayWinnersTests
         Assert.Equal(9.75, report.Winners.Single(w => w.Symbol == "EXT").ExtendedPeakAtr);
         Assert.Equal(88, report.Winners.Single(w => w.Symbol == "RDY").HotPeak);
         Assert.Equal(6, report.VerdictCounts.Sum(c => c.Value));
+        Assert.Equal(7, report.VerdictCounts.Count);
+    }
+
+    /// <summary>PURPOSE: A HOT · EXTENDED alert is its own tier, below READY. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void HotExtendedAlertIsItsOwnTierBelowReady()
+    {
+        var hot = new HotExtendedAlert("2026-12-04", At("15:20:00"), "AAA", 10.0, At("15:19:00"), 6.5, 82, null);
+        var ready = new ReadyWatchAlert("2026-12-04", At("15:30:00"), "BBB", 10.0, null, null, null, null, []);
+        var sightings = new[] { Seen("AAA", "16:00:00", 100), Seen("BBB", "16:00:00", 90), Seen("CCC", "16:00:00", 80) };
+
+        var report = DayWinnersRules.Build(Day, sightings, [], [], [ready], 25, false, [hot, hot with { Symbol = "BBB" }]);
+        var verdicts = report.Winners.ToDictionary(w => w.Symbol, w => w.Verdict);
+
+        Assert.Equal("Hot-extended alert", verdicts["AAA"]);
+        Assert.Equal("READY alert", verdicts["BBB"]);
+        Assert.Equal("Not scanned", verdicts["CCC"]);
+        Assert.Equal(At("15:20:00"), report.Winners.Single(w => w.Symbol == "AAA").HotExtendedAtUtc);
     }
 
     /// <summary>PURPOSE: A watcher alert counts as READY and the earliest one wins. WHEN CALLED: By xUnit.</summary>

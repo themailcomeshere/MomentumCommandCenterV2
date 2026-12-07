@@ -10,7 +10,17 @@ namespace MomentumCommandCenterV2.API.MarketData.AutoScan;
 /// WHEN CALLED: Built by <see cref="ReadyWatchRules.Read"/>.
 /// </summary>
 public sealed record ReadyWatchReading(bool Ready, string? EvaluationStatus, string? StateLabel, double? LastClose,
-    DateTimeOffset? BarUtc, double? ExtensionAtr, string? Quality, string? Reason);
+    DateTimeOffset? BarUtc, double? ExtensionAtr, string? Quality, string? Reason, double? ExtendedEntryAtr = null);
+
+/// <summary>
+/// TYPE: HotExtendedAlert
+/// PURPOSE: One HOT · EXTENDED alert (operator request 2026-12-07): every READY condition passed except the 2.00 ATR
+/// extension block, and the 2.a Hot score was at or above the setting. It is NOT an EXECUTION READY and never changes
+/// one; the decision is the operator's. LastClose is the last completed 1m close: a reference, never a fill.
+/// WHEN CALLED: Written by <see cref="ReadyWatchStore"/>; returned by GET /api/market-data/ready-watch.
+/// </summary>
+public sealed record HotExtendedAlert(string SessionDate, DateTimeOffset AlertedAtUtc, string Symbol, double? LastClose,
+    DateTimeOffset? BarUtc, double ExtensionAtr, int HotScore, string? Reason);
 
 /// <summary>
 /// TYPE: ReadyWatchAlert
@@ -28,7 +38,8 @@ public sealed record ReadyWatchAlert(string SessionDate, DateTimeOffset AlertedA
 /// </summary>
 public sealed record ReadyWatchSnapshot(bool Enabled, bool SoundEnabled, string Status, DateTimeOffset? LastCycleUtc,
     IReadOnlyList<string> Watched, int FlaggedNotWatched, int Errors, string? SoundStatus,
-    IReadOnlyList<ReadyWatchAlert> TodayAlerts, string LogPath);
+    IReadOnlyList<ReadyWatchAlert> TodayAlerts, string LogPath,
+    IReadOnlyList<HotExtendedAlert> TodayHotExtended, int HotExtendedMinHot);
 
 /// <summary>
 /// TYPE: ReadyWatchRules
@@ -37,8 +48,31 @@ public sealed record ReadyWatchSnapshot(bool Enabled, bool SoundEnabled, string 
 /// the same thing; it never places or suggests an order.
 /// WHEN CALLED: By <see cref="ReadyWatchWorker"/> and unit tests.
 /// </summary>
-public static class ReadyWatchRules
+public static partial class ReadyWatchRules
 {
+    [System.Text.RegularExpressions.GeneratedRegex(@"^Entry conditions met, but 1M is ([\d.]+) ATR from VWAP")]
+    private static partial System.Text.RegularExpressions.Regex ExtendedEntryPattern();
+
+    /// <summary>
+    /// METHOD: ExtendedEntryAtr
+    /// PURPOSE: The 1M distance above VWAP in ATR when the engine says every entry condition passed except the extension
+    /// block (its own reason text); null for any other reason. Opening hold and thin coverage are decided earlier by the
+    /// engine and give a different reason, so they never match.
+    /// WHEN CALLED: By <see cref="Read"/> and unit tests.
+    /// </summary>
+    public static double? ExtendedEntryAtr(string? reason) =>
+        reason is not null && ExtendedEntryPattern().Match(reason) is { Success: true } m &&
+        double.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var atr) ? atr : null;
+
+    /// <summary>
+    /// METHOD: IsHotExtended
+    /// PURPOSE: True when the assessment was evaluated, is extended-only (see <see cref="ExtendedEntryAtr"/>), and the
+    /// 2.a Hot score is known and at least <paramref name="minHot"/>. A missing Hot score is never hot.
+    /// WHEN CALLED: Once per assessed symbol.
+    /// </summary>
+    public static bool IsHotExtended(ReadyWatchReading reading, int? hotScore, int minHot) =>
+        reading is { Ready: false, EvaluationStatus: "EVALUATED", ExtendedEntryAtr: not null } && hotScore is { } h && h >= minHot;
+
     /// <summary>A symbol that dropped out of READY and returns inside this time does not alert again.</summary>
     public static readonly TimeSpan RepeatSilence = TimeSpan.FromMinutes(5);
 
@@ -75,9 +109,11 @@ public static class ReadyWatchRules
         var label = Text(Child(decision, "stateLabel"));
         var ready = status == "EVALUATED" && label == "EXECUTION READY" && Child(decision, "entryAllowed") is { ValueKind: JsonValueKind.True };
         var barText = Text(Child(one, "sourceTimestampUtc"));
+        var reason = Text(Child(decision, "reason"));
         return new ReadyWatchReading(ready, status, label, Number(Child(one, "close")),
             DateTimeOffset.TryParse(barText, out var bar) ? bar : null, Number(Child(one, "extensionAtr")),
-            Text(Child(Child(root, "opportunityQuality"), "classification")), Text(Child(decision, "reason")));
+            Text(Child(Child(root, "opportunityQuality"), "classification")), reason,
+            status == "EVALUATED" && !ready ? ExtendedEntryAtr(reason) : null);
     }
 
     /// <summary>
@@ -96,12 +132,14 @@ public static class ReadyWatchRules
     /// WHEN CALLED: By <see cref="WindowsReadyAlertSink"/> and unit tests. silent=true runs the same speech path with no
     /// audio output, to check that it works.
     /// </summary>
-    public static string? AlertScript(IReadOnlyList<string> symbols, bool silent = false)
+    public static string? AlertScript(IReadOnlyList<string> symbols, bool silent = false, bool hotExtended = false)
     {
         if (symbols.Count == 0 || symbols.Any(s => s.Length is < 1 or > 8 || !s.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c is '.' or '-')))
             return null;
-        var spoken = "Execution ready. " + string.Join(". ", symbols.Select(s => string.Join(" ", s.ToCharArray())));
-        var beeps = silent ? "" : "[console]::beep(880,180);[console]::beep(1175,180);[console]::beep(880,180);[console]::beep(1175,180);";
+        var spoken = (hotExtended ? "Hot but extended. Your call. " : "Execution ready. ") + string.Join(". ", symbols.Select(s => string.Join(" ", s.ToCharArray())));
+        var beeps = silent ? "" : hotExtended
+            ? "[console]::beep(880,180);[console]::beep(698,180);[console]::beep(554,180);[console]::beep(698,180);"
+            : "[console]::beep(880,180);[console]::beep(1175,180);[console]::beep(880,180);[console]::beep(1175,180);";
         var output = silent ? "$v.SetOutputToNull();" : "";
         return "$ErrorActionPreference='Stop';" + beeps + "Add-Type -AssemblyName System.Speech;" +
                "$v=New-Object System.Speech.Synthesis.SpeechSynthesizer;" + output + "$v.Speak('" + spoken + "');$v.Dispose()";
@@ -117,6 +155,9 @@ public interface IReadyAlertSink
 {
     /// <summary>PURPOSE: Sounds the alert; returns a short status ("played" or why not). WHEN CALLED: On a new READY.</summary>
     Task<string> AlertAsync(IReadOnlyList<string> symbols, CancellationToken ct);
+
+    /// <summary>PURPOSE: Sounds the HOT · EXTENDED alert (falling tones, "Hot but extended"); the default is the READY alert. WHEN CALLED: On a new HOT · EXTENDED.</summary>
+    Task<string> AlertHotExtendedAsync(IReadOnlyList<string> symbols, CancellationToken ct) => AlertAsync(symbols, ct);
 }
 
 /// <summary>
@@ -130,10 +171,15 @@ public sealed class WindowsReadyAlertSink : IReadyAlertSink
     private readonly SemaphoreSlim _gate = new(1, 1);
 
     /// <summary>PURPOSE: Runs the alert script. WHEN CALLED: Per alert.</summary>
-    public async Task<string> AlertAsync(IReadOnlyList<string> symbols, CancellationToken ct)
+    public Task<string> AlertAsync(IReadOnlyList<string> symbols, CancellationToken ct) => RunAsync(symbols, false, ct);
+
+    /// <summary>PURPOSE: Runs the HOT · EXTENDED alert script. WHEN CALLED: On a new HOT · EXTENDED.</summary>
+    public Task<string> AlertHotExtendedAsync(IReadOnlyList<string> symbols, CancellationToken ct) => RunAsync(symbols, true, ct);
+
+    private async Task<string> RunAsync(IReadOnlyList<string> symbols, bool hotExtended, CancellationToken ct)
     {
         if (!OperatingSystem.IsWindows()) return "Sound needs Windows.";
-        var script = ReadyWatchRules.AlertScript(symbols);
+        var script = ReadyWatchRules.AlertScript(symbols, hotExtended: hotExtended);
         if (script is null) return "Symbol not valid for a sound alert.";
         await _gate.WaitAsync(ct);
         try
@@ -162,13 +208,18 @@ public sealed class WindowsReadyAlertSink : IReadyAlertSink
 /// %LOCALAPPDATA%\MomentumCommandCenterV2\ready-watch-log.jsonl, override MCC_READY_WATCH_LOG_PATH).
 /// WHEN CALLED: Written by the worker; read by GET /api/market-data/ready-watch.
 /// </summary>
-public sealed class ReadyWatchStore(string? path = null)
+public sealed class ReadyWatchStore(string? path = null, string? hotExtendedPath = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly object _lock = new();
     private readonly string _path = path
         ?? Environment.GetEnvironmentVariable("MCC_READY_WATCH_LOG_PATH")
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MomentumCommandCenterV2", "ready-watch-log.jsonl");
+    private readonly string _hotPath = hotExtendedPath
+        ?? (path is not null ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "hot-extended-log.jsonl")
+            : Environment.GetEnvironmentVariable("MCC_HOT_EXTENDED_LOG_PATH")
+              ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MomentumCommandCenterV2", "hot-extended-log.jsonl"));
+    private int _hotMin;
     private bool _enabled = true, _sound = true;
     private string _status = "Starting.";
     private string? _soundStatus;
@@ -182,6 +233,35 @@ public sealed class ReadyWatchStore(string? path = null)
     /// <summary>PURPOSE: Records one finished cycle. WHEN CALLED: By the worker.</summary>
     public void SetCycle(DateTimeOffset atUtc, IReadOnlyList<string> watched, int notWatched, int errors, string status)
     { lock (_lock) { _lastCycle = atUtc; _watched = watched; _notWatched = notWatched; _errors = errors; _status = status; } }
+
+    /// <summary>PURPOSE: Records the HOT · EXTENDED setting (0 = off). WHEN CALLED: By the worker at start.</summary>
+    public void SetHotExtendedMin(int minHot) { lock (_lock) _hotMin = minHot; }
+
+    /// <summary>PURPOSE: Appends one HOT · EXTENDED alert to its own log (never the READY log). WHEN CALLED: On a new HOT · EXTENDED, before the sound.</summary>
+    public void AppendHotExtended(HotExtendedAlert alert)
+    {
+        lock (_lock)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_hotPath))!);
+            File.AppendAllText(_hotPath, JsonSerializer.Serialize(alert, JsonOptions) + Environment.NewLine);
+        }
+    }
+
+    /// <summary>PURPOSE: Every logged HOT · EXTENDED alert, oldest first; a damaged line is skipped. WHEN CALLED: By the reports.</summary>
+    public IReadOnlyList<HotExtendedAlert> ReadAllHotExtended()
+    {
+        lock (_lock)
+        {
+            var alerts = new List<HotExtendedAlert>();
+            if (File.Exists(_hotPath))
+                foreach (var line in File.ReadLines(_hotPath))
+                {
+                    try { var a = JsonSerializer.Deserialize<HotExtendedAlert>(line, JsonOptions); if (a is not null) alerts.Add(a); }
+                    catch (JsonException) { /* a damaged line is skipped, never repaired */ }
+                }
+            return alerts;
+        }
+    }
 
     /// <summary>PURPOSE: Records what the last sound attempt did. WHEN CALLED: After an alert or a test.</summary>
     public void SetSoundStatus(string status) { lock (_lock) _soundStatus = status; }
@@ -219,7 +299,8 @@ public sealed class ReadyWatchStore(string? path = null)
         lock (_lock)
         {
             var alerts = ReadAll().Where(a => a.SessionDate == today).ToList();
-            return new ReadyWatchSnapshot(_enabled, _sound, _status, _lastCycle, _watched, _notWatched, _errors, _soundStatus, alerts, _path);
+            var hot = ReadAllHotExtended().Where(a => a.SessionDate == today).ToList();
+            return new ReadyWatchSnapshot(_enabled, _sound, _status, _lastCycle, _watched, _notWatched, _errors, _soundStatus, alerts, _path, hot, _hotMin);
         }
     }
 }
@@ -237,6 +318,8 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
     IReadyAlertSink sink, IConfiguration configuration, ILogger<ReadyWatchWorker> logger) : BackgroundService
 {
     private readonly Dictionary<string, (bool WasReady, DateTimeOffset? LastAlert)> _state = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (bool WasReady, DateTimeOffset? LastAlert)> _hotState = new(StringComparer.OrdinalIgnoreCase);
+    private int _hotMin;
     private DateOnly _stateDate;
 
     /// <summary>PURPOSE: The polling loop. WHEN CALLED: By the host.</summary>
@@ -246,6 +329,10 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
         if (!configuration.GetValue("MarketData:ReadyWatch:Enabled", true)) { store.SetStatus(false, sound, "Disabled in configuration."); return; }
         var interval = TimeSpan.FromSeconds(Math.Clamp(configuration.GetValue("MarketData:ReadyWatch:IntervalSeconds", 60), 45, 600));
         var max = Math.Clamp(configuration.GetValue("MarketData:ReadyWatch:MaxSymbols", 60), 1, 60);
+        // HOT · EXTENDED (operator request 2026-12-07): minimum 2.a Hot score; 70 is the HOT band. Off with Enabled=false.
+        _hotMin = configuration.GetValue("MarketData:ReadyWatch:HotExtended:Enabled", true)
+            ? Math.Clamp(configuration.GetValue("MarketData:ReadyWatch:HotExtended:MinHot", 70), 1, 100) : 0;
+        store.SetHotExtendedMin(_hotMin);
         store.SetStatus(true, sound, "Waiting for the regular session (09:30-16:00 ET; 07:30-14:00 AZ in standard time).");
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -271,11 +358,12 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
     /// <summary>PURPOSE: Assesses the watched symbols once and alerts on new READY. WHEN CALLED: Each in-session loop.</summary>
     private async Task CycleAsync(DateOnly date, int max, bool sound, CancellationToken ct)
     {
-        if (date != _stateDate) { _state.Clear(); _stateDate = date; }
+        if (date != _stateDate) { _state.Clear(); _hotState.Clear(); _stateDate = date; }
         var (watch, notWatched) = ReadyWatchRules.Select(scan.Latest, date, max);
         if (watch.Count == 0) { store.SetCycle(DateTimeOffset.UtcNow, [], 0, 0, "No flagged symbols from today's scan yet."); return; }
         var errors = 0;
         var newReady = new List<string>();
+        var newHot = new List<string>();
         var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         foreach (var candidate in watch)
         {
@@ -284,6 +372,19 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
             {
                 var reading = ReadyWatchRules.Read(JsonSerializer.SerializeToElement(await assessment.GetAsync(symbol, "Alpaca", ct), options));
                 var now = DateTimeOffset.UtcNow;
+                var hotScore = candidate.Hot?.Score;
+                var hotNow = _hotMin > 0 && ReadyWatchRules.IsHotExtended(reading, hotScore, _hotMin);
+                var hotPrevious = _hotState.GetValueOrDefault(symbol);
+                var hotAlert = ReadyWatchRules.ShouldAlert(hotNow, hotPrevious.WasReady, hotPrevious.LastAlert, now);
+                _hotState[symbol] = (hotNow, hotAlert ? now : hotPrevious.LastAlert);
+                if (hotAlert)
+                {
+                    store.AppendHotExtended(new HotExtendedAlert(date.ToString("yyyy-MM-dd"), now, symbol, reading.LastClose, reading.BarUtc,
+                        reading.ExtendedEntryAtr!.Value, hotScore!.Value, reading.Reason));
+                    logger.LogInformation("READY watcher: HOT EXTENDED {Symbol} (Hot {Hot}, {Atr} ATR).", symbol, hotScore, reading.ExtendedEntryAtr);
+                    newHot.Add(symbol);
+                    if (sound) store.SetSoundStatus(await sink.AlertHotExtendedAsync([symbol], ct));
+                }
                 var previous = _state.GetValueOrDefault(symbol);
                 var alert = ReadyWatchRules.ShouldAlert(reading.Ready, previous.WasReady, previous.LastAlert, now);
                 _state[symbol] = (reading.Ready, alert ? now : previous.LastAlert);
@@ -303,6 +404,7 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
         }
         store.SetCycle(DateTimeOffset.UtcNow, watch.Select(c => c.Universe.Symbol).ToList(), notWatched, errors,
             $"Watching {watch.Count} flagged symbol(s)" + (notWatched > 0 ? $"; {notWatched} more not watched" : "") +
-            (errors > 0 ? $"; {errors} could not be assessed" : "") + (newReady.Count > 0 ? "; new READY: " + string.Join(", ", newReady) : "") + ".");
+            (errors > 0 ? $"; {errors} could not be assessed" : "") + (newReady.Count > 0 ? "; new READY: " + string.Join(", ", newReady) : "") +
+            (newHot.Count > 0 ? "; new HOT · EXTENDED: " + string.Join(", ", newHot) : "") + ".");
     }
 }
