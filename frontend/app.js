@@ -4340,6 +4340,47 @@ async function loadReadyOutcomes(){
  }catch(error){status.textContent="After-alert report unavailable: "+error.message;}
  finally{if(button)button.disabled=false;}
 }
+/// <summary>
+/// Fills the 2.a End of Day section (GET /api/market-data/day-winners): one row per winner with how far MCC got. The
+/// verdict colour is display only. Called when the section opens, when the date or size changes, and by its button.
+/// </summary>
+async function loadDayWinners(){
+ const status=$("dayWinnersStatus"),body=$("dayWinnersBody"),button=$("dayWinnersRefresh"),dateBox=$("dayWinnersDate");if(!status||!body||!dateBox)return;
+ if(!dateBox.value)dateBox.value=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+ status.textContent="Reading the logs…";if(button)button.disabled=true;
+ try{
+  const response=await fetch("/api/market-data/day-winners?date="+encodeURIComponent(dateBox.value)+"&top="+encodeURIComponent($("dayWinnersTop")?.value||"25"),{cache:"no-store",headers:{Accept:"application/json"}});
+  if(!response.ok){status.textContent=response.status===404?"This MCC version has no Day's Winners report. Restart MCC.":"Report failed: HTTP "+response.status;return;}
+  const data=await response.json();
+  const at=v=>v?new Date(v).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"}):"";
+  const pct=v=>typeof v==="number"?(v>0?"+":"")+v.toFixed(1)+"%":"";
+  const verdictClass=v=>v==="READY alert"?"winner-ready":v==="Extended, READY withheld"?"winner-ext":"winner-miss";
+  body.replaceChildren();
+  if(!data.snapshots){status.textContent=data.date+": no top-gainers snapshots saved for this date (Data not found in sources).";return;}
+  const counts=data.verdictCounts.filter(c=>c.value>0).map(c=>c.value+" "+c.key.toLowerCase()).join(" · ");
+  status.textContent=data.date+(data.provisional?" (provisional, the session is not over)":"")+": "+data.winners.length+" winners ranked from "+data.distinctListed+" listed ("+data.snapshots+" snapshots, "+at(data.firstSnapshotUtc)+" to "+at(data.lastSnapshotUtc)+" AZ). "+counts+".";
+  const table=document.createElement("table");table.className="premarket-gap-table";
+  const head=document.createElement("thead"),hr=document.createElement("tr");
+  ["#","Symbol","Peak (AZ)","Last seen","MCC","First listed","Scanned","Flagged","Hot peak","READY","Extended, withheld","States seen"].forEach(t=>hr.append(readyEl("th",null,t)));head.append(hr);table.append(head);
+  const tbody=document.createElement("tbody");
+  data.winners.forEach((w,i)=>{
+   const tr=document.createElement("tr");
+   const ready=w.readyAtUtc?at(w.readyAtUtc)+" at "+(typeof w.readyPrice==="number"?w.readyPrice.toFixed(2):"?")+(typeof w.readyToPeakPct==="number"?" ("+pct(w.readyToPeakPct)+" to peak, approx.)":""):"";
+   const ext=w.extendedAtUtc?at(w.extendedAtUtc)+(typeof w.extendedPeakAtr==="number"?" · up to "+w.extendedPeakAtr.toFixed(1)+" ATR":""):"";
+   [[String(i+1)],[w.symbol,"winner-symbol"],[pct(w.peakPct)+" "+at(w.peakAtUtc),"gap-up"],[pct(w.lastSeenPct)+" "+at(w.lastSeenAtUtc)],[w.verdict,verdictClass(w.verdict)],
+    [at(w.firstListedUtc)],[at(w.scannedAtUtc)],[w.flaggedAtUtc?at(w.flaggedAtUtc)+(w.flaggedTags?" "+w.flaggedTags:""):""],[w.hotPeak!=null?String(w.hotPeak):""],[ready],[ext],[(w.statesSeen||[]).join(", ")]]
+    .forEach(([text,cls])=>tr.append(readyEl("td",cls||null,text)));
+   tbody.append(tr);
+  });
+  table.append(tbody);body.append(table);
+  if(data.notRanked.length)body.append(readyEl("p","muted small","Set aside as warrants, rights, or units by symbol pattern ("+data.notRanked.length+"): "+data.notRanked.join(", ")+"."));
+ }catch(error){status.textContent="Day's Winners report unavailable: "+error.message;}
+ finally{if(button)button.disabled=false;}
+}
+$("dayWinners")?.addEventListener("toggle",event=>{if(event.target.open)void loadDayWinners();});
+$("dayWinnersRefresh")?.addEventListener("click",()=>void loadDayWinners());
+$("dayWinnersDate")?.addEventListener("change",()=>void loadDayWinners());
+$("dayWinnersTop")?.addEventListener("change",()=>void loadDayWinners());
 $("readyOutcomes")?.addEventListener("toggle",event=>{if(event.target.open)void loadReadyOutcomes();});
 $("readyOutcomesRefresh")?.addEventListener("click",()=>void loadReadyOutcomes());
 $("readyWatchTest")?.addEventListener("click",async()=>{

@@ -88,6 +88,12 @@ builder.Services.AddHostedService<PremarketGapWorker>();
 builder.Services.AddSingleton<ReadyWatchStore>();
 builder.Services.AddSingleton<IReadyAlertSink, WindowsReadyAlertSink>();
 builder.Services.AddHostedService<ReadyWatchWorker>();
+// End of Day check of the Day's Winners against MCC's own logs (operator request 2026-12-07). No provider request.
+builder.Services.AddSingleton(sp => new DayWinnersService(
+    Environment.GetEnvironmentVariable("MCC_SCANNER_DISCOVERY_PATH")
+    ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MomentumCommandCenterV2", "scanner-discoveries.jsonl"),
+    ct => sp.GetRequiredService<AutoMomentumScanService>().ReadScanLogAsync(ct),
+    sp.GetRequiredService<LiveSignalLogStore>(), sp.GetRequiredService<ReadyWatchStore>()));
 // After-alert price report for the intraday observe-only review (operator "Yes, build it" 2026-12-04). IEX history only.
 builder.Services.AddSingleton<ReadyOutcomeStore>();
 builder.Services.AddSingleton(sp =>
@@ -1676,6 +1682,18 @@ app.MapGet("/api/market-data/ready-watch/outcomes", async (ReadyOutcomeService s
     Results.Ok(await service.GetReportAsync(DateTimeOffset.UtcNow, ct)))
 .WithName("GetReadyWatchOutcomes")
 .WithSummary("Research: what the price did after each READY watcher alert (history, not a trade result)");
+
+app.MapGet("/api/market-data/day-winners", async (string? date, int? top, DayWinnersService service, CancellationToken ct) =>
+{
+    DateOnly day;
+    var now = DateTimeOffset.UtcNow;
+    if (string.IsNullOrWhiteSpace(date)) day = AutoMomentumScanRules.EasternDate(now);
+    else if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", out day))
+        return Results.BadRequest(new { error = "date must be yyyy-MM-dd (Eastern trading date)." });
+    return Results.Ok(await service.GetAsync(day, Math.Clamp(top ?? 25, 5, 100), now, ct));
+})
+.WithName("GetDayWinners")
+.WithSummary("End of Day: the day's top gainers and how far MCC got with each (history, not a signal)");
 
 app.MapPost("/api/market-data/ready-watch/test", async (ReadyWatchStore store, IReadyAlertSink sink, CancellationToken ct) =>
 {

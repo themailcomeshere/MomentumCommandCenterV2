@@ -536,6 +536,14 @@
                 <p id="readyOutcomesStatus" class="muted small" role="status">Not loaded yet.</p>
                 <div id="readyOutcomesBody" class="auto-scan-table-wrap"></div>
             </details>
+            <details id="dayWinners" class="premarket-gaps"><summary>End of Day: Day's Winners vs MCC</summary>
+                <p class="muted small">The day's biggest gainers (Alpaca top-50 gainers list, saved every 30 seconds in the regular session, ranked by peak percent) and how far MCC got with each: scanned, flagged, assessed, READY, or READY withheld as extended. Warrants, rights, and units are set aside and named. It runs from MCC's own logs. History only: not a signal.</p>
+                <label for="dayWinnersDate">Date</label> <input id="dayWinnersDate" type="date">
+                <label for="dayWinnersTop">Show</label> <select id="dayWinnersTop"><option value="25">Top 25</option><option value="50">Top 50</option><option value="100">Top 100</option></select>
+                <button id="dayWinnersRefresh" type="button">Check Day's Winners</button>
+                <p id="dayWinnersStatus" class="muted small" role="status">Not loaded yet.</p>
+                <div id="dayWinnersBody" class="auto-scan-table-wrap"></div>
+            </details>
             <details id="premarketGaps" class="premarket-gaps"><summary>Pre-market gap watch (optional, detection only)</summary>
                 <p class="muted small">Symbols 20% or more above or below the prior close, with the newest headline. Not a signal, not READY, not a trade instruction. IEX shows few pre-market trades, so confirm in Thinkorswim. Excluded symbols are skipped. While this box is open it refreshes every 2 minutes.</p>
                 <button id="premarketGapCheck" type="button">Check gaps now</button>
