@@ -66,15 +66,23 @@ public sealed class BoringOvernightReadyTests
         Assert.NotEmpty(missing.RequiredActions);
     }
 
-    /// <summary>Qualification WATCH (volume at 3.5x its average) is NOT_READY and the warning is shown.</summary>
+    /// <summary>
+    /// Operator decision 2026-12-08: volume at 3.5x its average is a note for Boring Overnight READY, not a gate, so the
+    /// card stays READY and shows the note. The Full qualification mode still warns. Synthetic data.
+    /// WHEN CALLED: By xUnit.
+    /// </summary>
     [Fact]
-    public void QualificationWarningIsNotReady()
+    public void HighVolumeIsANoteNotAGate()
     {
         var snapshot = Snapshot(InWindow.AddMinutes(-2));
         snapshot = snapshot with { EvaluationRequest = snapshot.EvaluationRequest with { CurrentVolumeVsAverage = 3.5 } };
         var result = BoringOvernightReadyEvaluator.Evaluate(Inputs() with { Snapshot = snapshot });
-        Assert.Equal("NOT_READY", result.Status);
-        Assert.Contains(result.Warnings, w => w.Contains("3x"));
+        Assert.Equal("READY", result.Status);
+        Assert.DoesNotContain(result.Warnings, w => w.Contains("3x"));
+        Assert.Contains(result.QualificationNotes!, n => n.Contains("3x") && n.Contains("informational"));
+
+        var full = BoringOvernightEvaluator.Evaluate(snapshot.EvaluationRequest, BoringOvernightEvaluationMode.Full);
+        Assert.Contains(full.Warnings, w => w.Contains("3x"));
     }
 
     /// <summary>

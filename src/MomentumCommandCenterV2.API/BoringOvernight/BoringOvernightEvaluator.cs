@@ -188,7 +188,14 @@ public static class BoringOvernightEvaluator
             else missing.Add("currentVolumeVsAverage");
         }
         else if (r.CurrentVolumeVsAverage.Value >= 3.0)
-            warnings.Add("Current volume is at least 3x its reference average; investigate an abnormal session.");
+        {
+            // Operator decision 2026-12-08: in the READY modes the 3x volume reading is a note, never a gate. The IEX 5M
+            // ratio swings within minutes (LPG 2.77 -> 0.53 -> 3.28 on 2026-12-07; 7 of 9 symbol-days with a 3x read were
+            // back under 3x the same day). The Full qualification screen keeps the warning.
+            const string volumeMessage = "Current volume is at least 3x its reference average; investigate an abnormal session.";
+            if (momentumRequired) warnings.Add(volumeMessage);
+            else notes.Add(volumeMessage.TrimEnd('.') + " (informational; not a Boring Overnight READY gate).");
+        }
 
         if (r.DailyRangePct is null) missing.Add("dailyRangePct");
         if (r.AtrPct is null) missing.Add("atrPct");
