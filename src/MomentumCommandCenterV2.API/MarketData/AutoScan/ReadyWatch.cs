@@ -130,9 +130,11 @@ public static partial class ReadyWatchRules
     /// PURPOSE: The PowerShell text that beeps and speaks the alert, with the ticker spelled out. Returns null for a
     /// symbol outside A-Z, 0-9, dot and hyphen (nothing else ever reaches the command line).
     /// WHEN CALLED: By <see cref="WindowsReadyAlertSink"/> and unit tests. silent=true runs the same speech path with no
-    /// audio output, to check that it works.
+    /// audio output, to check that it works. When piperDirectory is given (and silent is false) the script first speaks
+    /// with the offline Piper voice found there (piper\piper.exe and en_US-lessac-medium.onnx); if either file is missing
+    /// or Piper fails, it falls back to the Windows System.Speech voice in the same run, so an alert is never silent.
     /// </summary>
-    public static string? AlertScript(IReadOnlyList<string> symbols, bool silent = false, bool hotExtended = false)
+    public static string? AlertScript(IReadOnlyList<string> symbols, bool silent = false, bool hotExtended = false, string? piperDirectory = null)
     {
         if (symbols.Count == 0 || symbols.Any(s => s.Length is < 1 or > 8 || !s.All(c => char.IsAsciiLetterUpper(c) || char.IsAsciiDigit(c) || c is '.' or '-')))
             return null;
@@ -141,7 +143,21 @@ public static partial class ReadyWatchRules
             ? "[console]::beep(880,180);[console]::beep(698,180);[console]::beep(554,180);[console]::beep(698,180);"
             : "[console]::beep(880,180);[console]::beep(1175,180);[console]::beep(880,180);[console]::beep(1175,180);";
         var output = silent ? "$v.SetOutputToNull();" : "";
-        return "$ErrorActionPreference='Stop';" + beeps + "Add-Type -AssemblyName System.Speech;" +
+        var piper = "";
+        if (!silent && !string.IsNullOrWhiteSpace(piperDirectory))
+        {
+            // Letters get a full stop so Piper says each one ("N. B. I. S."); the directory is a local path, quote-doubled for a PowerShell string.
+            var piperText = (hotExtended ? "Hot but extended. Your call. " : "Execution ready. ") + string.Join(" ", symbols.Select(s => string.Join(" ", s.ToCharArray().Select(c => c == '-' ? "dash" : c == '.' ? "dot" : c + "."))));
+            var dir = piperDirectory.Replace("'", "''");
+            piper = "$done=$false;$ErrorActionPreference='SilentlyContinue';" +
+                    "$exe=Join-Path '" + dir + "' 'piper/piper.exe';$model=Join-Path '" + dir + "' 'en_US-lessac-medium.onnx';" +
+                    "if((Test-Path $exe) -and (Test-Path $model)){$wav=Join-Path ([IO.Path]::GetTempPath()) ('mcc-alert-'+[guid]::NewGuid().ToString('N')+'.wav');" +
+                    "'" + piperText + "' | & $exe --model $model --output_file $wav 2>$null | Out-Null;" +
+                    "if($LASTEXITCODE -eq 0 -and (Test-Path $wav) -and (Get-Item $wav).Length -gt 1000){(New-Object Media.SoundPlayer $wav).PlaySync();$done=$true};" +
+                    "Remove-Item $wav -ErrorAction SilentlyContinue};" +
+                    "$ErrorActionPreference='Stop';if($done){exit 0};";
+        }
+        return "$ErrorActionPreference='Stop';" + beeps + piper + "Add-Type -AssemblyName System.Speech;" +
                "$v=New-Object System.Speech.Synthesis.SpeechSynthesizer;" + output + "$v.Speak('" + spoken + "');$v.Dispose()";
     }
 }
@@ -170,6 +186,9 @@ public sealed class WindowsReadyAlertSink : IReadyAlertSink
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    /// <summary>PURPOSE: Where the offline Piper voice is kept (outside the repository). WHEN CALLED: Per alert; the script falls back to the Windows voice if it is missing.</summary>
+    private static readonly string PiperDirectory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MomentumCommandCenterV2", "piper");
+
     /// <summary>PURPOSE: Runs the alert script. WHEN CALLED: Per alert.</summary>
     public Task<string> AlertAsync(IReadOnlyList<string> symbols, CancellationToken ct) => RunAsync(symbols, false, ct);
 
@@ -179,7 +198,7 @@ public sealed class WindowsReadyAlertSink : IReadyAlertSink
     private async Task<string> RunAsync(IReadOnlyList<string> symbols, bool hotExtended, CancellationToken ct)
     {
         if (!OperatingSystem.IsWindows()) return "Sound needs Windows.";
-        var script = ReadyWatchRules.AlertScript(symbols, hotExtended: hotExtended);
+        var script = ReadyWatchRules.AlertScript(symbols, hotExtended: hotExtended, piperDirectory: PiperDirectory);
         if (script is null) return "Symbol not valid for a sound alert.";
         await _gate.WaitAsync(ct);
         try

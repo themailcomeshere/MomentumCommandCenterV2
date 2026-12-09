@@ -78,6 +78,20 @@ public sealed class ReadyWatchTests
         Assert.Null(ReadyWatchRules.AlertScript([]));
     }
 
+    /// <summary>With a Piper directory the script tries Piper first, spells the ticker with full stops, and still contains the Windows voice as the fallback; silent mode never uses Piper.</summary>
+    [Fact]
+    public void AlertScript_WithPiperDirectory_TriesPiperThenFallsBackToWindowsVoice()
+    {
+        var script = ReadyWatchRules.AlertScript(["NBIS"], piperDirectory: @"C:\Users\o'brien\piper")!;
+        Assert.Contains("Execution ready. N. B. I. S.", script);
+        Assert.Contains("piper/piper.exe", script);
+        Assert.Contains("o''brien", script);
+        Assert.Contains("System.Speech", script);
+        Assert.True(script.IndexOf("piper.exe", StringComparison.Ordinal) < script.IndexOf("System.Speech", StringComparison.Ordinal));
+        Assert.DoesNotContain("piper.exe", ReadyWatchRules.AlertScript(["NBIS"], silent: true, piperDirectory: @"C:\piper")!);
+        Assert.Null(ReadyWatchRules.AlertScript(["A';calc;'"], piperDirectory: @"C:\piper"));
+    }
+
     /// <summary>Alerts are appended and read back for their own date; damaged lines are skipped.</summary>
     [Fact]
     public void Store_AppendsAndReadsTodaysAlerts()
