@@ -1,0 +1,141 @@
+{
+ "pairs_file": "D:/source/repos/MCC-Data/overnight-history/20261210-031233/pairs.csv",
+ "observations": 22715,
+ "first_date": "2025-01-10",
+ "last_date": "2026-12-08",
+ "split_date": "2025-12-24",
+ "all": {
+  "n": 22715,
+  "win_pct": 50.08,
+  "mean_pct": 0.0637,
+  "ci95_low": 0.0281,
+  "ci95_high": 0.0993,
+  "median_pct": 0.0052,
+  "p5_pct": -1.9822
+ },
+ "pass": {
+  "n": 2717,
+  "win_pct": 51.31,
+  "mean_pct": 0.0529,
+  "ci95_low": -0.0023,
+  "ci95_high": 0.1081,
+  "median_pct": 0.0292,
+  "p5_pct": -1.7694
+ },
+ "not_pass": {
+  "n": 19998,
+  "win_pct": 49.91,
+  "mean_pct": 0.0652,
+  "ci95_low": 0.0254,
+  "ci95_high": 0.1049,
+  "median_pct": 0.0,
+  "p5_pct": -2.003
+ },
+ "pass_first_half": {
+  "n": 1167,
+  "win_pct": 50.64,
+  "mean_pct": 0.009,
+  "ci95_low": -0.0726,
+  "ci95_high": 0.0905,
+  "median_pct": 0.0125,
+  "p5_pct": -1.7272
+ },
+ "pass_second_half": {
+  "n": 1550,
+  "win_pct": 51.81,
+  "mean_pct": 0.086,
+  "ci95_low": 0.0113,
+  "ci95_high": 0.1608,
+  "median_pct": 0.0392,
+  "p5_pct": -1.7727
+ },
+ "not_pass_first_half": {
+  "n": 10021,
+  "win_pct": 49.61,
+  "mean_pct": 0.0201,
+  "ci95_low": -0.0129,
+  "ci95_high": 0.0531,
+  "median_pct": 0.0,
+  "p5_pct": -1.8072
+ },
+ "not_pass_second_half": {
+  "n": 9977,
+  "win_pct": 50.22,
+  "mean_pct": 0.1105,
+  "ci95_low": 0.038,
+  "ci95_high": 0.1829,
+  "median_pct": 0.0082,
+  "p5_pct": -2.1858
+ },
+ "by_year": {
+  "2025": {
+   "pass": {
+    "n": 1198,
+    "win_pct": 50.92,
+    "mean_pct": 0.0119,
+    "ci95_low": -0.0678,
+    "ci95_high": 0.0917,
+    "median_pct": 0.0153,
+    "p5_pct": -1.7123
+   },
+   "not_pass": {
+    "n": 10230,
+    "win_pct": 49.37,
+    "mean_pct": 0.0208,
+    "ci95_low": -0.0118,
+    "ci95_high": 0.0535,
+    "median_pct": 0.0,
+    "p5_pct": -1.792
+   }
+  },
+  "2026": {
+   "pass": {
+    "n": 1519,
+    "win_pct": 51.61,
+    "mean_pct": 0.0853,
+    "ci95_low": 0.0091,
+    "ci95_high": 0.1614,
+    "median_pct": 0.0455,
+    "p5_pct": -1.8407
+   },
+   "not_pass": {
+    "n": 9768,
+    "win_pct": 50.47,
+    "mean_pct": 0.1116,
+    "ci95_low": 0.0378,
+    "ci95_high": 0.1855,
+    "median_pct": 0.0166,
+    "p5_pct": -2.2069
+   }
+  }
+ },
+ "pass_symbols": 49,
+ "pass_top5_symbols": [
+  [
+   "RTX",
+   152
+  ],
+  [
+   "AZN",
+   130
+  ],
+  [
+   "TRMD",
+   124
+  ],
+  [
+   "TS",
+   117
+  ],
+  [
+   "LSCC",
+   108
+  ]
+ ],
+ "pass_minus_not_pass": {
+  "diff_mean_pct": -0.0123,
+  "t": -0.35
+ },
+ "pass_days": 436,
+ "pass_day_mean_of_means_pct": 0.0731
+}
