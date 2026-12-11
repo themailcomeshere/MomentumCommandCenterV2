@@ -4396,13 +4396,13 @@ async function loadDayWinners(){
   status.textContent=data.date+(data.provisional?" (provisional, the session is not over)":"")+": "+data.winners.length+" winners ranked from "+data.distinctListed+" listed ("+data.snapshots+" snapshots, "+at(data.firstSnapshotUtc)+" to "+at(data.lastSnapshotUtc)+" AZ). "+counts+".";
   const table=document.createElement("table");table.className="premarket-gap-table";
   const head=document.createElement("thead"),hr=document.createElement("tr");
-  ["#","Symbol","Peak (AZ)","Last seen","MCC","First listed","Scanned","Flagged","Hot peak","READY","Extended, withheld","States seen"].forEach(t=>hr.append(readyEl("th",null,t)));head.append(hr);table.append(head);
+  ["#","Symbol","Peak (AZ)","Last seen","MCC","Why skipped","First listed","Scanned","Flagged","Hot peak","READY","Extended, withheld","States seen"].forEach(t=>hr.append(readyEl("th",null,t)));head.append(hr);table.append(head);
   const tbody=document.createElement("tbody");
   data.winners.forEach((w,i)=>{
    const tr=document.createElement("tr");
    const ready=w.readyAtUtc?at(w.readyAtUtc)+" at "+(typeof w.readyPrice==="number"?w.readyPrice.toFixed(2):"?")+(typeof w.readyToPeakPct==="number"?" ("+pct(w.readyToPeakPct)+" to peak, approx.)":""):"";
    const ext=w.extendedAtUtc?at(w.extendedAtUtc)+(typeof w.extendedPeakAtr==="number"?" · up to "+w.extendedPeakAtr.toFixed(1)+" ATR":""):"";
-   [[String(i+1)],[w.symbol,"winner-symbol"],[pct(w.peakPct)+" "+at(w.peakAtUtc),"gap-up"],[pct(w.lastSeenPct)+" "+at(w.lastSeenAtUtc)],[w.verdict,verdictClass(w.verdict)],
+   [[String(i+1)],[w.symbol,"winner-symbol"],[pct(w.peakPct)+" "+at(w.peakAtUtc),"gap-up"],[pct(w.lastSeenPct)+" "+at(w.lastSeenAtUtc)],[w.verdict,verdictClass(w.verdict)],[w.skipReason||""],
     [at(w.firstListedUtc)],[at(w.scannedAtUtc)],[w.flaggedAtUtc?at(w.flaggedAtUtc)+(w.flaggedTags?" "+w.flaggedTags:""):""],[w.hotPeak!=null?String(w.hotPeak):""],[ready],[ext],[(w.statesSeen||[]).join(", ")]]
     .forEach(([text,cls])=>tr.append(readyEl("td",cls||null,text)));
    tbody.append(tr);

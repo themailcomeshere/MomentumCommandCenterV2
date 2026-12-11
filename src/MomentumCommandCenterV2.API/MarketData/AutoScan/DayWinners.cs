@@ -17,6 +17,7 @@ public sealed record GainerSighting(string Symbol, DateTimeOffset At, double Per
 /// PURPOSE: One of the day's winners and what MCC did with it. Verdict is the furthest MCC got: READY alert, Hot-extended
 /// alert (HOT · EXTENDED, not READY), Extended (READY withheld), Assessed (never READY), Flagged (not assessed), Scanned
 /// (not flagged), or Not scanned.
+/// SkipReason says why a Scanned-not-flagged or Not-scanned winner was skipped (null for other verdicts).
 /// ReadyToPeakPct compares an IEX READY price with a consolidated peak price, so it is approximate.
 /// WHEN CALLED: Part of <see cref="DayWinnersReport"/>.
 /// </summary>
@@ -24,7 +25,7 @@ public sealed record DayWinnerRow(string Symbol, double PeakPct, DateTimeOffset 
     double LastSeenPct, DateTimeOffset LastSeenAtUtc, DateTimeOffset FirstListedUtc, DateTimeOffset? ScannedAtUtc,
     DateTimeOffset? FlaggedAtUtc, string? FlaggedTags, int? HotPeak, IReadOnlyList<string> StatesSeen,
     DateTimeOffset? ReadyAtUtc, double? ReadyPrice, double? ReadyToPeakPct, DateTimeOffset? ExtendedAtUtc,
-    double? ExtendedPeakAtr, string Verdict, DateTimeOffset? HotExtendedAtUtc = null);
+    double? ExtendedPeakAtr, string Verdict, DateTimeOffset? HotExtendedAtUtc = null, string? SkipReason = null);
 
 /// <summary>
 /// TYPE: DayWinnersReport
@@ -64,6 +65,25 @@ public static partial class DayWinnersRules
     /// </summary>
     public static bool IsNonCommon(string symbol) => NonCommonPattern().IsMatch(symbol.ToUpperInvariant());
 
+    /// <summary>The widest last-price range of any scan study; 5m bars are fetched only inside it.</summary>
+    private const double ScanFloorPrice = 3.0, ScanCapPrice = 501.0;
+
+    /// <summary>
+    /// METHOD: SkipReason
+    /// PURPOSE: Why a winner was never flagged, using only what is recorded: the day's lowest and highest sighted price
+    /// against the scan price range. The scan log does not store failed study conditions, so nothing else is guessed.
+    /// WHEN CALLED: For rows with verdict Scanned-not-flagged or Not-scanned.
+    /// </summary>
+    public static string SkipReason(double lowPrice, double highPrice, bool wasScanned)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        if (highPrice < ScanFloorPrice) return string.Format(inv, "Under $3 all day (highest seen ${0:0.00##}): no study evaluates it", highPrice);
+        if (lowPrice > ScanCapPrice) return string.Format(inv, "Over $501 all day (lowest seen ${0:0.00}): no study evaluates it", lowPrice);
+        if (!wasScanned) return "In no scan run that day; why is not recorded";
+        if (lowPrice < ScanFloorPrice) return "Below $3 for part of the day; otherwise the failed condition is not recorded";
+        return "In the price range; the failed study condition is not recorded";
+    }
+
     /// <summary>
     /// METHOD: Build
     /// PURPOSE: The top <paramref name="top"/> common-stock winners by peak percent change, each joined to the scan log
@@ -77,7 +97,8 @@ public static partial class DayWinnersRules
         var bySymbol = sightings.GroupBy(s => s.Symbol, StringComparer.OrdinalIgnoreCase).ToList();
         var notRanked = bySymbol.Where(g => IsNonCommon(g.Key)).Select(g => g.Key.ToUpperInvariant()).OrderBy(s => s, StringComparer.Ordinal).ToList();
         var ranked = bySymbol.Where(g => !IsNonCommon(g.Key))
-            .Select(g => (Symbol: g.Key.ToUpperInvariant(), Peak: g.MaxBy(s => s.PercentChange)!, Last: g.MaxBy(s => s.At)!, First: g.Min(s => s.At)))
+            .Select(g => (Symbol: g.Key.ToUpperInvariant(), Peak: g.MaxBy(s => s.PercentChange)!, Last: g.MaxBy(s => s.At)!, First: g.Min(s => s.At),
+                Low: g.Min(s => s.Price), High: g.Max(s => s.Price)))
             .OrderByDescending(x => x.Peak.PercentChange).ThenBy(x => x.Symbol, StringComparer.Ordinal).Take(Math.Clamp(top, 1, 100)).ToList();
 
         var day = scans.Where(s => s.SessionDate == date).OrderBy(s => s.CompletedAtUtc).ToList();
@@ -102,7 +123,7 @@ public static partial class DayWinnersRules
             .ToDictionary(g => g.Key, g => g.Min(a => a.AlertedAtUtc), StringComparer.OrdinalIgnoreCase);
 
         var rows = new List<DayWinnerRow>();
-        foreach (var (symbol, peak, last, first) in ranked)
+        foreach (var (symbol, peak, last, first, low, high) in ranked)
         {
             signalsBySymbol.TryGetValue(symbol, out var entries);
             entries ??= [];
@@ -130,7 +151,8 @@ public static partial class DayWinnersRules
                 scanned.TryGetValue(symbol, out var s1) ? s1 : null,
                 flagged.TryGetValue(symbol, out var f) ? f.At : null, flagged.TryGetValue(symbol, out var f2) ? f2.Tags : null,
                 hot.TryGetValue(symbol, out var h) ? h : null, states, readyAt, readyPrice,
-                readyPrice is > 0 ? (peak.Price - readyPrice.Value) / readyPrice.Value * 100.0 : null, extendedAt, extendedPeak, verdict, hotExtendedAt));
+                readyPrice is > 0 ? (peak.Price - readyPrice.Value) / readyPrice.Value * 100.0 : null, extendedAt, extendedPeak, verdict, hotExtendedAt,
+                verdict == Verdicts[5] || verdict == Verdicts[6] ? SkipReason(low, high, scanned.ContainsKey(symbol)) : null));
         }
 
         var counts = Verdicts.Select(v => new KeyValuePair<string, int>(v, rows.Count(r => r.Verdict == v))).ToList();

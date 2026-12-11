@@ -149,4 +149,15 @@ public sealed class DayWinnersTests
         }
         finally { File.Delete(path); }
     }
+
+    /// <summary>The skip reason names the price range only when every sighted price is outside it, and otherwise says the failed condition is not recorded.</summary>
+    [Fact]
+    public void SkipReason_UsesOnlyRecordedPrices()
+    {
+        Assert.StartsWith("Under $3 all day (highest seen $2.39)", DayWinnersRules.SkipReason(0.9, 2.39, true));
+        Assert.StartsWith("Over $501 all day", DayWinnersRules.SkipReason(600, 700, true));
+        Assert.StartsWith("In no scan run", DayWinnersRules.SkipReason(5, 6, false));
+        Assert.StartsWith("Below $3 for part", DayWinnersRules.SkipReason(2, 4, true));
+        Assert.EndsWith("not recorded", DayWinnersRules.SkipReason(20, 25, true));
+    }
 }
