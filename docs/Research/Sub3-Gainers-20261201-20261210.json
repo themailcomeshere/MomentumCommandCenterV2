@@ -1,0 +1,2673 @@
+{
+ "from": "2026-12-01",
+ "to": "2026-12-10",
+ "sightings_under_3": 331,
+ "measured": 178,
+ "missing": 153,
+ "all": {
+  "n": 178,
+  "median_to_close_pct": 0.0,
+  "mean_to_close_pct": 3.87,
+  "above_entry": 86,
+  "median_high_pct": 9.08,
+  "median_low_pct": -6.71,
+  "closed_down_10_or_more": 44,
+  "closed_up_10_or_more": 44
+ },
+ "by_date": {
+  "2026-12-01": {
+   "n": 30,
+   "median_to_close_pct": 5.71,
+   "mean_to_close_pct": 8.48,
+   "above_entry": 20,
+   "median_high_pct": 10.89,
+   "median_low_pct": -2.81,
+   "closed_down_10_or_more": 4,
+   "closed_up_10_or_more": 12
+  },
+  "2026-12-02": {
+   "n": 21,
+   "median_to_close_pct": 3.57,
+   "mean_to_close_pct": 1.12,
+   "above_entry": 14,
+   "median_high_pct": 10.92,
+   "median_low_pct": -4.78,
+   "closed_down_10_or_more": 1,
+   "closed_up_10_or_more": 5
+  },
+  "2026-12-03": {
+   "n": 17,
+   "median_to_close_pct": 9.74,
+   "mean_to_close_pct": 14.86,
+   "above_entry": 12,
+   "median_high_pct": 20.26,
+   "median_low_pct": -4.36,
+   "closed_down_10_or_more": 4,
+   "closed_up_10_or_more": 7
+  },
+  "2026-12-04": {
+   "n": 14,
+   "median_to_close_pct": -2.97,
+   "mean_to_close_pct": -7.36,
+   "above_entry": 5,
+   "median_high_pct": 8.42,
+   "median_low_pct": -10.83,
+   "closed_down_10_or_more": 5,
+   "closed_up_10_or_more": 2
+  },
+  "2026-12-07": {
+   "n": 22,
+   "median_to_close_pct": -7.64,
+   "mean_to_close_pct": -7.96,
+   "above_entry": 5,
+   "median_high_pct": 7.59,
+   "median_low_pct": -14.86,
+   "closed_down_10_or_more": 8,
+   "closed_up_10_or_more": 0
+  },
+  "2026-12-08": {
+   "n": 24,
+   "median_to_close_pct": -4.48,
+   "mean_to_close_pct": 2.8,
+   "above_entry": 10,
+   "median_high_pct": 11.12,
+   "median_low_pct": -11.46,
+   "closed_down_10_or_more": 9,
+   "closed_up_10_or_more": 5
+  },
+  "2026-12-09": {
+   "n": 24,
+   "median_to_close_pct": -3.94,
+   "mean_to_close_pct": 4.2,
+   "above_entry": 5,
+   "median_high_pct": 8.56,
+   "median_low_pct": -11.54,
+   "closed_down_10_or_more": 8,
+   "closed_up_10_or_more": 4
+  },
+  "2026-12-10": {
+   "n": 26,
+   "median_to_close_pct": 3.08,
+   "mean_to_close_pct": 10.31,
+   "above_entry": 15,
+   "median_high_pct": 12.07,
+   "median_low_pct": -7.77,
+   "closed_down_10_or_more": 5,
+   "closed_up_10_or_more": 9
+  }
+ },
+ "rows": [
+  {
+   "date": "2026-12-01",
+   "symbol": "AEHG",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 1.57,
+   "list_pct": 24.6,
+   "entry": 1.595,
+   "to_close_pct": 4.075235109717856,
+   "high_pct": 4.075235109717856,
+   "low_pct": -3.4482758620689613
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "AMBR",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 0.8399,
+   "list_pct": 30.7,
+   "entry": 0.84,
+   "to_close_pct": 65.47619047619047,
+   "high_pct": 89.2857142857143,
+   "low_pct": 0.23809523809523725
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "BIAF",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 1.92,
+   "list_pct": 29.73,
+   "entry": 2.24,
+   "to_close_pct": 18.08035714285714,
+   "high_pct": 33.03571428571428,
+   "low_pct": -2.2321428571428714
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "CBRG",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 0.9845,
+   "list_pct": 47.38,
+   "entry": 1,
+   "to_close_pct": -12.009999999999998,
+   "high_pct": 3.0000000000000027,
+   "low_pct": -14.400000000000002
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "CBRX",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 2.99,
+   "list_pct": 51.01,
+   "entry": 3.055,
+   "to_close_pct": -12.602291325695592,
+   "high_pct": 1.1456628477904962,
+   "low_pct": -15.384615384615385
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "CETX",
+   "first_seen_utc": "2026-12-01T20:29:55.614238+00:00",
+   "list_price": 0.7199,
+   "list_pct": 37.75,
+   "entry": 0.6846,
+   "to_close_pct": 2.132632193981898,
+   "high_pct": 2.132632193981898,
+   "low_pct": 2.132632193981898
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "CIFG",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 0.4738,
+   "list_pct": 26.52,
+   "entry": 0.475,
+   "to_close_pct": -3.157894736842093,
+   "high_pct": 6.27368421052632,
+   "low_pct": -3.157894736842093
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "DEFT",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 0.3478,
+   "list_pct": 29.78,
+   "entry": 0.3521,
+   "to_close_pct": 3.010508378301613,
+   "high_pct": 6.333428003408126,
+   "low_pct": -1.8460664583925035
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "DFNS",
+   "first_seen_utc": "2026-12-01T17:05:37.199799+00:00",
+   "list_price": 1.645,
+   "list_pct": 28.52,
+   "entry": 1.7,
+   "to_close_pct": -10.882352941176476,
+   "high_pct": 5.882352941176472,
+   "low_pct": -13.235294117647056
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "ELPW",
+   "first_seen_utc": "2026-12-01T15:46:30.262072+00:00",
+   "list_price": 0.85,
+   "list_pct": 26.3,
+   "entry": 0.8754,
+   "to_close_pct": 11.377655928718312,
+   "high_pct": 24.514507653644067,
+   "low_pct": -5.5403244231208575
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "EMAT",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 1.05,
+   "list_pct": 28.82,
+   "entry": 1.03,
+   "to_close_pct": 13.10679611650485,
+   "high_pct": 18.446601941747566,
+   "low_pct": 0.4854368932038833
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "GLAS",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 1.8688,
+   "list_pct": 58.37,
+   "entry": 1.93,
+   "to_close_pct": 27.461139896373066,
+   "high_pct": 28.23834196891193,
+   "low_pct": -2.0725388601036343
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "HDRN",
+   "first_seen_utc": "2026-12-01T17:05:37.199799+00:00",
+   "list_price": 0.227,
+   "list_pct": 29.71,
+   "entry": 0.2325,
+   "to_close_pct": 33.33333333333333,
+   "high_pct": 69.6774193548387,
+   "low_pct": -0.9892473118279677
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "INHD",
+   "first_seen_utc": "2026-12-01T19:09:17.916154+00:00",
+   "list_price": 2.2994,
+   "list_pct": 34.47,
+   "entry": 2.38,
+   "to_close_pct": 19.327731092436974,
+   "high_pct": 32.7731092436975,
+   "low_pct": 0.42016806722691147
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "IRE",
+   "first_seen_utc": "2026-12-01T15:46:30.262072+00:00",
+   "list_price": 0.9952,
+   "list_pct": 25.21,
+   "entry": 0.98,
+   "to_close_pct": -9.387755102040817,
+   "high_pct": -0.46938775510203534,
+   "low_pct": -10.204081632653061
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "LAES",
+   "first_seen_utc": "2026-12-01T15:52:34.862633+00:00",
+   "list_price": 2.18,
+   "list_pct": 25.29,
+   "entry": 2.15,
+   "to_close_pct": 2.7906976744185963,
+   "high_pct": 8.837209302325588,
+   "low_pct": -1.3953488372092981
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "LICN",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 1.655,
+   "list_pct": 22.59,
+   "entry": 1.72,
+   "to_close_pct": 3.779069767441867,
+   "high_pct": 7.558139534883734,
+   "low_pct": -5.813953488372081
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "LOOP",
+   "first_seen_utc": "2026-12-01T15:46:30.262072+00:00",
+   "list_price": 0.1579,
+   "list_pct": 26.32,
+   "entry": 0.1574,
+   "to_close_pct": 18.742058449809406,
+   "high_pct": 25.47649301143582,
+   "low_pct": -4.3202033036848775
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "NBIG",
+   "first_seen_utc": "2026-12-01T15:46:30.262072+00:00",
+   "list_price": 2.5451,
+   "list_pct": 24.76,
+   "entry": 2.55,
+   "to_close_pct": -5.490196078431364,
+   "high_pct": 1.1764705882353121,
+   "low_pct": -5.882352941176472
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "PRFX",
+   "first_seen_utc": "2026-12-01T17:34:03.625717+00:00",
+   "list_price": 1.31,
+   "list_pct": 34.61,
+   "entry": 1.32,
+   "to_close_pct": 0.0,
+   "high_pct": 8.712121212121215,
+   "low_pct": -3.0303030303030276
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "SCLX",
+   "first_seen_utc": "2026-12-01T17:34:03.625717+00:00",
+   "list_price": 1.26,
+   "list_pct": 30.95,
+   "entry": 1.285,
+   "to_close_pct": 24.90272373540856,
+   "high_pct": 26.070038910505854,
+   "low_pct": 1.945525291828809
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "SMX",
+   "first_seen_utc": "2026-12-01T20:19:17.228238+00:00",
+   "list_price": 2.73,
+   "list_pct": 34.48,
+   "entry": 2.86,
+   "to_close_pct": 7.342657342657333,
+   "high_pct": 12.937062937062937,
+   "low_pct": 0.5244755244755206
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "SRFM",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 0.4855,
+   "list_pct": 21.37,
+   "entry": 0.48,
+   "to_close_pct": 9.000000000000007,
+   "high_pct": 14.583333333333348,
+   "low_pct": -0.187499999999996
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "STEM",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 1.01,
+   "list_pct": 23.17,
+   "entry": 1.05,
+   "to_close_pct": 30.000000000000004,
+   "high_pct": 31.428571428571406,
+   "low_pct": -1.904761904761909
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "TAOX",
+   "first_seen_utc": "2026-12-01T15:34:20.487085+00:00",
+   "list_price": 2.14,
+   "list_pct": 24.42,
+   "entry": 2.22,
+   "to_close_pct": -5.630630630630629,
+   "high_pct": -0.9009009009009028,
+   "low_pct": -5.855855855855873
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "TDIC",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 1.6502,
+   "list_pct": 22.24,
+   "entry": 1.69,
+   "to_close_pct": 7.692307692307709,
+   "high_pct": 15.976331360946737,
+   "low_pct": -4.733727810650878
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "TPST",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 0.419,
+   "list_pct": 38.19,
+   "entry": 0.4206,
+   "to_close_pct": 13.338088445078466,
+   "high_pct": 34.87874465049929,
+   "low_pct": -1.4978601997146845
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "TRUG",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 1.94,
+   "list_pct": 50.97,
+   "entry": 1.99,
+   "to_close_pct": -13.06532663316583,
+   "high_pct": 4.522613065326642,
+   "low_pct": -16.582914572864325
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "TWG",
+   "first_seen_utc": "2026-12-01T15:25:13.094514+00:00",
+   "list_price": 1.545,
+   "list_pct": 23.6,
+   "entry": 1.55,
+   "to_close_pct": 0.0,
+   "high_pct": 7.741935483870965,
+   "low_pct": -2.580645161290329
+  },
+  {
+   "date": "2026-12-01",
+   "symbol": "YOUL",
+   "first_seen_utc": "2026-12-01T16:26:04.041588+00:00",
+   "list_price": 0.2052,
+   "list_pct": 33.16,
+   "entry": 0.2132,
+   "to_close_pct": 11.726078799249517,
+   "high_pct": 27.626641651031903,
+   "low_pct": -14.868667917448409
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "AIXI",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 2.115,
+   "list_pct": 51.07,
+   "entry": 2.13,
+   "to_close_pct": 11.267605633802823,
+   "high_pct": 15.023474178403774,
+   "low_pct": -11.267605633802813
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "AMOD",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 0.6568,
+   "list_pct": 54.91,
+   "entry": 0.6783,
+   "to_close_pct": -83.69453044375645,
+   "high_pct": 10.924369747899142,
+   "low_pct": -87.73404098481498
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "ASPI",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 1.955,
+   "list_pct": 22.19,
+   "entry": 1.98,
+   "to_close_pct": 22.22222222222221,
+   "high_pct": 24.74747474747476,
+   "low_pct": -0.5050505050505083
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "BFRG",
+   "first_seen_utc": "2026-12-02T18:15:51.983884+00:00",
+   "list_price": 2.7315,
+   "list_pct": 27.05,
+   "entry": 2.65,
+   "to_close_pct": 28.301886792452823,
+   "high_pct": 36.603773584905674,
+   "low_pct": 3.396226415094361
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "BNGO",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 1.1303,
+   "list_pct": 29.77,
+   "entry": 1.115,
+   "to_close_pct": -2.6905829596412634,
+   "high_pct": 0.4484304932735439,
+   "low_pct": -6.278026905829604
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "BSIN",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 1.349,
+   "list_pct": 28.48,
+   "entry": 1.34,
+   "to_close_pct": -5.97014925373135,
+   "high_pct": 3.731343283582067,
+   "low_pct": -7.462686567164189
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "BTQ",
+   "first_seen_utc": "2026-12-02T20:13:06.849462+00:00",
+   "list_price": 2.64,
+   "list_pct": 27.54,
+   "entry": 2.64,
+   "to_close_pct": 3.5984848484848397,
+   "high_pct": 4.924242424242431,
+   "low_pct": -1.3257575757575801
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "BYAH",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 1.9701,
+   "list_pct": 64.18,
+   "entry": 1.945,
+   "to_close_pct": 20.30848329048842,
+   "high_pct": 25.449871465295626,
+   "low_pct": -5.9125964010282805
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "CIRC",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 0.4468,
+   "list_pct": 28.43,
+   "entry": 0.4535,
+   "to_close_pct": 13.274531422271242,
+   "high_pct": 25.667034178610805,
+   "low_pct": -3.4178610804851184
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "LAES",
+   "first_seen_utc": "2026-12-02T18:55:25.091228+00:00",
+   "list_price": 2.945,
+   "list_pct": 32.66,
+   "entry": 2.88,
+   "to_close_pct": 4.166666666666674,
+   "high_pct": 6.076388888888906,
+   "low_pct": -3.819444444444442
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "RYDE",
+   "first_seen_utc": "2026-12-02T15:48:11.695888+00:00",
+   "list_price": 0.295,
+   "list_pct": 22.41,
+   "entry": 0.2968,
+   "to_close_pct": 2.1563342318059453,
+   "high_pct": 3.5040431266846195,
+   "low_pct": -11.556603773584905
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "STEM",
+   "first_seen_utc": "2026-12-02T16:13:18.215904+00:00",
+   "list_price": 1.8,
+   "list_pct": 31.39,
+   "entry": 1.78,
+   "to_close_pct": -1.6853932584269704,
+   "high_pct": 15.168539325842678,
+   "low_pct": -4.7752808988763995
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "TDIC",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 2.3001,
+   "list_pct": 27.78,
+   "entry": 2.24,
+   "to_close_pct": 3.5714285714285587,
+   "high_pct": 8.03571428571428,
+   "low_pct": -4.464285714285721
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "TGEN",
+   "first_seen_utc": "2026-12-02T16:27:25.509006+00:00",
+   "list_price": 2.57,
+   "list_pct": 28.5,
+   "entry": 2.575,
+   "to_close_pct": 2.9126213592232997,
+   "high_pct": 14.563106796116498,
+   "low_pct": -2.1359223300970953
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "USGG",
+   "first_seen_utc": "2026-12-02T15:48:11.695888+00:00",
+   "list_price": 1.04,
+   "list_pct": 19.1,
+   "entry": 1.04,
+   "to_close_pct": 3.8461538461538547,
+   "high_pct": 9.615384615384603,
+   "low_pct": -2.8846153846153855
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "VGAS",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 2.9499,
+   "list_pct": 195.34,
+   "entry": 2.89,
+   "to_close_pct": 6.92041522491349,
+   "high_pct": 22.6643598615917,
+   "low_pct": -3.460207612456745
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "VRAX",
+   "first_seen_utc": "2026-12-02T18:03:41.749468+00:00",
+   "list_price": 0.54,
+   "list_pct": 29.0,
+   "entry": 0.5565,
+   "to_close_pct": -5.39083557951483,
+   "high_pct": 5.840071877807729,
+   "low_pct": -8.31985624438455
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "YOUL",
+   "first_seen_utc": "2026-12-02T18:17:53.885315+00:00",
+   "list_price": 0.31,
+   "list_pct": 27.57,
+   "entry": 0.2894,
+   "to_close_pct": -1.5203870076019421,
+   "high_pct": 6.94540428472703,
+   "low_pct": -6.668970283344844
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "ZEO",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 0.298,
+   "list_pct": 26.81,
+   "entry": 0.3195,
+   "to_close_pct": -9.671361502347409,
+   "high_pct": 13.928012519561817,
+   "low_pct": -20.156494522691716
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "ZNB",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 0.2725,
+   "list_pct": 26.22,
+   "entry": 0.272,
+   "to_close_pct": 9.191176470588225,
+   "high_pct": 19.779411764705856,
+   "low_pct": -3.345588235294117
+  },
+  {
+   "date": "2026-12-02",
+   "symbol": "ZSQR",
+   "first_seen_utc": "2026-12-02T15:33:00.172354+00:00",
+   "list_price": 1.815,
+   "list_pct": 19.41,
+   "entry": 1.815,
+   "to_close_pct": 2.4793388429752206,
+   "high_pct": 3.3057851239669533,
+   "low_pct": -6.8870523415977996
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "AIAI",
+   "first_seen_utc": "2026-12-03T15:09:07.916799+00:00",
+   "list_price": 0.53,
+   "list_pct": 26.49,
+   "entry": 0.5115,
+   "to_close_pct": -12.981427174975558,
+   "high_pct": 4.203323558162286,
+   "low_pct": -16.539589442815238
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "AUID",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 0.217,
+   "list_pct": 33.37,
+   "entry": 0.2929,
+   "to_close_pct": 43.73506316148856,
+   "high_pct": 89.9283031751451,
+   "low_pct": -20.245817685216792
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "BFLR",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 0.0173,
+   "list_pct": 19.31,
+   "entry": 0.0172,
+   "to_close_pct": 3.488372093023262,
+   "high_pct": 12.209302325581394,
+   "low_pct": -4.069767441860462
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "BIAF",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 2.8,
+   "list_pct": 29.63,
+   "entry": 2.96,
+   "to_close_pct": -17.73648648648648,
+   "high_pct": 9.121621621621623,
+   "low_pct": -19.256756756756754
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "CIGL",
+   "first_seen_utc": "2026-12-03T14:52:55.045468+00:00",
+   "list_price": 0.58,
+   "list_pct": 20.31,
+   "entry": 0.5763,
+   "to_close_pct": -39.73624848169357,
+   "high_pct": -4.511539128925913,
+   "low_pct": -39.73624848169357
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "CYAB",
+   "first_seen_utc": "2026-12-03T17:09:00.249001+00:00",
+   "list_price": 1.96,
+   "list_pct": 32.43,
+   "entry": 1.95,
+   "to_close_pct": 9.743589743589753,
+   "high_pct": 21.53846153846155,
+   "low_pct": -4.102564102564099
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "FGL",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 1.105,
+   "list_pct": 110.28,
+   "entry": 1.01,
+   "to_close_pct": 14.851485148514843,
+   "high_pct": 42.574257425742566,
+   "low_pct": -8.722772277227719
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "GP",
+   "first_seen_utc": "2026-12-03T14:52:55.045468+00:00",
+   "list_price": 1.435,
+   "list_pct": 18.6,
+   "entry": 1.45,
+   "to_close_pct": 15.172413793103456,
+   "high_pct": 23.448275862068968,
+   "low_pct": -3.7931034482758585
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "INV",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 0.092,
+   "list_pct": 80.75,
+   "entry": 0.086,
+   "to_close_pct": 205.81395348837214,
+   "high_pct": 248.25581395348837,
+   "low_pct": -2.209302325581397
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "LICN",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 1.97,
+   "list_pct": 45.93,
+   "entry": 1.95,
+   "to_close_pct": 10.769230769230775,
+   "high_pct": 25.64102564102566,
+   "low_pct": -2.051282051282055
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "LOOP",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 0.29,
+   "list_pct": 55.08,
+   "entry": 0.2846,
+   "to_close_pct": -25.50948699929727,
+   "high_pct": -0.913562895291653,
+   "low_pct": -27.758257203092064
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "MVST",
+   "first_seen_utc": "2026-12-03T14:52:55.045468+00:00",
+   "list_price": 0.3859,
+   "list_pct": 18.52,
+   "entry": 0.4149,
+   "to_close_pct": 5.736322005302474,
+   "high_pct": 11.23162207760906,
+   "low_pct": -1.7112557242709103
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "PDSB",
+   "first_seen_utc": "2026-12-03T19:17:25.290337+00:00",
+   "list_price": 0.9,
+   "list_pct": 33.45,
+   "entry": 0.887,
+   "to_close_pct": -7.034949267192781,
+   "high_pct": 0.6651634723788158,
+   "low_pct": -13.13416009019166
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "QCLS",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 0.3523,
+   "list_pct": 22.97,
+   "entry": 0.3597,
+   "to_close_pct": 23.40839588546011,
+   "high_pct": 38.72671670836807,
+   "low_pct": -4.364748401445661
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "QNC",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 1.755,
+   "list_pct": 21.88,
+   "entry": 1.665,
+   "to_close_pct": 12.9129129129129,
+   "high_pct": 23.1231231231231,
+   "low_pct": -0.30030030030030463
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "QTEX",
+   "first_seen_utc": "2026-12-03T14:39:44.954173+00:00",
+   "list_price": 1.0588,
+   "list_pct": 28.92,
+   "entry": 0.9657,
+   "to_close_pct": 0.14497255876566584,
+   "high_pct": 6.1406233820026745,
+   "low_pct": -5.094749922336128
+  },
+  {
+   "date": "2026-12-03",
+   "symbol": "SLGB",
+   "first_seen_utc": "2026-12-03T14:52:55.045468+00:00",
+   "list_price": 0.183,
+   "list_pct": 21.27,
+   "entry": 0.1826,
+   "to_close_pct": 9.802847754654987,
+   "high_pct": 20.262869660460005,
+   "low_pct": -2.847754654983581
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "ABTS",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 0.14,
+   "list_pct": 55.56,
+   "entry": 0.1342,
+   "to_close_pct": -40.61102831594636,
+   "high_pct": 9.538002980625905,
+   "low_pct": -46.94485842026827
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "CIGL",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 0.4542,
+   "list_pct": 26.17,
+   "entry": 0.455,
+   "to_close_pct": -4.989010989010989,
+   "high_pct": 10.967032967032964,
+   "low_pct": -4.989010989010989
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "DPU",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 1.0102,
+   "list_pct": 23.51,
+   "entry": 1.05,
+   "to_close_pct": 14.761904761904754,
+   "high_pct": 15.238095238095228,
+   "low_pct": -2.3809523809523947
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "ELPW",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 0.9912,
+   "list_pct": 27.57,
+   "entry": 1.03,
+   "to_close_pct": 1.4563106796116498,
+   "high_pct": 20.873786407767003,
+   "low_pct": -9.592233009708739
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "EVRL",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 1.6999,
+   "list_pct": 270.19,
+   "entry": 1.59,
+   "to_close_pct": -19.811320754716988,
+   "high_pct": 2.515723270440229,
+   "low_pct": -33.64779874213837
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "FSP",
+   "first_seen_utc": "2026-12-04T18:10:02.492167+00:00",
+   "list_price": 0.47,
+   "list_pct": 24.04,
+   "entry": 0.4731,
+   "to_close_pct": -4.185161699429307,
+   "high_pct": 2.0714436694144966,
+   "low_pct": -4.185161699429307
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "HIHO",
+   "first_seen_utc": "2026-12-04T16:05:07.948201+00:00",
+   "list_price": 0.8266,
+   "list_pct": 21.54,
+   "entry": 0.845,
+   "to_close_pct": -1.763313609467454,
+   "high_pct": 7.301775147929002,
+   "low_pct": -5.218934911242612
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "OFAL",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 2.48,
+   "list_pct": 29.84,
+   "entry": 2.53,
+   "to_close_pct": -12.648221343873512,
+   "high_pct": 4.743083003952564,
+   "low_pct": -21.739130434782606
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "PLAG",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 0.6827,
+   "list_pct": 71.1,
+   "entry": 0.7498,
+   "to_close_pct": -50.653507602027204,
+   "high_pct": 13.056815150706846,
+   "low_pct": -51.38703654307816
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "POLA",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 0.3666,
+   "list_pct": 86.56,
+   "entry": 0.3739,
+   "to_close_pct": -1.0163145225996373,
+   "high_pct": 10.644557368280294,
+   "low_pct": -18.21342604974592
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "PSNY",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 2.9077,
+   "list_pct": 32.17,
+   "entry": 2.785,
+   "to_close_pct": 0.8976660682226134,
+   "high_pct": 6.642728904847406,
+   "low_pct": -12.387791741472176
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "SPWR",
+   "first_seen_utc": "2026-12-04T15:02:25.436295+00:00",
+   "list_price": 2.9479,
+   "list_pct": 27.06,
+   "entry": 2.89,
+   "to_close_pct": 25.086505190311414,
+   "high_pct": 47.40484429065744,
+   "low_pct": -0.17301038062285112
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "SRTM",
+   "first_seen_utc": "2026-12-04T17:25:16.486576+00:00",
+   "list_price": 0.1902,
+   "list_pct": 22.71,
+   "entry": 0.1766,
+   "to_close_pct": -10.192525481313709,
+   "high_pct": -4.869762174405434,
+   "low_pct": -12.061155152887892
+  },
+  {
+   "date": "2026-12-04",
+   "symbol": "SWRD",
+   "first_seen_utc": "2026-12-04T17:25:16.486576+00:00",
+   "list_price": 1.47,
+   "list_pct": 21.49,
+   "entry": 1.46,
+   "to_close_pct": 0.6849315068493178,
+   "high_pct": 0.6849315068493178,
+   "low_pct": -4.794520547945213
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "AMOD",
+   "first_seen_utc": "2026-12-07T15:23:09.596659+00:00",
+   "list_price": 0.0905,
+   "list_pct": 25.69,
+   "entry": 0.0894,
+   "to_close_pct": 3.2438478747203625,
+   "high_pct": 8.053691275167797,
+   "low_pct": -4.138702460850108
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "ATER",
+   "first_seen_utc": "2026-12-07T19:49:11.808567+00:00",
+   "list_price": 1.825,
+   "list_pct": 26.74,
+   "entry": 1.82,
+   "to_close_pct": -2.472527472527486,
+   "high_pct": 0.0,
+   "low_pct": -6.593406593406604
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "BDMD",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 0.1466,
+   "list_pct": 22.06,
+   "entry": 0.1496,
+   "to_close_pct": 5.882352941176472,
+   "high_pct": 9.02406417112298,
+   "low_pct": -3.208556149732622
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "EQS",
+   "first_seen_utc": "2026-12-07T15:38:22.777932+00:00",
+   "list_price": 0.75,
+   "list_pct": 53.22,
+   "entry": 0.5754,
+   "to_close_pct": -6.01320820298924,
+   "high_pct": 8.394160583941602,
+   "low_pct": -16.12791101842197
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "GEMI",
+   "first_seen_utc": "2026-12-07T16:24:28.115711+00:00",
+   "list_price": 1.7,
+   "list_pct": 21.43,
+   "entry": 1.68,
+   "to_close_pct": -7.14285714285714,
+   "high_pct": 0.5952380952380931,
+   "low_pct": -8.92857142857142
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "HMR",
+   "first_seen_utc": "2026-12-07T15:23:09.596659+00:00",
+   "list_price": 2.15,
+   "list_pct": 20.11,
+   "entry": 2.15,
+   "to_close_pct": -8.837209302325578,
+   "high_pct": 2.7906976744185963,
+   "low_pct": -12.558139534883727
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "ICCM",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 1.325,
+   "list_pct": 39.52,
+   "entry": 1.275,
+   "to_close_pct": 0.39215686274509665,
+   "high_pct": 12.15686274509804,
+   "low_pct": -15.294117647058814
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "IHRT",
+   "first_seen_utc": "2026-12-07T15:38:22.777932+00:00",
+   "list_price": 0.4035,
+   "list_pct": 18.96,
+   "entry": 0.4009,
+   "to_close_pct": -2.170117236218505,
+   "high_pct": 2.045397854826647,
+   "low_pct": -4.988775255674726
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "IMTE",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 0.4597,
+   "list_pct": 32.86,
+   "entry": 0.3805,
+   "to_close_pct": -4.310118265440222,
+   "high_pct": 1.0512483574244502,
+   "low_pct": -4.310118265440222
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "INV",
+   "first_seen_utc": "2026-12-07T15:23:09.596659+00:00",
+   "list_price": 0.1569,
+   "list_pct": 20.05,
+   "entry": 0.1652,
+   "to_close_pct": -15.859564164648909,
+   "high_pct": 31.65859564164648,
+   "low_pct": -17.857142857142872
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "NTHI",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 2.4388,
+   "list_pct": 22.55,
+   "entry": 2.49,
+   "to_close_pct": -23.293172690763065,
+   "high_pct": 3.0120481927710774,
+   "low_pct": -30.923694779116474
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "POAS",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 2.36,
+   "list_pct": 61.64,
+   "entry": 2.445,
+   "to_close_pct": -14.928425357873198,
+   "high_pct": 9.202453987730074,
+   "low_pct": -26.58486707566462
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "PPBT",
+   "first_seen_utc": "2026-12-07T15:38:22.777932+00:00",
+   "list_price": 1.23,
+   "list_pct": 23.0,
+   "entry": 1.18,
+   "to_close_pct": -8.898305084745761,
+   "high_pct": 4.661016949152552,
+   "low_pct": -42.86440677966101
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "PRFX",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 1.64,
+   "list_pct": 17.14,
+   "entry": 1.645,
+   "to_close_pct": -0.911854103343468,
+   "high_pct": 3.039513677811545,
+   "low_pct": -1.5197568389057725
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "PUSA",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 1.9308,
+   "list_pct": 19.19,
+   "entry": 1.95,
+   "to_close_pct": -16.41025641025642,
+   "high_pct": 0.2564102564102555,
+   "low_pct": -17.43589743589743
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "RDHL",
+   "first_seen_utc": "2026-12-07T15:03:54.024614+00:00",
+   "list_price": 0.5563,
+   "list_pct": 16.92,
+   "entry": 0.57,
+   "to_close_pct": -10.10526315789474,
+   "high_pct": 23.859649122807024,
+   "low_pct": -11.929824561403501
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "TWG",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 2.72,
+   "list_pct": 60.0,
+   "entry": 2.65,
+   "to_close_pct": -16.226415094339607,
+   "high_pct": 26.792452830188672,
+   "low_pct": -18.867924528301884
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "WBUY",
+   "first_seen_utc": "2026-12-07T17:34:24.069601+00:00",
+   "list_price": 0.5066,
+   "list_pct": 23.56,
+   "entry": 0.5199,
+   "to_close_pct": -15.175995383727647,
+   "high_pct": -9.597999615310648,
+   "low_pct": -17.29178688209272
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "WFF",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 1.8193,
+   "list_pct": 154.41,
+   "entry": 1.71,
+   "to_close_pct": -31.57894736842105,
+   "high_pct": 59.356725146198826,
+   "low_pct": -38.88888888888889
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "XTND",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 2.345,
+   "list_pct": 27.45,
+   "entry": 2.3,
+   "to_close_pct": 6.304347826086953,
+   "high_pct": 9.130434782608688,
+   "low_pct": -4.347826086956507
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "ZENA",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 0.558,
+   "list_pct": 21.75,
+   "entry": 0.5626,
+   "to_close_pct": -8.140774973338061,
+   "high_pct": 7.127621756132241,
+   "low_pct": -14.432989690721653
+  },
+  {
+   "date": "2026-12-07",
+   "symbol": "ZYN",
+   "first_seen_utc": "2026-12-07T14:58:50.076564+00:00",
+   "list_price": 0.392,
+   "list_pct": 59.09,
+   "entry": 0.3841,
+   "to_close_pct": 1.5620932048945546,
+   "high_pct": 18.45873470450403,
+   "low_pct": -16.1155948971622
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "AIAI",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 0.384,
+   "list_pct": 19.96,
+   "entry": 0.3842,
+   "to_close_pct": 18.193649141072356,
+   "high_pct": 30.14055179593962,
+   "low_pct": -1.665799062988016
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "AUID",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 0.5483,
+   "list_pct": 141.54,
+   "entry": 0.5447,
+   "to_close_pct": -27.50137690471819,
+   "high_pct": 19.331742243436768,
+   "low_pct": -30.20011015237746
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "CHGA",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 1.33,
+   "list_pct": 14.66,
+   "entry": 1.315,
+   "to_close_pct": -5.703422053231932,
+   "high_pct": 14.448669201520904,
+   "low_pct": -7.984790874524716
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "CISO",
+   "first_seen_utc": "2026-12-08T15:18:44.207355+00:00",
+   "list_price": 0.152,
+   "list_pct": 25.93,
+   "entry": 0.1494,
+   "to_close_pct": -12.182061579651936,
+   "high_pct": 29.38420348058901,
+   "low_pct": -16.733601070950478
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "DAIC",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 0.63,
+   "list_pct": 33.56,
+   "entry": 0.6225,
+   "to_close_pct": -14.538152610441768,
+   "high_pct": 28.321285140562225,
+   "low_pct": -19.67871485943776
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "EVRL",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 1.29,
+   "list_pct": 16.22,
+   "entry": 1.3,
+   "to_close_pct": -13.846153846153841,
+   "high_pct": 7.692307692307687,
+   "low_pct": -15.384615384615385
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "FAMI",
+   "first_seen_utc": "2026-12-08T16:13:28.416254+00:00",
+   "list_price": 0.1693,
+   "list_pct": 66.63,
+   "entry": 0.195,
+   "to_close_pct": 91.28205128205127,
+   "high_pct": 176.8205128205128,
+   "low_pct": -19.692307692307697
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "IMCC",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 0.4001,
+   "list_pct": 29.19,
+   "entry": 0.4072,
+   "to_close_pct": 4.371316306483286,
+   "high_pct": 22.78978388998034,
+   "low_pct": -10.559921414538309
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "INVZ",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 2.27,
+   "list_pct": 12.94,
+   "entry": 2.2,
+   "to_close_pct": 0.4545454545454408,
+   "high_pct": 2.954545454545454,
+   "low_pct": -4.3181818181818326
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "LGHL",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 0.9289,
+   "list_pct": 30.1,
+   "entry": 0.9738,
+   "to_close_pct": -22.98213185459026,
+   "high_pct": 1.6122407065105815,
+   "low_pct": -23.01293900184842
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "MBIO",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 0.3011,
+   "list_pct": 20.58,
+   "entry": 0.2979,
+   "to_close_pct": -14.33366901644848,
+   "high_pct": -2.3497818059751596,
+   "low_pct": -17.086270560590798
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "MYND",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 1.72,
+   "list_pct": 72.0,
+   "entry": 1.28,
+   "to_close_pct": 67.1875,
+   "high_pct": 153.90625,
+   "low_pct": 28.125
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "MYSE",
+   "first_seen_utc": "2026-12-08T15:37:59.423889+00:00",
+   "list_price": 0.9225,
+   "list_pct": 36.28,
+   "entry": 1.03,
+   "to_close_pct": 31.553398058252412,
+   "high_pct": 54.36893203883495,
+   "low_pct": -16.07766990291263
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "NTHI",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 2.28,
+   "list_pct": 18.75,
+   "entry": 2.41,
+   "to_close_pct": -7.883817427385886,
+   "high_pct": 7.05394190871369,
+   "low_pct": -8.713692946058094
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "NXAT",
+   "first_seen_utc": "2026-12-08T15:18:44.207355+00:00",
+   "list_price": 0.3751,
+   "list_pct": 19.31,
+   "entry": 0.3601,
+   "to_close_pct": -10.163843376839754,
+   "high_pct": 1.360733129686209,
+   "low_pct": -11.802277145237428
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "QUCY",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 1.0656,
+   "list_pct": 12.87,
+   "entry": 1.05,
+   "to_close_pct": -9.171428571428574,
+   "high_pct": 1.4285714285714235,
+   "low_pct": -11.114285714285721
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "RAYA",
+   "first_seen_utc": "2026-12-08T16:31:43.102677+00:00",
+   "list_price": 0.69,
+   "list_pct": 20.84,
+   "entry": 0.6999,
+   "to_close_pct": 44.306329475639394,
+   "high_pct": 48.59265609372769,
+   "low_pct": -16.40234319188456
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "SKYA",
+   "first_seen_utc": "2026-12-08T19:59:21.028473+00:00",
+   "list_price": 2.1298,
+   "list_pct": 24.55,
+   "entry": 2.155,
+   "to_close_pct": -2.7842227378190088,
+   "high_pct": 1.6241299303944468,
+   "low_pct": -3.0162412993039456
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "STAK",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 2.57,
+   "list_pct": 26.6,
+   "entry": 2.28,
+   "to_close_pct": -37.71929824561403,
+   "high_pct": 3.7280701754386136,
+   "low_pct": -45.614035087719294
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "TOON",
+   "first_seen_utc": "2026-12-08T15:18:44.207355+00:00",
+   "list_price": 0.505,
+   "list_pct": 16.12,
+   "entry": 0.5037,
+   "to_close_pct": -3.2559062934286342,
+   "high_pct": 5.221361921778844,
+   "low_pct": -10.184633710541991
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "TROO",
+   "first_seen_utc": "2026-12-08T16:31:43.102677+00:00",
+   "list_price": 1.49,
+   "list_pct": 19.2,
+   "entry": 1.465,
+   "to_close_pct": 9.897610921501698,
+   "high_pct": 21.501706484641623,
+   "low_pct": -1.7064846416382395
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "WBUY",
+   "first_seen_utc": "2026-12-08T14:54:25.009413+00:00",
+   "list_price": 0.499,
+   "list_pct": 18.5,
+   "entry": 0.5149,
+   "to_close_pct": 7.787919984462999,
+   "high_pct": 7.787919984462999,
+   "low_pct": -1.0293260827345052
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "ZBAO",
+   "first_seen_utc": "2026-12-08T18:15:00.348172+00:00",
+   "list_price": 0.1616,
+   "list_pct": 26.75,
+   "entry": 0.1865,
+   "to_close_pct": -27.292225201072384,
+   "high_pct": 28.15013404825737,
+   "low_pct": -31.74262734584451
+  },
+  {
+   "date": "2026-12-08",
+   "symbol": "ZONE",
+   "first_seen_utc": "2026-12-08T16:50:59.348732+00:00",
+   "list_price": 2.6559,
+   "list_pct": 22.39,
+   "entry": 2.69,
+   "to_close_pct": 1.486988847583648,
+   "high_pct": 4.460966542750944,
+   "low_pct": 0.0
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "ALDX",
+   "first_seen_utc": "2026-12-09T14:51:44.142308+00:00",
+   "list_price": 0.9578,
+   "list_pct": 20.37,
+   "entry": 0.9939,
+   "to_close_pct": -0.2917798571284824,
+   "high_pct": -0.2917798571284824,
+   "low_pct": -10.161988127578226
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "AUID",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 0.517,
+   "list_pct": 29.67,
+   "entry": 0.5055,
+   "to_close_pct": -12.818991097922838,
+   "high_pct": 22.413452027695357,
+   "low_pct": -32.73986152324429
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "BOXL",
+   "first_seen_utc": "2026-12-09T19:45:32.637087+00:00",
+   "list_price": 0.2531,
+   "list_pct": 26.55,
+   "entry": 0.2698,
+   "to_close_pct": -18.791697553743514,
+   "high_pct": 22.016308376575246,
+   "low_pct": -26.61230541141586
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "CODX",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 2.22,
+   "list_pct": 93.04,
+   "entry": 1.935,
+   "to_close_pct": -29.198966408268735,
+   "high_pct": 25.06459948320412,
+   "low_pct": -40.56847545219638
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "COIG",
+   "first_seen_utc": "2026-12-09T14:51:44.142308+00:00",
+   "list_price": 1.64,
+   "list_pct": 20.4,
+   "entry": 1.67,
+   "to_close_pct": -4.79041916167664,
+   "high_pct": 2.39520958083832,
+   "low_pct": -4.79041916167664
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "CONL",
+   "first_seen_utc": "2026-12-09T14:43:38.151844+00:00",
+   "list_price": 1.6366,
+   "list_pct": 17.74,
+   "entry": 1.68,
+   "to_close_pct": -2.3809523809523836,
+   "high_pct": 4.761904761904767,
+   "low_pct": -5.952380952380942
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "DTSS",
+   "first_seen_utc": "2026-12-09T14:51:44.142308+00:00",
+   "list_price": 0.7281,
+   "list_pct": 31.17,
+   "entry": 0.58,
+   "to_close_pct": 96.55172413793103,
+   "high_pct": 112.06896551724137,
+   "low_pct": 6.982758620689666
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "ERNA",
+   "first_seen_utc": "2026-12-09T17:07:29.970054+00:00",
+   "list_price": 1.92,
+   "list_pct": 21.52,
+   "entry": 1.99,
+   "to_close_pct": -14.824120603015068,
+   "high_pct": 9.045226130653262,
+   "low_pct": -14.824120603015068
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "FAMI",
+   "first_seen_utc": "2026-12-09T15:26:09.717696+00:00",
+   "list_price": 0.5162,
+   "list_pct": 36.16,
+   "entry": 0.7461,
+   "to_close_pct": 162.69937005763305,
+   "high_pct": 162.69937005763305,
+   "low_pct": -20.922128401018636
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "FFAI",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 0.1136,
+   "list_pct": 24.15,
+   "entry": 0.1166,
+   "to_close_pct": 27.95883361921099,
+   "high_pct": 87.90737564322471,
+   "low_pct": -3.516295025728977
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "GMM",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 1.09,
+   "list_pct": 27.02,
+   "entry": 1.045,
+   "to_close_pct": -3.349282296650713,
+   "high_pct": 0.4784688995215447,
+   "low_pct": -15.454545454545453
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "GNLX",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 1.95,
+   "list_pct": 26.62,
+   "entry": 1.9,
+   "to_close_pct": 0.0,
+   "high_pct": 6.315789473684208,
+   "low_pct": -6.315789473684208
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "HUBC",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 1.12,
+   "list_pct": 103.23,
+   "entry": 1.28,
+   "to_close_pct": -46.68750000000001,
+   "high_pct": 14.0625,
+   "low_pct": -55.46875
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "JEM",
+   "first_seen_utc": "2026-12-09T17:44:59.186264+00:00",
+   "list_price": 0.6405,
+   "list_pct": 22.54,
+   "entry": 0.6364,
+   "to_close_pct": -4.446888749214328,
+   "high_pct": -2.671275927089878,
+   "low_pct": -6.191074795725959
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "JTAI",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 0.6706,
+   "list_pct": 36.33,
+   "entry": 0.6373,
+   "to_close_pct": -20.94774831319629,
+   "high_pct": 0.4236623254354255,
+   "low_pct": -27.82049270359328
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "MOBX",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 1.5898,
+   "list_pct": 69.96,
+   "entry": 1.61,
+   "to_close_pct": 6.521739130434789,
+   "high_pct": 9.006211180124213,
+   "low_pct": -13.66459627329194
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "OBAI",
+   "first_seen_utc": "2026-12-09T16:01:36.109001+00:00",
+   "list_price": 0.43,
+   "list_pct": 26.58,
+   "entry": 0.3807,
+   "to_close_pct": -14.919884423430519,
+   "high_pct": -0.31520882584711307,
+   "low_pct": -18.544785920672446
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "OMSW",
+   "first_seen_utc": "2026-12-09T18:37:40.070728+00:00",
+   "list_price": 1.86,
+   "list_pct": 20.78,
+   "entry": 1.87,
+   "to_close_pct": -4.545454545454552,
+   "high_pct": -0.5347593582887722,
+   "low_pct": -6.417112299465244
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "PDSB",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 0.6992,
+   "list_pct": 18.47,
+   "entry": 0.7145,
+   "to_close_pct": -10.720783764870534,
+   "high_pct": 8.971308607417772,
+   "low_pct": -12.484254723582932
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "RKTO",
+   "first_seen_utc": "2026-12-09T16:53:18.001885+00:00",
+   "list_price": 0.3418,
+   "list_pct": 22.68,
+   "entry": 0.3317,
+   "to_close_pct": -2.7132951462164656,
+   "high_pct": 8.139885438649387,
+   "low_pct": -3.4066927946939884
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "STEM",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 0.989,
+   "list_pct": 17.74,
+   "entry": 0.995,
+   "to_close_pct": -9.31658291457287,
+   "high_pct": 9.547738693467345,
+   "low_pct": -12.351758793969847
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "TOPP",
+   "first_seen_utc": "2026-12-09T14:41:36.643627+00:00",
+   "list_price": 0.3731,
+   "list_pct": 22.33,
+   "entry": 0.355,
+   "to_close_pct": 12.33802816901408,
+   "high_pct": 23.352112676056347,
+   "low_pct": -0.7042253521126751
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "XHLD",
+   "first_seen_utc": "2026-12-09T17:07:29.970054+00:00",
+   "list_price": 0.85,
+   "list_pct": 21.43,
+   "entry": 0.8699,
+   "to_close_pct": -3.4371766869755183,
+   "high_pct": 5.713300379353936,
+   "low_pct": -3.4371766869755183
+  },
+  {
+   "date": "2026-12-09",
+   "symbol": "ZBAO",
+   "first_seen_utc": "2026-12-09T16:55:19.715339+00:00",
+   "list_price": 0.1681,
+   "list_pct": 24.52,
+   "entry": 0.166,
+   "to_close_pct": -1.1445783132530196,
+   "high_pct": 7.4698795180722755,
+   "low_pct": -10.72289156626507
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "AURE",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.6402,
+   "list_pct": 40.46,
+   "entry": 0.6244,
+   "to_close_pct": 22.325432415118527,
+   "high_pct": 37.732222934016654,
+   "low_pct": -12.331838565022412
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "AXG",
+   "first_seen_utc": "2026-12-10T18:15:50.064023+00:00",
+   "list_price": 0.8198,
+   "list_pct": 25.95,
+   "entry": 0.814,
+   "to_close_pct": 6.818181818181834,
+   "high_pct": 8.476658476658482,
+   "low_pct": -3.1941031941031817
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "CNEY",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 1.36,
+   "list_pct": 335.34,
+   "entry": 1.505,
+   "to_close_pct": 44.85049833887045,
+   "high_pct": 62.790697674418624,
+   "low_pct": -23.588039867109632
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "EH",
+   "first_seen_utc": "2026-12-10T17:06:53.657105+00:00",
+   "list_price": 2.875,
+   "list_pct": 19.79,
+   "entry": 2.885,
+   "to_close_pct": -4.679376083188902,
+   "high_pct": 0.0,
+   "low_pct": -6.759098786828421
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "HDRN",
+   "first_seen_utc": "2026-12-10T16:40:29.213036+00:00",
+   "list_price": 0.2599,
+   "list_pct": 20.05,
+   "entry": 0.255,
+   "to_close_pct": 31.215686274509814,
+   "high_pct": 32.7843137254902,
+   "low_pct": -0.7843137254901933
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "ICCM",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 1.5499,
+   "list_pct": 53.46,
+   "entry": 1.52,
+   "to_close_pct": -30.263157894736835,
+   "high_pct": 20.065789473684205,
+   "low_pct": -32.56578947368421
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "IVA",
+   "first_seen_utc": "2026-12-10T15:45:42.641478+00:00",
+   "list_price": 0.6068,
+   "list_pct": 17.53,
+   "entry": 0.5974,
+   "to_close_pct": -6.662202879142964,
+   "high_pct": 5.373284231670561,
+   "low_pct": -7.649815868764653
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "JEM",
+   "first_seen_utc": "2026-12-10T20:12:27.247476+00:00",
+   "list_price": 0.7775,
+   "list_pct": 27.42,
+   "entry": 0.7333,
+   "to_close_pct": -1.5409791354152436,
+   "high_pct": 4.99113596072549,
+   "low_pct": -8.49584072003272
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "JUNS",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.95,
+   "list_pct": 66.08,
+   "entry": 0.7606,
+   "to_close_pct": 53.82592689981591,
+   "high_pct": 78.80620562713648,
+   "low_pct": -15.2905600841441
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "LICN",
+   "first_seen_utc": "2026-12-10T16:28:19.564921+00:00",
+   "list_price": 1.67,
+   "list_pct": 21.9,
+   "entry": 1.67,
+   "to_close_pct": 19.16167664670658,
+   "high_pct": 19.16167664670658,
+   "low_pct": 0.0
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "MOBX",
+   "first_seen_utc": "2026-12-10T15:41:39.004479+00:00",
+   "list_price": 2.0561,
+   "list_pct": 17.49,
+   "entry": 2.03,
+   "to_close_pct": 0.9852216748768461,
+   "high_pct": 3.9408866995073843,
+   "low_pct": -7.881773399014769
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "NCPL",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.808,
+   "list_pct": 23.02,
+   "entry": 0.79,
+   "to_close_pct": -3.227848101265829,
+   "high_pct": 8.860759493670889,
+   "low_pct": -3.417721518987349
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "NMRA",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.3655,
+   "list_pct": 20.91,
+   "entry": 0.3608,
+   "to_close_pct": -22.810421286031037,
+   "high_pct": 0.9146341463414531,
+   "low_pct": -25.526607538802658
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "NXL",
+   "first_seen_utc": "2026-12-10T16:10:04.537771+00:00",
+   "list_price": 1.4899,
+   "list_pct": 22.12,
+   "entry": 1.47,
+   "to_close_pct": 19.047619047619047,
+   "high_pct": 34.01360544217687,
+   "low_pct": -2.7210884353741527
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "OLOX",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.2748,
+   "list_pct": 168.88,
+   "entry": 0.27,
+   "to_close_pct": -14.629629629629637,
+   "high_pct": 7.407407407407396,
+   "low_pct": -21.111111111111114
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "PDC",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.694,
+   "list_pct": 62.57,
+   "entry": 0.7783,
+   "to_close_pct": 3.070795323140185,
+   "high_pct": 26.557882564563794,
+   "low_pct": -6.205833226262369
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "RANI",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.6889,
+   "list_pct": 20.8,
+   "entry": 0.6673,
+   "to_close_pct": -7.1781807283081145,
+   "high_pct": 5.065188071332227,
+   "low_pct": -8.272141465607675
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "RENT",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 2.0201,
+   "list_pct": 25.47,
+   "entry": 1.985,
+   "to_close_pct": -11.838790931989928,
+   "high_pct": 8.816120906801018,
+   "low_pct": -13.85390428211587
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "RETO",
+   "first_seen_utc": "2026-12-10T18:43:12.278139+00:00",
+   "list_price": 0.219,
+   "list_pct": 38.43,
+   "entry": 0.2174,
+   "to_close_pct": -17.38730450781969,
+   "high_pct": -3.0818767249310097,
+   "low_pct": -19.825206991720336
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "SDA",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.3425,
+   "list_pct": 31.23,
+   "entry": 0.3342,
+   "to_close_pct": 3.0819868342309986,
+   "high_pct": 9.964093357271086,
+   "low_pct": -4.189108318372236
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "TOPP",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.618,
+   "list_pct": 44.12,
+   "entry": 0.6062,
+   "to_close_pct": 52.375453645661494,
+   "high_pct": 71.56054107555263,
+   "low_pct": 5.608709996700756
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "TRNR",
+   "first_seen_utc": "2026-12-10T16:28:19.564921+00:00",
+   "list_price": 0.355,
+   "list_pct": 20.95,
+   "entry": 0.3501,
+   "to_close_pct": 0.0,
+   "high_pct": 4.512996286775195,
+   "low_pct": -22.822050842616402
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "YDKG",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 0.61,
+   "list_pct": 40.23,
+   "entry": 0.5457,
+   "to_close_pct": 17.4088326919553,
+   "high_pct": 41.48799706798609,
+   "low_pct": 0.8796041781198527
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "YSXT",
+   "first_seen_utc": "2026-12-10T15:27:25.811402+00:00",
+   "list_price": 1.81,
+   "list_pct": 241.57,
+   "entry": 1.72,
+   "to_close_pct": 98.83720930232558,
+   "high_pct": 162.7906976744186,
+   "low_pct": 4.069767441860472
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "YXT",
+   "first_seen_utc": "2026-12-10T16:28:19.564921+00:00",
+   "list_price": 1.1998,
+   "list_pct": 36.87,
+   "entry": 1.27,
+   "to_close_pct": 7.086614173228356,
+   "high_pct": 14.173228346456689,
+   "low_pct": -22.338582677165363
+  },
+  {
+   "date": "2026-12-10",
+   "symbol": "ZCMD",
+   "first_seen_utc": "2026-12-10T15:45:42.641478+00:00",
+   "list_price": 0.0495,
+   "list_pct": 20.15,
+   "entry": 0.046,
+   "to_close_pct": 8.260869565217387,
+   "high_pct": 21.52173913043478,
+   "low_pct": -5.21739130434783
+  }
+ ],
+ "missing_rows": [
+  [
+   "2026-12-01",
+   "ADGM"
+  ],
+  [
+   "2026-12-01",
+   "AGIG"
+  ],
+  [
+   "2026-12-01",
+   "BFRI"
+  ],
+  [
+   "2026-12-01",
+   "BTDL"
+  ],
+  [
+   "2026-12-01",
+   "BYSI"
+  ],
+  [
+   "2026-12-01",
+   "CIFC"
+  ],
+  [
+   "2026-12-01",
+   "CIFU"
+  ],
+  [
+   "2026-12-01",
+   "CIGL"
+  ],
+  [
+   "2026-12-01",
+   "DJTU"
+  ],
+  [
+   "2026-12-01",
+   "EO"
+  ],
+  [
+   "2026-12-01",
+   "EOSU"
+  ],
+  [
+   "2026-12-01",
+   "INFH"
+  ],
+  [
+   "2026-12-01",
+   "OGGWZ"
+  ],
+  [
+   "2026-12-01",
+   "POEL"
+  ],
+  [
+   "2026-12-01",
+   "SLXN"
+  ],
+  [
+   "2026-12-01",
+   "VIOT"
+  ],
+  [
+   "2026-12-01",
+   "XHLD"
+  ],
+  [
+   "2026-12-01",
+   "XNDX"
+  ],
+  [
+   "2026-12-02",
+   "ANPA"
+  ],
+  [
+   "2026-12-02",
+   "BRNX"
+  ],
+  [
+   "2026-12-02",
+   "CIGL"
+  ],
+  [
+   "2026-12-02",
+   "CTOR"
+  ],
+  [
+   "2026-12-02",
+   "DFLI"
+  ],
+  [
+   "2026-12-02",
+   "ESLA"
+  ],
+  [
+   "2026-12-02",
+   "GNS"
+  ],
+  [
+   "2026-12-02",
+   "HMR"
+  ],
+  [
+   "2026-12-02",
+   "INTJ"
+  ],
+  [
+   "2026-12-02",
+   "KSCP"
+  ],
+  [
+   "2026-12-02",
+   "LXEH"
+  ],
+  [
+   "2026-12-02",
+   "MGRX"
+  ],
+  [
+   "2026-12-02",
+   "NCTY"
+  ],
+  [
+   "2026-12-02",
+   "NRSN"
+  ],
+  [
+   "2026-12-02",
+   "NTRP"
+  ],
+  [
+   "2026-12-02",
+   "OGGWZ"
+  ],
+  [
+   "2026-12-02",
+   "OXBR"
+  ],
+  [
+   "2026-12-02",
+   "PASW"
+  ],
+  [
+   "2026-12-02",
+   "PAVM"
+  ],
+  [
+   "2026-12-02",
+   "RCON"
+  ],
+  [
+   "2026-12-02",
+   "RDHL"
+  ],
+  [
+   "2026-12-02",
+   "SSII"
+  ],
+  [
+   "2026-12-02",
+   "SWAG"
+  ],
+  [
+   "2026-12-02",
+   "UMAL"
+  ],
+  [
+   "2026-12-02",
+   "WYFL"
+  ],
+  [
+   "2026-12-02",
+   "XELB"
+  ],
+  [
+   "2026-12-02",
+   "ZJK"
+  ],
+  [
+   "2026-12-03",
+   "BKYI"
+  ],
+  [
+   "2026-12-03",
+   "CABR"
+  ],
+  [
+   "2026-12-03",
+   "ESLA"
+  ],
+  [
+   "2026-12-03",
+   "REED"
+  ],
+  [
+   "2026-12-03",
+   "WYFL"
+  ],
+  [
+   "2026-12-04",
+   "AMST"
+  ],
+  [
+   "2026-12-04",
+   "BDRX"
+  ],
+  [
+   "2026-12-04",
+   "BZFD"
+  ],
+  [
+   "2026-12-04",
+   "DWSN"
+  ],
+  [
+   "2026-12-04",
+   "FOFO"
+  ],
+  [
+   "2026-12-04",
+   "GRAN"
+  ],
+  [
+   "2026-12-04",
+   "HCWB"
+  ],
+  [
+   "2026-12-04",
+   "MNY"
+  ],
+  [
+   "2026-12-04",
+   "OPTH"
+  ],
+  [
+   "2026-12-04",
+   "OXBR"
+  ],
+  [
+   "2026-12-04",
+   "PASW"
+  ],
+  [
+   "2026-12-04",
+   "SKYE"
+  ],
+  [
+   "2026-12-04",
+   "TCRT"
+  ],
+  [
+   "2026-12-07",
+   "AIFC"
+  ],
+  [
+   "2026-12-07",
+   "ALPS"
+  ],
+  [
+   "2026-12-07",
+   "CHGA"
+  ],
+  [
+   "2026-12-07",
+   "CIIT"
+  ],
+  [
+   "2026-12-07",
+   "CNET"
+  ],
+  [
+   "2026-12-07",
+   "DOGZ"
+  ],
+  [
+   "2026-12-07",
+   "EXYN"
+  ],
+  [
+   "2026-12-07",
+   "GIFT"
+  ],
+  [
+   "2026-12-07",
+   "GLXG"
+  ],
+  [
+   "2026-12-07",
+   "LICN"
+  ],
+  [
+   "2026-12-07",
+   "MGRX"
+  ],
+  [
+   "2026-12-07",
+   "MSAI"
+  ],
+  [
+   "2026-12-07",
+   "MWG"
+  ],
+  [
+   "2026-12-07",
+   "OGEN"
+  ],
+  [
+   "2026-12-07",
+   "PLYX"
+  ],
+  [
+   "2026-12-07",
+   "REED"
+  ],
+  [
+   "2026-12-07",
+   "SAEN"
+  ],
+  [
+   "2026-12-07",
+   "SWRD"
+  ],
+  [
+   "2026-12-07",
+   "TOPP"
+  ],
+  [
+   "2026-12-07",
+   "UPLD"
+  ],
+  [
+   "2026-12-07",
+   "UZX"
+  ],
+  [
+   "2026-12-07",
+   "XBP"
+  ],
+  [
+   "2026-12-07",
+   "YRD"
+  ],
+  [
+   "2026-12-08",
+   "AACG"
+  ],
+  [
+   "2026-12-08",
+   "ALPS"
+  ],
+  [
+   "2026-12-08",
+   "BLIV"
+  ],
+  [
+   "2026-12-08",
+   "CNET"
+  ],
+  [
+   "2026-12-08",
+   "CUPR"
+  ],
+  [
+   "2026-12-08",
+   "EDVA"
+  ],
+  [
+   "2026-12-08",
+   "EFOI"
+  ],
+  [
+   "2026-12-08",
+   "ENLV"
+  ],
+  [
+   "2026-12-08",
+   "FFR"
+  ],
+  [
+   "2026-12-08",
+   "HPAI"
+  ],
+  [
+   "2026-12-08",
+   "LANV"
+  ],
+  [
+   "2026-12-08",
+   "MWG"
+  ],
+  [
+   "2026-12-08",
+   "NSTR"
+  ],
+  [
+   "2026-12-08",
+   "OGGWZ"
+  ],
+  [
+   "2026-12-08",
+   "ONCO"
+  ],
+  [
+   "2026-12-08",
+   "PDC"
+  ],
+  [
+   "2026-12-08",
+   "PETS"
+  ],
+  [
+   "2026-12-08",
+   "SLXN"
+  ],
+  [
+   "2026-12-08",
+   "SONM"
+  ],
+  [
+   "2026-12-08",
+   "UAVS"
+  ],
+  [
+   "2026-12-09",
+   "AGIG"
+  ],
+  [
+   "2026-12-09",
+   "AIFF"
+  ],
+  [
+   "2026-12-09",
+   "ASSX"
+  ],
+  [
+   "2026-12-09",
+   "ATHR"
+  ],
+  [
+   "2026-12-09",
+   "ATTT"
+  ],
+  [
+   "2026-12-09",
+   "AXG"
+  ],
+  [
+   "2026-12-09",
+   "BNKK"
+  ],
+  [
+   "2026-12-09",
+   "BTDL"
+  ],
+  [
+   "2026-12-09",
+   "CETY"
+  ],
+  [
+   "2026-12-09",
+   "COIA"
+  ],
+  [
+   "2026-12-09",
+   "CONX"
+  ],
+  [
+   "2026-12-09",
+   "CRMN"
+  ],
+  [
+   "2026-12-09",
+   "CRMX"
+  ],
+  [
+   "2026-12-09",
+   "DZZ"
+  ],
+  [
+   "2026-12-09",
+   "ESLA"
+  ],
+  [
+   "2026-12-09",
+   "FDVS"
+  ],
+  [
+   "2026-12-09",
+   "FLD"
+  ],
+  [
+   "2026-12-09",
+   "GLXU"
+  ],
+  [
+   "2026-12-09",
+   "HTOO"
+  ],
+  [
+   "2026-12-09",
+   "MBIO"
+  ],
+  [
+   "2026-12-09",
+   "PDC"
+  ],
+  [
+   "2026-12-09",
+   "RADX"
+  ],
+  [
+   "2026-12-09",
+   "TROO"
+  ],
+  [
+   "2026-12-09",
+   "UMAL"
+  ],
+  [
+   "2026-12-09",
+   "UONEK"
+  ],
+  [
+   "2026-12-09",
+   "VELL"
+  ],
+  [
+   "2026-12-09",
+   "WORX"
+  ],
+  [
+   "2026-12-10",
+   "BNKK"
+  ],
+  [
+   "2026-12-10",
+   "BRNX"
+  ],
+  [
+   "2026-12-10",
+   "CNET"
+  ],
+  [
+   "2026-12-10",
+   "EBON"
+  ],
+  [
+   "2026-12-10",
+   "ESLA"
+  ],
+  [
+   "2026-12-10",
+   "FOXX"
+  ],
+  [
+   "2026-12-10",
+   "GOAI"
+  ],
+  [
+   "2026-12-10",
+   "ICG"
+  ],
+  [
+   "2026-12-10",
+   "INEO"
+  ],
+  [
+   "2026-12-10",
+   "LBGJ"
+  ],
+  [
+   "2026-12-10",
+   "LNZA"
+  ],
+  [
+   "2026-12-10",
+   "NTHI"
+  ],
+  [
+   "2026-12-10",
+   "NUR"
+  ],
+  [
+   "2026-12-10",
+   "PLU"
+  ],
+  [
+   "2026-12-10",
+   "PRSO"
+  ],
+  [
+   "2026-12-10",
+   "RDHL"
+  ],
+  [
+   "2026-12-10",
+   "SKIL"
+  ],
+  [
+   "2026-12-10",
+   "THH"
+  ],
+  [
+   "2026-12-10",
+   "WKSP"
+  ],
+  [
+   "2026-12-10",
+   "WTF"
+  ]
+ ]
+}
