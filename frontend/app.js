@@ -4226,6 +4226,7 @@ function renderPremarketGaps(data,prefix){
   if(!data.rows.length){body.append(readyEl("p","muted small","None found. IEX shows few pre-market trades, so a quiet list does not mean nothing is gapping."));return;}
   const table=document.createElement("table");table.className="premarket-gap-table";
   const head=document.createElement("thead");const hr=document.createElement("tr");["Symbol","Gap","Last (IEX)","Prior close","Last trade (AZ)","Newest headline"].forEach(t=>hr.append(readyEl("th",null,t)));head.append(hr);table.append(head);
+  const price=v=>Number(v).toFixed(Number(v)<1?4:2);
   const tbody=document.createElement("tbody");
   data.rows.forEach(row=>{
    const tr=document.createElement("tr");
@@ -4233,7 +4234,7 @@ function renderPremarketGaps(data,prefix){
    const headline=document.createElement("td");
    if(row.headline){const a=document.createElement("a");a.textContent=row.headline;a.target="_blank";a.rel="noopener noreferrer";if(row.headlineUrl)a.href=row.headlineUrl;headline.append(a,readyEl("div","muted small",(row.headlineUtc?new Date(row.headlineUtc).toLocaleString("en-US",{timeZone:"America/Phoenix",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+" AZ · ":"")+row.newsNote));}
    else headline.append(readyEl("span","muted small",row.newsNote));
-   tr.append(readyEl("td",null,row.symbol),readyEl("td",row.gapPct>=0?"gap-up":"gap-down",gap),readyEl("td",null,Number(row.lastPrice).toFixed(2)),readyEl("td",null,Number(row.priorClose).toFixed(2)+" ("+row.priorCloseSource+")"),readyEl("td",null,new Date(row.lastTradeUtc).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})),headline);
+   tr.append(readyEl("td",null,row.symbol),readyEl("td",row.gapPct>=0?"gap-up":"gap-down",gap),readyEl("td",null,price(row.lastPrice)),readyEl("td",null,price(row.priorClose)+" ("+row.priorCloseSource+")"),readyEl("td",null,new Date(row.lastTradeUtc).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})),headline);
    tbody.append(tr);
   });
   table.append(tbody);body.append(table);
