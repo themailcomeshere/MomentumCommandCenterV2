@@ -25,4 +25,10 @@ Test: each logged READY alert (2026-12-04 to 12-10, 203 with a close) split by w
 **No.** The split does not separate good alerts from bad, and on 12-10 the five alerts fired with SPY above VWAP did worst (-5.91%). No signal rule was changed. Five sessions are far too few to choose another filter.
 
 ## Day's Winners
-None of the top 15 gainers (07:45-13:56) got a READY alert: 12 were never flagged by the scan studies, 3 were assessed and never READY. Why the 12 were not flagged was not determined.
+None of the top 15 gainers (07:45-13:56) got a READY alert: 3 were assessed and never READY, 12 were never flagged.
+
+Why the 12 were not flagged (checked 2026-12-10):
+- **11 never reached $3.** CNEY, OLOX, TOPP, JUNS, PDC, AURE, ICCM, YDKG, YXT, NXL and HDRN peaked between $0.30 and $2.39. Every scan study requires at least $3 (`AutoMomentumScanRules.EvaluateScanners`), and `AutoMomentumScanService` only fetches 5m bars for last prices $3 to $501, so these are listed but never evaluated. This is the rule working as written.
+- **ACOR has no usable data.** Alpaca returned no IEX 5m bars for 2026-12-04 to 12-10, and its latest IEX trade is $0.656 dated 2024-04-11. The movers list showed $24.83 and +3656%, which MCC cannot verify; do not treat it as a real gain.
+
+The user's friend traded VXX on 2026-12-10 (see VXX above).
