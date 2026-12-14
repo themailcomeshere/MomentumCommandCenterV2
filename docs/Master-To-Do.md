@@ -46,15 +46,29 @@ Schwab and broker reconciliation stay parked at the bottom.
 
 ## Next operator actions
 
-Refreshed 2026-12-02 (the list that stood here dated from 2026-11-18). Times are AZ standard time (07:30-14:00 regular session); all commands from `D:\source\repos\MomentumCommandCenterV2`. Daily routine: [MCC-Operator-Guide.md](MCC-Operator-Guide.md). Older per-item operator checks further down are kept as history until you confirm them.
-1. Before 07:30 AZ, once: `.\scripts\MCC.ps1 stop`, then `.\scripts\Get-Latest-And-Test.ps1` (expect all tests passing; it also keeps your `exclusions-watchlist.json`, first real run pending), then `.\scripts\MCC.ps1 start`, then Ctrl+F5. This brings in the phase clock, early-close handling, the final-hour freshness relaxation and the block log.
-2. INTRADAY MOMENTUM, during the session: report any EXTENDED / HOT BUT EXTENDED case and whether the sound was right (see the Intraday phase items).
-3. BORING OVERNIGHT, 12:30-13:00 AZ: step **1** Import TOS CSV, **Fetch Daily + catalyst**, then **Use Top 4** in step **4**.
-4. BORING OVERNIGHT, 13:00-14:00 AZ: step **4** **Check READY now**. Label listed articles, use **Mark negative and block** for news MCC did not return, sign off only when nothing blocks. You are not trading while shadow logs build; each buy session with one in-window check counts toward the 10 needed. Status 2026-12-03: 8 of 10 sessions logged; the operator got all 4 candidates shadow accepted, confirmed in the shadow log (HUM 13:08, BWLP 13:12, VG 13:14, LPG 13:18 AZ, all final hour; Day 2 outcomes PENDING for sell session 2026-12-04). Day 2 outcomes read 2026-12-04: 6 resolved, 2 touched (12-02 signals: GRND touched; NAT, TDW, VG not touched).
-5. After 14:16 AZ: **History export** in the Dashboard header (needs a same-day TOS scan).
-6. After the first restart: open `http://localhost:53360/api/boring-overnight/operator-blocks` and confirm a block you made is listed.
-7. Nothing to click for the gap watch: MCC checks automatically every 5 minutes, 02:00-07:30 AZ weekdays (standard time), while MCC is running. Later, INTRADAY MOMENTUM, panel **2.a**, open **Pre-market gap watch** to read what it logged (optional).
-8. BORING OVERNIGHT, 13:00 AZ: step **4**, read the **Similar past nights** line on a READY card.
+Refreshed 2026-12-14 (replaces the 2026-12-02 list). Times are AZ standard time (regular session 07:30-14:00). Older per-item operator checks further down stay open until you confirm them.
+
+**Tonight**
+1. Thinkorswim, **Scan** tab: load your Scan D query, change the % change minimum from 2.99 to **5.00** (leave price $3-500 and volume 250,000), save it as **MCC Scan**, and set its email alert again.
+2. Leave the computer able to run MCC, and wake it before 07:30 AZ (the gap watch needs 02:00-07:30).
+
+**2026-12-15, session 5 of 10 (do not restart MCC 07:30-14:00)**
+1. In the Dashboard press Ctrl+F5. Set **WORKSPACE** to **INTRADAY MOMENTUM**.
+2. Panel **2.a**: confirm **VXX** is in the rows, the **MCC** column is there, and the line **TOS alert email: ON** shows new symbols after an MCC Scan alert (click **Check email now** if needed). This closes the "Scan D alert emails stopped" item.
+3. Panel **2.a**, open **READY watcher (no Dashboard needed)**, click **Test alert sound**, and judge the Piper voice.
+4. After 14:16 AZ: panel **2.a**, open **After-alert prices (observe-only review)**; then open **End of Day: Day's Winners vs MCC** and click **Check Day's Winners**.
+5. After 14:16 AZ: click **History** in the header if it is not already checked for today (needs a same-day TOS scan).
+
+**BORING OVERNIGHT (optional; the 10-session minimum is met, 13 logged)**
+1. **WORKSPACE** = **BORING OVERNIGHT**, 12:30-13:00 AZ: step **1** **Import TOS CSV**, **Fetch Daily + catalyst**, then step **4** **Use Top 4**.
+2. 13:00-14:00 AZ: step **4** **Check READY now**, then label listed articles and sign off only when nothing blocks.
+
+**Decisions waiting on you**
+1. What the intraday observe-only review must show to end (needed before 2026-12-22).
+2. Whether Boring READY stays in shadow mode (20 signals resolved, 9 touched the limit; a touch is not a fill).
+3. Whether to use Alpaca's overnight `boats` bars (new data source).
+
+**After launch (no date)**: check in Schwab's ticket and a TOS 5m extended-hours chart whether 21:00-04:00 ET is covered.
 
 ---
 
