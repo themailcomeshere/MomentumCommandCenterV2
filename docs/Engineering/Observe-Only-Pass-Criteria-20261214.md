@@ -40,5 +40,5 @@ The marks were written after seeing these results, so they are not blind.
 
 ## Scorecard
 
-- INTRADAY MOMENTUM, panel **2.a**, open **After-alert prices (observe-only review)**: the scorecard is under the report (`GET /api/market-data/ready-watch/scorecard`). Counted sessions and Thinkorswim counts are kept by hand in `src/MomentumCommandCenterV2.API/App_Data/observe-only-review.json`; Claude adds a date when a session counts.
+- INTRADAY MOMENTUM, panel **2.a**, open **After-alert prices (observe-only review)**: the scorecard is above the alert table (`GET /api/market-data/ready-watch/scorecard`). Counted sessions and Thinkorswim counts are kept by hand in `src/MomentumCommandCenterV2.API/App_Data/observe-only-review.json`; Claude adds a date when a session counts.
 - **[Operator]** Thinkorswim comparisons for criterion 6 (about two per session).
