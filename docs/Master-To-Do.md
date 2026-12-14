@@ -64,7 +64,7 @@ Refreshed 2026-12-14 (replaces the 2026-12-02 list). Times are AZ standard time 
 2. 13:00-14:00 AZ: step **4** **Check READY now**, then label listed articles and sign off only when nothing blocks.
 
 **Decisions waiting on you**
-1. What the intraday observe-only review must show to end (needed before 2026-12-22).
+1. Approve or change the [draft observe-only pass criteria](Engineering/Observe-Only-Pass-Criteria-Draft-20261214.md) (before 2026-12-22).
 2. Whether Boring READY stays in shadow mode (20 signals resolved, 9 touched the limit; a touch is not a fill).
 3. Whether to use Alpaca's overnight `boats` bars (new data source).
 
