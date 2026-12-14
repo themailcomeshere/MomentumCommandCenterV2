@@ -37,6 +37,7 @@ Decision-support trading dashboard: ASP.NET Core API (`src/`), vanilla JS Dashbo
 - Operator steps MUST name the exact field each value goes into and what fills it ("the **Symbols** box in 4 READY check; MCC fills it from Boring Top 4"), never "enter your picks". Before handing over a workflow, run it end to end in the browser pane with the operator's real file and confirm each named control does what the step says. Added 2026-11-17 after an empty READY box silently checked SPY.
 - Closing replies list **What I did** before **What changed** / **How it works**. Added 2026-11-17 (operator preference).
 - Any summary of an operator flow, even a one-line one ("import → check chips → READY"), MUST be written as numbered click steps naming the workspace, the step number, and each control, and MUST say which steps are optional. Added 2026-11-17 after "check the Boring chips" left the operator unsure whether Fetch Daily + catalyst was required.
+- After back-and-forth approvals or changes, end with ONE current action list that says it replaces all earlier ones, drops finished and superseded steps, and matches **Next operator actions** in `docs/Master-To-Do.md`. Added 2026-12-14 (operator could not tell which instructions were outdated).
 - <!-- Add your additional Markdown rules here. -->
 
 ## Trading-data guardrails

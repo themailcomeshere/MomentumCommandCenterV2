@@ -1373,7 +1373,11 @@ $("scannerFile").addEventListener("change",event=>{
     fiveDayOn:field("5don")||"DATA?",
     onMomentum:field("onmomentum")||"DATA?",
     currentOn:field("currenton")||"DATA?",
-    above20Sma:field("above20sma")||"DATA?"
+    above20Sma:field("above20sma")||"DATA?",
+    // Kept for the archived scan only (forward test); no MCC rule reads them.
+    v3Edge:field("v3edge")||"DATA?",
+    v3Boringness:field("v3boringness")||"DATA?",
+    v3Status:field("v3status")||"DATA?"
    };
    const metricSummary="ON win "+overnightMetrics.onWin+" · 20D avg "+overnightMetrics.avgOn+" · median "+overnightMetrics.medianOn+" · 5D "+overnightMetrics.fiveDayOn+" · momentum "+overnightMetrics.onMomentum+" · current ON "+overnightMetrics.currentOn+" · above 20 SMA "+overnightMetrics.above20Sma;
    return {
@@ -1411,6 +1415,8 @@ $("scannerFile").addEventListener("change",event=>{
   // 2026-11-29: an old scan re-imported (or kept) on a later day adds no new snapshot. Say so at import.
   const scanCheck=scanFreshness(scannerData.importedMeta);
   if(importStatus&&scanCheck.stale){importStatus.classList.add("import-warning");importStatus.textContent+=" ⚠ "+scanCheck.message;}
+  const loadingNote=loadingColumnsNote(imported);
+  if(importStatus&&loadingNote){importStatus.classList.add("import-warning");importStatus.textContent+=loadingNote;}
   try{localStorage.setItem("mcc.scannerImport.v1",JSON.stringify({filename:file.name,importedAtUtc,fileModifiedUtc,rows:imported}));}
   catch(error){persistenceNote=" · browser storage unavailable: "+error.message;}
   renderScannerFieldAvailability(imported,{filename:file.name,importedAtUtc});
@@ -1438,7 +1444,7 @@ if(restoredScannerImport?.rows?.length){
  $("scannerSource").textContent=`Restored ${restoredScannerImport.rows.length} local rows from ${restoredScannerImport.filename||"CSV"} · imported ${stamp}`;
  scannerData.importedMeta={filename:restoredScannerImport.filename||null,importedAtUtc:restoredScannerImport.importedAtUtc||null,fileModifiedUtc:restoredScannerImport.fileModifiedUtc||null};
  const restoredCheck=scanFreshness(scannerData.importedMeta);
- const restoredStatus=$("overnightImportStatus");if(restoredStatus){restoredStatus.textContent=`Current import: ${restoredScannerImport.rows.length} symbols from ${restoredScannerImport.filename||"CSV"} (imported ${stamp}). Import a new file to replace it.`+(restoredCheck.stale?" ⚠ "+restoredCheck.message:"");restoredStatus.classList.toggle("import-warning",restoredCheck.stale);}
+ const restoredStatus=$("overnightImportStatus");if(restoredStatus){restoredStatus.textContent=`Current import: ${restoredScannerImport.rows.length} symbols from ${restoredScannerImport.filename||"CSV"} (imported ${stamp}). Import a new file to replace it.`+(restoredCheck.stale?" ⚠ "+restoredCheck.message:"");const restoredLoading=loadingColumnsNote(restoredScannerImport.rows);restoredStatus.textContent+=restoredLoading;restoredStatus.classList.toggle("import-warning",restoredCheck.stale||!!restoredLoading);}
 }
 
 
@@ -3807,6 +3813,14 @@ function scanFreshness(meta){
  const stale=!!(date&&today&&date!==today);
  return {date,source,today,stale,message:stale?"This scan is from "+date+" ("+source+"), not today ("+today+"). Run the Overnight scan in Thinkorswim, export a new CSV, and import it before READY and History export.":""};
 }
+/// <summary>
+/// Warning text when Thinkorswim exported before its custom columns finished calculating (cells read "loading").
+/// Such a row fails the shortlist rules as missing data. Called at import and after a reload.
+/// </summary>
+function loadingColumnsNote(rows){
+ const count=(rows||[]).filter(r=>Object.values(r?.overnightMetrics||{}).some(v=>/^loading/i.test(String(v)))).length;
+ return count?" ⚠ "+count+" of "+rows.length+" rows were exported while Thinkorswim columns still read loading, so they cannot pass the shortlist rules. Wait until no column reads loading, export again, and re-import.":"";
+}
 /// <summary>Formats an instant as Arizona time. Called by the history button.</summary>
 function historyAz(iso){try{return new Date(iso).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"})+" AZ";}catch{return "";}}
 /// <summary>Sets the history button's colour, text and tooltip from the current state. Called after every status change.</summary>
@@ -3857,7 +3871,7 @@ $("historyExportButton")?.addEventListener("click",async()=>{
  }
  historyState.staleArmed=false;window.clearTimeout(historyState.staleTimer);
  const fileName=scannerData.importedMeta?.filename||null,fileModifiedUtc=scannerData.importedMeta?.fileModifiedUtc||null;
- const rows=imported.map(row=>{const m=row.overnightMetrics||{};return {symbol:row.symbol,score:row.score==null?null:String(row.score),status:row.status??null,onWin:m.onWin??null,avgOn:m.avgOn??null,medianOn:m.medianOn??null,fiveDayOn:m.fiveDayOn??null,onMomentum:m.onMomentum??null,currentOn:m.currentOn??null,above20Sma:m.above20Sma??null};});
+ const rows=imported.map(row=>{const m=row.overnightMetrics||{};return {symbol:row.symbol,score:row.score==null?null:String(row.score),status:row.status??null,onWin:m.onWin??null,avgOn:m.avgOn??null,medianOn:m.medianOn??null,fiveDayOn:m.fiveDayOn??null,onMomentum:m.onMomentum??null,currentOn:m.currentOn??null,above20Sma:m.above20Sma??null,v3Edge:m.v3Edge??null,v3Boringness:m.v3Boringness??null,v3Status:m.v3Status??null};});
  historyState.running=true;historyState.error=null;renderHistoryButton();
  try{
   const r=await fetch("/api/research/overnight-history/export",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify({symbols:imported.map(x=>x.symbol),scannerFileName:fileName,scannerRows:rows,days:730,scannerFileModifiedUtc:fileModifiedUtc})});

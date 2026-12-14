@@ -46,29 +46,26 @@ Schwab and broker reconciliation stay parked at the bottom.
 
 ## Next operator actions
 
-Refreshed 2026-12-14 (replaces the 2026-12-02 list). Times are AZ standard time (regular session 07:30-14:00). Older per-item operator checks further down stay open until you confirm them.
+**This is the only current list (2026-12-14, after close); it replaces every earlier one.** Times are AZ standard time. Older per-item checks further down stay open but none blocks anything here.
 
 **Tonight**
-1. Thinkorswim, **Scan** tab: load your Scan D query, change the % change minimum from 2.99 to **5.00** (leave price $3-500 and volume 250,000), save it as **MCC Scan**, and set its email alert again.
-2. Leave the computer able to run MCC, and wake it before 07:30 AZ (the gap watch needs 02:00-07:30).
+1. Thinkorswim, **Scan** tab: load Scan D, change the % change minimum from 2.99 to **5.00**, save as **MCC Scan**, set its email alert again.
+2. Recommended: redo today's Overnight export (the 14:03 one had "loading" cells in every row). Run the Overnight scan, wait until no column reads loading, export. Dashboard: Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **1** **Import TOS CSV**, then **History** in the header.
 
-**2026-12-15, session 5 of 10 (do not restart MCC 07:30-14:00)**
-1. In the Dashboard press Ctrl+F5. Set **WORKSPACE** to **INTRADAY MOMENTUM**.
-2. Panel **2.a**: confirm **VXX** is in the rows, the **MCC** column is there, and the line **TOS alert email: ON** shows new symbols after an MCC Scan alert (click **Check email now** if needed). This closes the "Scan D alert emails stopped" item.
-3. Panel **2.a**, open **READY watcher (no Dashboard needed)**, click **Test alert sound**, and judge the Piper voice.
-4. After 14:16 AZ: panel **2.a**, open **After-alert prices (observe-only review)**; then open **End of Day: Day's Winners vs MCC** and click **Check Day's Winners**.
-5. After 14:16 AZ: click **History** in the header if it is not already checked for today (needs a same-day TOS scan).
+**Each trading day**
+1. Computer awake before 07:30 (02:00 for the whole gap watch). MCC is already running; do not restart it 07:30-14:00.
+2. Before the open: Ctrl+F5, **WORKSPACE** = **INTRADAY MOMENTUM**.
+3. After 14:16: panel **2.a**, **After-alert prices (observe-only review)** (scorecard at the top). Then ask Claude for a sitrep so the session can be counted.
+4. Any day, about two alerts: compare the EXECUTION READY time with the Thinkorswim 1-minute chart and tell Claude match or mismatch (0 of 20).
 
-**BORING OVERNIGHT (optional; the 10-session minimum is met, 13 logged)**
-1. **WORKSPACE** = **BORING OVERNIGHT**, 12:30-13:00 AZ: step **1** **Import TOS CSV**, **Fetch Daily + catalyst**, then step **4** **Use Top 4**.
-2. 13:00-14:00 AZ: step **4** **Check READY now**, then label listed articles and sign off only when nothing blocks.
+**Tomorrow only (2026-12-15)**
+1. Panel **2.a**: confirm **VXX** and the **MCC** column, and that new symbols appear after an MCC Scan alert (**Check email now**).
+2. Panel **2.a**, **READY watcher (no Dashboard needed)**: **Test alert sound**; say whether the Piper voice is good enough.
 
-**Decisions waiting on you**
-1. Thinkorswim comparisons for the observe-only scorecard: about two EXECUTION READY alerts a session on the 1-minute chart; tell Claude match or mismatch ([criteria](Engineering/Observe-Only-Pass-Criteria-20261214.md), 0 of 20 recorded).
-2. Whether Boring READY stays in shadow mode (20 signals resolved, 9 touched the limit; a touch is not a fill).
-3. Whether to use Alpaca's overnight `boats` bars (new data source).
-
-**After launch (no date)**: check in Schwab's ticket and a TOS 5m extended-hours chart whether 21:00-04:00 ET is covered.
+**No deadline (nothing changes if you do nothing)**
+1. Boring READY stays in shadow mode unless you switch it (20 signals resolved, 9 touched the limit; a touch is not a fill).
+2. MCC does not use Alpaca's overnight `boats` bars unless you approve them.
+3. Schwab order ticket: which sessions a GTC_EXT limit sell works in. TOS 5m extended-hours chart: whether bars show 21:00-04:00 ET.
 
 ---
 
@@ -165,7 +162,7 @@ Decision record: [Boring-Overnight-READY-Semantics-20261114.md](Engineering/Bori
 - [x] **[Operator]** V3 Rank compiles in Thinkorswim and sorts correctly as the scan's "Sorted by" column (operator 2026-11-16).
 - [x] **[Operator]** Price gate decided 2026-11-16: **exactly $5.00 passes**, only prices below $5 block. Applied in `3e6d986` (CI `43933741671` SUCCESS, 482/482) to the READY evaluator, the V3 calculator, the V3 Status column and the Dashboard Daily gate, with $4.99 / $5.00 boundary tests. Recompile **V3 Status** in Thinkorswim if it was already installed.
 - [ ] **[Operator]** V3 decisions: (b) confirm the 5D component above +3.00 pp falls from 3 to 0 points at +5.00 pp (Claude's interpretation); (c) freeze or change the provisional point maps after labelled historical cases.
-- [ ] **[Operator]** Validate Boring Winner on chronological source-qualified samples and confirm the TOS Daily aggregation and extended-hours semantics. It remains RESEARCH ONLY. **[Repo]** walk-forward test done 2026-12-09 on the History export `20261210-031233` (22,715 nights, 50 scanner symbols): PASS next-night win 51.3% / mean +0.053% against +0.065% for the rest, difference -0.012 points (t -0.35), no edge in either half; see [Boring-Winner-Walk-Forward-20261209.md](Research/Boring-Winner-Walk-Forward-20261209.md). Still open: a forward test on scanner picks (about 11 distinct scan dates exist) and your TOS aggregation check.
+- [ ] **[Operator]** Validate Boring Winner on chronological source-qualified samples and confirm the TOS Daily aggregation and extended-hours semantics. It remains RESEARCH ONLY. **[Repo]** walk-forward test done 2026-12-09 on the History export `20261210-031233` (22,715 nights, 50 scanner symbols): PASS next-night win 51.3% / mean +0.053% against +0.065% for the rest, difference -0.012 points (t -0.35), no edge in either half; see [Boring-Winner-Walk-Forward-20261209.md](Research/Boring-Winner-Walk-Forward-20261209.md). Forward test on scanner picks done 2026-12-14 ([result](Research/Scanner-Forward-Test-20261214.md)); still open: your TOS aggregation check.
 - [x] **[Operator]** 3x volume decision 2026-12-08 (operator "Approve it"): in the BORING OVERNIGHT READY modes the 3x volume reading is a note, not a gate (`BoringOvernightEvaluator.cs`); the Full qualification screen keeps the warning. Evidence: snapshot log 2026-11-12 to 2026-12-08 (IEX 5M ratio): 40 of 694 reads at or above 3x (5.8%); 9 of 51 symbol-days had a 3x read and 7 were back under 3x the same day. Not known: whether blocked symbols would have won (no Day 2 result without a sell limit). Replay of the 5 logged 3x reads through the new code (final-hour mode): LPG 2026-12-03 and 2026-12-07 now pass qualification (only catalyst sign-off pending); BTI stays BLOCKED on the 20-day overnight return; CHYM and LDOS (2026-12-08) were blocked only by catalyst RISK, which READY hands to the separate catalyst gate. [Operator] Restart MCC to load it, then BORING OVERNIGHT step 4: a card with volume at 3x or more should read READY and show the 3x line under **ℹ notes**. The shadow session count is unchanged.
 
 ## 2a. Repository location (moved 2026-11-16)
@@ -186,7 +183,9 @@ Purpose: build our own history to test hypotheses (weekday effects, whether the 
 - [ ] **[Operator]** After each Overnight scan and import (after 14:16 AZ), click **History export** so daily scanner snapshots accumulate for the out-of-sample test. **Run a fresh TOS Overnight scan and export the CSV that same day first.** Check by Claude 2026-11-29: 10 exports exist (`MCC-Data\overnight-history`), but only 4 distinct scans (2026-11-16, 11-17, 11-18, 11-24); the 11-18 CSV was re-exported on 11-19, 11-20, 11-23 and 11-24, and the 11-24 CSV on 11-25 and 11-27. A re-export of an old scan adds no new snapshot.
 - [x] **[Repo]** Stale-scan warning (2026-11-29). Dashboard: the scan date is the leading `YYYY-MM-DD` of the TOS file name (else the file time, else the import time); when it is not today's Arizona date, BORING OVERNIGHT step **1** shows ⚠ "This scan is from …" at import and after a reload, and **History export** reads "scan is from …" and needs a second click within 10 s. API: each manifest records `scannerFileDate`, `scannerFileDateSource`, `scannerStale`, `scannerRowsSha256` and `repeatOfRunId` (an earlier run with identical rows; older manifests matched by hashing their archived scanner file); the header shows amber **History ✓ old scan** for such a run. Local Debug tests 570/570 (3 new); browser-pane parse check and stale/armed/old-scan button states checked on the static preview. Commits `fd943e3` (CI `46308190157` FAILED on Linux: a Windows path in a new test) and fix `8ba0c44`: exact-head CI `46308398509` SUCCESS, 570/570. Not yet seen on the live MCC.
 - [ ] **[Operator]** Next import after the restart: confirm step **1** shows no ⚠ for today's TOS file, and that a reload of an older import shows the ⚠ line.
-- [ ] **[Repo]** After 2+ weeks of snapshots: test out of sample whether the scanner rules, V3 Boringness and 5D-vs-20D separate better nights, on the GTC_EXT high-touch outcome as well as the open. Weekday effects: not pursued unless forward data shows them (findings §2).
+- [x] **[Repo]** Forward test of scanner picks (2026-12-14, [result](Research/Scanner-Forward-Test-20261214.md)): 520 picks, 11 nights; no rule and no 5D-vs-20D split separated better nights. V3 Boringness was not archived and stays untested (see the next item). No rule change.
+- [ ] **[Repo]** Re-run `scripts/validation/scanner_forward_test.py` after about 20 scan nights with the V3 columns (kept in the archive from 2026-12-14), and test V3 Boringness then.
+- [x] **[Repo]** Import warning for unfinished columns (2026-12-14): the 12-14 export had "loading" cells in all 40 rows and MCC said nothing; BORING OVERNIGHT step 1 now says how many rows are affected.
 
 ### 23-hour trading (added 2026-11-28)
 
