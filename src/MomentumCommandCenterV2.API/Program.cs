@@ -104,6 +104,14 @@ builder.Services.AddSingleton(sp =>
     return new ReadyOutcomeService(sp.GetRequiredService<ReadyWatchStore>(), sp.GetRequiredService<ReadyOutcomeStore>(),
         (symbol, from, to, ct) => alpaca.GetBarsAsync(symbol, TimeSpan.FromMinutes(1), from, to, ct));
 });
+// Observe-only scorecard (operator "Approve, build scorecard" 2026-12-14). Report only; no signal rule reads it.
+builder.Services.AddSingleton(sp =>
+{
+    var alpaca = sp.GetRequiredService<AlpacaMarketDataAdapter>();
+    return new ObserveOnlyScorecardService(sp.GetRequiredService<ReadyOutcomeService>(), sp.GetRequiredService<ReadyWatchStore>(),
+        Path.Combine(builder.Environment.ContentRootPath, "App_Data", "observe-only-review.json"),
+        (symbol, from, to, ct) => alpaca.GetBarsAsync(symbol, TimeSpan.FromMinutes(1), from, to, ct));
+});
 // TOS alert email bridge (2026-11-30): scan D alert emails add symbols to 2.a. Off unless MarketData:TosAlertEmail is set
 // up; the password lives in user secrets only.
 builder.Services.AddSingleton(sp => TosAlertEmailOptions.FromConfiguration(sp.GetRequiredService<IConfiguration>()));
@@ -1684,6 +1692,11 @@ app.MapGet("/api/market-data/ready-watch/outcomes", async (ReadyOutcomeService s
     Results.Ok(await service.GetReportAsync(DateTimeOffset.UtcNow, ct)))
 .WithName("GetReadyWatchOutcomes")
 .WithSummary("Research: what the price did after each READY watcher alert (history, not a trade result)");
+
+app.MapGet("/api/market-data/ready-watch/scorecard", async (ObserveOnlyScorecardService service, CancellationToken ct) =>
+    Results.Ok(await service.GetAsync(DateTimeOffset.UtcNow, ct)))
+.WithName("GetObserveOnlyScorecard")
+.WithSummary("Research: the intraday observe-only pass criteria (history, not a trade instruction)");
 
 app.MapGet("/api/market-data/day-winners", async (string? date, int? top, DayWinnersService service, CancellationToken ct) =>
 {

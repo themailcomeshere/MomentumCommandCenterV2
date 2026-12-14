@@ -166,7 +166,7 @@ Switch workspaces with the left **WORKSPACE** toggle: **INTRADAY MOMENTUM** or *
 4. **Rule changes restart the count:** any change to what makes EXECUTION READY starts again at session 1. Display and sound changes do not.
 5. **Optional each session:** compare one alert with the Thinkorswim 1-minute chart and tell Claude whether they matched.
 6. **Review before it ends:** number of alerts, matches and mismatches with Thinkorswim, and what the price did after each alert. For the prices: INTRADAY MOMENTUM, panel **2.a**, open **After-alert prices (observe-only review)** (**Refresh report** re-reads it). A day appears 15 minutes after its close (14:15 AZ in standard time). It measures from the first whole minute after each alert at 5, 15, 30, and 60 minutes and at the close, plus the 60-minute high and low, using IEX bars; a missing minute stays blank. History, not a trade result. Saved in `%LOCALAPPDATA%\MomentumCommandCenterV2eady-watch-outcomes.jsonl`.
-7. **It ends only when you say so.** Ten sessions alone do not end it, and no pass mark is set in advance.
+7. **It ends only when you say so.** Ten sessions alone do not end it. Since 2026-12-14 there are [six pass criteria](Engineering/Observe-Only-Pass-Criteria-20261214.md), scored under **After-alert prices**; passing them lets you decide, and ends nothing by itself.
 8. **HOT · EXTENDED alerts (2026-12-07)** are intraday signals and fall under this same rule (observe only) unless you amend it. Amend it here if you want them treated differently.
 9. **Not covered:** exits and positions you already hold. This is a written rule; MCC does not enforce it, and sounds stay on.
 

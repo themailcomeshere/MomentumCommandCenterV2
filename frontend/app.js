@@ -4375,6 +4375,30 @@ async function loadReadyOutcomes(){
     [pct(o.highPct),tone(o.highPct)],[pct(o.lowPct),tone(o.lowPct)],[o.barsPresent+" of "+o.barsPossible]])));
  }catch(error){status.textContent="After-alert report unavailable: "+error.message;}
  finally{if(button)button.disabled=false;}
+ await loadObserveScorecard();
+}
+/// <summary>
+/// Fills the observe-only scorecard under After-alert prices (GET /api/market-data/ready-watch/scorecard): one row per
+/// approved criterion. An unmeasured criterion says so, never Pass or Fail. Called after the after-alert report loads.
+/// </summary>
+async function loadObserveScorecard(){
+ const status=$("observeScoreStatus"),body=$("observeScoreBody");if(!status||!body)return;
+ status.textContent="Scoring counted sessions…";
+ try{
+  const response=await fetch("/api/market-data/ready-watch/scorecard",{cache:"no-store",headers:{Accept:"application/json"}});
+  if(!response.ok){status.textContent="This MCC version has no scorecard. Restart MCC.";body.replaceChildren();return;}
+  const data=await response.json();
+  const table=document.createElement("table");table.className="premarket-gap-table";
+  const head=document.createElement("thead"),hr=document.createElement("tr");["#","Test","Pass mark","Now","Result"].forEach(t=>hr.append(readyEl("th",null,t)));head.append(hr);
+  const tbody=document.createElement("tbody");
+  data.criteria.forEach(c=>{const tr=document.createElement("tr");
+   [[String(c.number)],[c.name],[c.passMark],[c.current],[c.met===true?"Pass":c.met===false?"Not met":"Not measured",c.met===true?"gap-up":c.met===false?"gap-down":"muted"]]
+    .forEach(([text,cls])=>tr.append(readyEl("td",cls||null,text)));
+   tbody.append(tr);});
+  table.append(head,tbody);
+  status.textContent=(data.allMet?"All six criteria pass. Ending observe-only is still your decision.":"Observe-only continues.")+" "+data.notes.join(" ");
+  body.replaceChildren(table);
+ }catch(error){status.textContent="Scorecard unavailable: "+error.message;}
 }
 /// <summary>
 /// Fills the 2.a End of Day section (GET /api/market-data/day-winners): one row per winner with how far MCC got. The
