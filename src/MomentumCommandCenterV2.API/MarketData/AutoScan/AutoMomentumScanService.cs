@@ -122,8 +122,11 @@ public sealed class AutoMomentumScanService
     /// MCC_AUTO_SCAN_DIRECTORY for tests).
     /// WHEN CALLED: Once by dependency injection.
     /// </summary>
-    public AutoMomentumScanService(AlpacaAutoScanClient client, ExclusionWatchlistStore exclusions, ILogger<AutoMomentumScanService> logger, string? directory = null)
+    public AutoMomentumScanService(AlpacaAutoScanClient client, ExclusionWatchlistStore exclusions, ILogger<AutoMomentumScanService> logger, string? directory = null,
+        IReadOnlyList<string>? standingSymbols = null)
     {
+        StandingSymbols = (standingSymbols ?? Array.Empty<string>()).Where(s => !string.IsNullOrWhiteSpace(s))
+            .Select(s => s.Trim().ToUpperInvariant()).Distinct().ToArray();
         _client = client;
         _exclusions = exclusions;
         _logger = logger;
@@ -135,6 +138,19 @@ public sealed class AutoMomentumScanService
         _comparisonPath = Path.Combine(dir, "auto-momentum-tos-comparisons.jsonl");
         _addedPath = Path.Combine(dir, "auto-scan-added-symbols.json");
     }
+
+    /// <summary>
+    /// The operator's standing watchlist (MarketData:AutoScan:StandingSymbols): scanned every session, never counted
+    /// against the added-list places.
+    /// </summary>
+    public IReadOnlyList<string> StandingSymbols { get; }
+
+    /// <summary>
+    /// PURPOSE: The symbols every scan includes regardless of the screeners: the standing watchlist, then today's added list.
+    /// WHEN CALLED: By RunAsync and unit tests.
+    /// </summary>
+    public IReadOnlyList<string> AlwaysScanned(DateTimeOffset nowUtc) =>
+        StandingSymbols.Concat(GetAdded(nowUtc).Symbols.Select(s => s.Symbol)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     /// <summary>
     /// PURPOSE: The symbols the operator added for the current Eastern session; empty on a new date or if the file is
@@ -331,7 +347,7 @@ public sealed class AutoMomentumScanService
             // 2026-12-01: Morning leaders stay in the universe after they drop off the screeners (Intraday-Phase-Plan).
             var leaderSeeds = AutoScanPhases.Top(await LeaderBookAsync(sessionDate, ct));
             var universe = AddOperatorSymbols(
-                AddOperatorSymbols(MergeUniverse(byVolume, byTrades, gainers), GetAdded(nowUtc).Symbols.Select(s => s.Symbol)),
+                AddOperatorSymbols(MergeUniverse(byVolume, byTrades, gainers), AlwaysScanned(nowUtc)),
                 leaderSeeds.Select(s => s.Symbol), MorningLeaderSource);
             if (universe.Count == 0)
                 return Empty("NO_UNIVERSE", "Every screener request failed or returned no symbols. See sources.", nowUtc, sessionDate, regular, log);

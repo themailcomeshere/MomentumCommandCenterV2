@@ -195,6 +195,22 @@ public sealed class TosAlertEmailBridgeTests : IDisposable
     private static TosAlertEmailOptions Options() =>
         new(true, "imap.example.test", 993, true, "mcc.alerts@example.test", "secret", "INBOX", null, null, 45, null);
 
+    /// <summary>PURPOSE: Standing symbols are always scanned and use no added-list place. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void StandingSymbols_AreAlwaysScanned_WithoutUsingAddedPlaces()
+    {
+        var config = new ConfigurationBuilder().Build();
+        var scan = new AutoMomentumScanService(new AlpacaAutoScanClient(new HttpClient(), config), null!,
+            NullLogger<AutoMomentumScanService>.Instance, _dir, new[] { " vxx ", "VXX", "" });
+        var now = new DateTimeOffset(2026, 12, 14, 18, 0, 0, TimeSpan.Zero);
+
+        Assert.Equal(new[] { "VXX" }, scan.AlwaysScanned(now));
+        Assert.Empty(scan.GetAdded(now).Symbols);
+        scan.AddSymbol("VXX", now);
+        scan.AddSymbol("AAPL", now);
+        Assert.Equal(new[] { "VXX", "AAPL" }, scan.AlwaysScanned(now));
+    }
+
     /// <summary>PURPOSE: A scan service with blank Alpaca keys (no network) and a temporary folder. WHEN CALLED: By tests.</summary>
     private AutoMomentumScanService Scan(string? dir = null)
     {

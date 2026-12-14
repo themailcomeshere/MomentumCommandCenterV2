@@ -74,7 +74,8 @@ builder.Services.AddHttpClient<AlpacaAutoScanClient>(client =>
 builder.Services.AddSingleton(sp => new AutoMomentumScanService(
     sp.GetRequiredService<AlpacaAutoScanClient>(),
     sp.GetRequiredService<MomentumCommandCenterV2.API.Watchlists.ExclusionWatchlistStore>(),
-    sp.GetRequiredService<ILogger<AutoMomentumScanService>>()));
+    sp.GetRequiredService<ILogger<AutoMomentumScanService>>(),
+    standingSymbols: sp.GetRequiredService<IConfiguration>().GetSection("MarketData:AutoScan:StandingSymbols").Get<string[]>()));
 builder.Services.AddHostedService<AutoMomentumScanWorker>();
 // Pre-market gap watch (operator "Yes" 2026-12-02): detection only, free Alpaca sources.
 builder.Services.AddSingleton(sp => new PremarketGapWatchService(
