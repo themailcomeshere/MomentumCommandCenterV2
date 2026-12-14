@@ -19,6 +19,8 @@ public sealed record AutoScanBar(
 /// TYPE: AutoScanUniverseRow
 /// PURPOSE: One symbol in the scan universe with its live price (IEX latest trade), consolidated day volume (Alpaca
 /// most-actives screener, SIP) and percent change from the prior completed Daily close. Null fields are unknown, never estimated.
+/// DayVolumeFloor (2026-12-14) is a delayed-SIP lower bound on today's volume for symbols the screener gives no volume for:
+/// it can only prove a day-volume minimum is met, never that it is not.
 /// WHEN CALLED: Built by <see cref="AutoMomentumScanService"/> before the rules run.
 /// </summary>
 public sealed record AutoScanUniverseRow(
@@ -29,7 +31,8 @@ public sealed record AutoScanUniverseRow(
     decimal? PriorClose,
     string? PriorCloseSource,
     decimal? PercentChange,
-    IReadOnlyList<string> Sources);
+    IReadOnlyList<string> Sources,
+    long? DayVolumeFloor = null);
 
 /// <summary>
 /// TYPE: AutoScanIndicators
@@ -259,7 +262,8 @@ public static class AutoMomentumScanRules
         AutoScanCondition Price(decimal min, decimal max) => new("price", $"Last ${min:0.00}–${max:0.00}",
             row.LastPrice is null ? null : row.LastPrice.Value >= min && row.LastPrice.Value <= max, false);
         AutoScanCondition DayVolume(long min) => new("dayVolume", $"Day volume ≥ {min:N0} (consolidated)",
-            row.ConsolidatedDayVolume is null ? null : row.ConsolidatedDayVolume.Value >= min, false);
+            row.ConsolidatedDayVolume is not null ? row.ConsolidatedDayVolume.Value >= min
+            : row.DayVolumeFloor >= min ? true : null, false);
         AutoScanCondition PercentChange(decimal min) => new("percentChange", $"% change ≥ +{min:0.00}%",
             row.PercentChange is null ? null : row.PercentChange.Value >= min, false);
         AutoScanCondition C(string key, string label, bool? passed, bool iex = false) => new(key, label, passed, iex);

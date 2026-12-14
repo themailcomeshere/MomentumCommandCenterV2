@@ -35,6 +35,8 @@ public sealed record AutoScanSnapshot(string Symbol, decimal? LastPrice, DateTim
 /// - 5m bars: IEX (partial-exchange coverage; volume conditions are approximate and labelled).
 /// - Prior close: completed SIP Daily bars with the request end at least 16 minutes old (operator exception
 ///   2026-11-14, MarketData:Alpaca:DailyFeed=sip_delayed); otherwise the IEX snapshot's previous daily bar, labelled.
+/// - Day volume floor: 5m SIP bars that all ended at least 16 minutes ago (operator decision 2026-12-14,
+///   MarketData:Alpaca:AllowDelayedSipDayVolume).
 /// No recent SIP bar requests are made.
 /// WHEN CALLED: By <see cref="AutoMomentumScanService"/> once per scan run.
 /// </summary>
@@ -50,6 +52,50 @@ public sealed class AlpacaAutoScanClient(HttpClient client, IConfiguration confi
 
     /// <summary>PURPOSE: True when completed Daily bars may be requested on delayed SIP. WHEN CALLED: When choosing the prior-close source.</summary>
     public bool UsesDelayedSipDaily => _dailyFeed == "sip_delayed";
+
+    /// <summary>PURPOSE: True when today's delayed-SIP volume may be read as a lower bound (operator decision 2026-12-14). WHEN CALLED: Each scan run.</summary>
+    public bool UsesDelayedSipDayVolume => bool.TryParse(configuration["MarketData:Alpaca:AllowDelayedSipDayVolume"], out var allowed) && allowed;
+
+    /// <summary>
+    /// PURPOSE: Today's consolidated volume so far as a lower bound: the sum of 5m SIP bars from 04:00 Eastern whose
+    /// start is at least 21 minutes old, so every bar ended at least 16 minutes ago and no recent SIP data is requested.
+    /// A symbol with no bars is left out (unknown), never zero.
+    /// WHEN CALLED: Once per scan run for symbols without screener day volume, when <see cref="UsesDelayedSipDayVolume"/> is true.
+    /// </summary>
+    public async Task<IReadOnlyDictionary<string, long>> GetDelayedSipVolumeFloorsAsync(
+        IReadOnlyList<string> symbols, DateOnly sessionDate, DateTimeOffset nowUtc, List<AutoScanSourceStatus> log, CancellationToken ct)
+    {
+        const string source = "day volume floor (5m bars)";
+        const string feed = "sip (delayed ≥16 min)";
+        var result = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        var start = AutoMomentumScanRules.EasternMidnightUtc(sessionDate).AddHours(4);
+        var end = nowUtc - AlpacaDailyMarketDataClient.SipDelay - TimeSpan.FromMinutes(5);
+        var sessionEnd = start.AddHours(16);
+        if (end > sessionEnd) end = sessionEnd;
+        if (end <= start) return result;
+        foreach (var chunk in symbols.Chunk(SymbolChunk))
+        {
+            var bars = new Dictionary<string, List<AutoScanBar>>(StringComparer.OrdinalIgnoreCase);
+            string? pageToken = null;
+            var pages = 0;
+            do
+            {
+                var url = $"v2/stocks/bars?symbols={Uri.EscapeDataString(string.Join(',', chunk))}&timeframe=5Min" +
+                          $"&start={Uri.EscapeDataString(start.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))}" +
+                          $"&end={Uri.EscapeDataString(end.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))}" +
+                          "&limit=10000&feed=sip&sort=asc" +
+                          (pageToken is null ? "" : "&page_token=" + Uri.EscapeDataString(pageToken));
+                var (status, body) = await SendAsync(url, ct);
+                if (status != HttpStatusCode.OK) { log.Add(Fail(source, feed, status, body)); break; }
+                pageToken = ParseBars(body, bars, null, null);
+                pages++;
+            } while (pageToken is not null && pages < 20);
+            foreach (var (symbol, list) in bars)
+                if (list.Count > 0) result[symbol] = list.Sum(b => b.Volume);
+            log.Add(new AutoScanSourceStatus(source, feed, 200, true, chunk.Count(result.ContainsKey), pages >= 20 ? "Stopped after 20 pages." : null));
+        }
+        return result;
+    }
 
     /// <summary>
     /// PURPOSE: Reads the most-actives screener ranked by "volume" or "trades" (top 1–100).

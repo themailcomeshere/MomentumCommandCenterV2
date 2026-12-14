@@ -113,6 +113,8 @@ public sealed class AutoMomentumScanService
     public const string MorningLeaderSource = "MORNING_LEADER";
     private AutoScanRun? _latest;
     private DateOnly? _leaderSession;
+    private DateOnly? _floorSession;
+    private readonly Dictionary<string, long> _volumeFloors = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, AutoScanLeaderSeed> _leaderBook = new(StringComparer.OrdinalIgnoreCase);
     // Daily ATR per leader for the current session (it does not change intraday); null = fewer than 15 completed sessions.
     private readonly Dictionary<string, decimal?> _leaderDailyAtr = new(StringComparer.OrdinalIgnoreCase);
@@ -372,6 +374,29 @@ public sealed class AutoMomentumScanService
                 decimal? pct = last is not null && prior is > 0m ? Math.Round((last.Value / prior.Value - 1m) * 100m, 2) : null;
                 return new AutoScanUniverseRow(symbol, last, last is null ? null : "iex_latest_trade", u.Volume, prior, priorLabel, pct, u.Sources);
             }).ToList();
+
+            // 2b. 2026-12-14: symbols with no screener volume (Top Gainers only, or added) get a delayed-SIP lower bound.
+            // A floor already at the largest minimum (500,000) is not requested again that session.
+            if (_client.UsesDelayedSipDayVolume)
+            {
+                if (_floorSession != sessionDate) { _volumeFloors.Clear(); _floorSession = sessionDate; }
+                var need = rows.Where(r => r.ConsolidatedDayVolume is null && r.LastPrice is >= 3m and <= 501m &&
+                                           _volumeFloors.GetValueOrDefault(r.Symbol) < 500_000)
+                    .Select(r => r.Symbol).ToList();
+                if (need.Count > 0)
+                    try
+                    {
+                        foreach (var (symbol, floor) in await _client.GetDelayedSipVolumeFloorsAsync(need, sessionDate, nowUtc, log, ct))
+                            _volumeFloors[symbol] = floor;
+                    }
+                    catch (HttpRequestException ex)
+                    {
+                        // Volume stays unknown; the scan itself still completes.
+                        log.Add(new AutoScanSourceStatus("day volume floor (5m bars)", "sip (delayed ≥16 min)", null, false, 0, ex.Message));
+                    }
+                rows = rows.Select(r => r.ConsolidatedDayVolume is null && _volumeFloors.TryGetValue(r.Symbol, out var floor)
+                    ? r with { DayVolumeFloor = floor } : r).ToList();
+            }
 
             // 3. 5m IEX bars for symbols whose live price is inside the widest scan price range ($3–$501).
             // Operator-added symbols go first so the 150-symbol cap never drops them, then Morning leaders (at most 20,

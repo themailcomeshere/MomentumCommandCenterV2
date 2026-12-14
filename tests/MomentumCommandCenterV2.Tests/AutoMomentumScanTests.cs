@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using MomentumCommandCenterV2.API.MarketData.AutoScan;
 using Xunit;
 
@@ -327,5 +328,64 @@ public sealed class AutoMomentumScanTests
             C("FAST", 6m, 5m),
         });
         Assert.Equal(new[] { "FAST", "SLOW", "SLSX" }, ranked.Select(c => c.Universe.Symbol));
+    }
+}
+
+/// <summary>
+/// TYPE: DayVolumeFloorTests
+/// PURPOSE: The delayed-SIP day-volume lower bound (2026-12-14): it can prove a minimum is met, never that it is not,
+/// and its request never reaches into the last 16 minutes.
+/// WHEN CALLED: By the test runner.
+/// </summary>
+public sealed class DayVolumeFloorTests
+{
+    /// <summary>PURPOSE: PASS at or above the minimum, UNKNOWN below it; screener volume wins when present. WHEN CALLED: Test run.</summary>
+    [Theory]
+    [InlineData(null, 927_518L, "PASS")]
+    [InlineData(null, 114_089L, "UNKNOWN")]
+    [InlineData(null, null, "UNKNOWN")]
+    [InlineData(100L, 927_518L, "FAIL")]
+    public void Floor_OnlyProvesTheMinimumIsMet(long? screener, long? floor, string expected)
+    {
+        var row = new AutoScanUniverseRow("AIOK", 7.65m, "iex_latest_trade", screener, 5.54m, "sip_delayed_daily", 38m, new[] { "TOP_GAINERS" }, floor);
+        var d = AutoMomentumScanRules.EvaluateScanners(row, AutoMomentumScanRules.ComputeIndicators(Array.Empty<AutoScanBar>()))
+            .Single(s => s.Code == AutoMomentumScanRules.MarketMovers);
+        Assert.Equal(expected, d.Result);
+    }
+
+    /// <summary>PURPOSE: 5m SIP bars are summed and the request end is at least 21 minutes old. WHEN CALLED: Test run.</summary>
+    [Fact]
+    public async Task Request_EndsAtLeastTwentyOneMinutesAgo_AndSumsVolume()
+    {
+        var handler = new VolumeHandler();
+        var client = new AlpacaAutoScanClient(new HttpClient(handler) { BaseAddress = new Uri("https://example.test/") },
+            new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+            { ["MarketData:Alpaca:ApiKey"] = "k", ["MarketData:Alpaca:ApiSecret"] = "s" }).Build());
+        var now = new DateTimeOffset(2026, 12, 14, 18, 0, 0, TimeSpan.Zero);
+
+        var floors = await client.GetDelayedSipVolumeFloorsAsync(new[] { "AIOK", "NONE" }, new DateOnly(2026, 12, 14), now, new List<AutoScanSourceStatus>(), CancellationToken.None);
+
+        Assert.Equal(700L, floors["AIOK"]);
+        Assert.False(floors.ContainsKey("NONE"));
+        var url = Uri.UnescapeDataString(handler.Url!);
+        Assert.Contains("feed=sip", url);
+        Assert.Contains("start=2026-12-14T09:00:00", url);
+        Assert.Contains("end=2026-12-14T17:39:00", url);
+    }
+
+    /// <summary>PURPOSE: Records the request and returns two 5m bars for AIOK. WHEN CALLED: By the request test.</summary>
+    private sealed class VolumeHandler : HttpMessageHandler
+    {
+        /// <summary>PURPOSE: The last requested URL. WHEN CALLED: By the assertions.</summary>
+        public string? Url { get; private set; }
+
+        /// <summary>PURPOSE: Answers the bars request. WHEN CALLED: By HttpClient.</summary>
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Url = request.RequestUri!.AbsoluteUri;
+            const string bar = "\"o\":1,\"h\":1,\"l\":1,\"c\":1";
+            var body = "{\"bars\":{\"AIOK\":[{\"t\":\"2026-12-14T14:30:00Z\"," + bar + ",\"v\":300},{\"t\":\"2026-12-14T14:35:00Z\"," + bar + ",\"v\":400}]},\"next_page_token\":null}";
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
     }
 }
