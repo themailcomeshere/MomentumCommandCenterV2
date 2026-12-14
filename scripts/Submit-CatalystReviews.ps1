@@ -17,6 +17,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Path,
     [switch]$Submit,
+    # Blind second labels (sheet from New-CatalystReReviewSheet.ps1), stored separately for intra-rater agreement.
+    [switch]$ReReview,
     [int]$Port = 53360
 )
 
@@ -57,6 +59,7 @@ function ConvertTo-IsoUtc([string]$value) {
 }
 
 $ok = 0; $rejected = 0
+$endpoint = if ($ReReview) { "catalyst-re-reviews" } else { "catalyst-reviews" }
 foreach ($row in $labelled) {
     $categories = @(([string]$row.PredictedCategories) -split ';' | Where-Object { $_ })
     $body = [ordered]@{
@@ -73,7 +76,7 @@ foreach ($row in $labelled) {
         predictedCategories = $categories
     } | ConvertTo-Json -Depth 3
     try {
-        $result = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/market-data/catalyst-reviews" -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30
+        $result = Invoke-RestMethod -Method Post -Uri "$baseUrl/api/market-data/$endpoint" -ContentType "application/json; charset=utf-8" -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30
         $ok++; Write-Host "  SAVED    $($row.Symbol) $($row.ArticleId) -> $($result.reviewId)"
     }
     catch {
@@ -83,5 +86,6 @@ foreach ($row in $labelled) {
     }
 }
 Write-Host "$ok saved, $rejected rejected."
-Write-Host "Check progress: Invoke-RestMethod http://localhost:$Port/api/market-data/catalyst-reviews/validation"
+$check = if ($ReReview) { "catalyst-re-reviews/agreement" } else { "catalyst-reviews/validation" }
+Write-Host "Check progress: Invoke-RestMethod http://localhost:$Port/api/market-data/$check"
 exit 0

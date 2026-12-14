@@ -25,7 +25,7 @@ builder.Services.AddSwaggerGen(options =>
         string tag;
         if (path == "/api/health" || path == "/api/providers/status")
             tag = "System & Provider Health";
-        else if (path == "/api/market-data/compare" || path == "/api/market-data/bars" || path == "/api/market-data/latest-trade" || path == "/api/market-data/instrument" || path == "/api/market-data/yahoo-extended-hours" || path == "/api/market-data/import-csv" || path == "/api/market-data/stored-bars" || path == "/api/market-data/replay" || path == "/api/market-data/stream/status" || path == "/api/market-data/daily" || path == "/api/market-data/catalyst-assessment" || path.StartsWith("/api/market-data/catalyst-reviews", StringComparison.OrdinalIgnoreCase))
+        else if (path == "/api/market-data/compare" || path == "/api/market-data/bars" || path == "/api/market-data/latest-trade" || path == "/api/market-data/instrument" || path == "/api/market-data/yahoo-extended-hours" || path == "/api/market-data/import-csv" || path == "/api/market-data/stored-bars" || path == "/api/market-data/replay" || path == "/api/market-data/stream/status" || path == "/api/market-data/daily" || path == "/api/market-data/catalyst-assessment" || path.StartsWith("/api/market-data/catalyst-reviews", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/api/market-data/catalyst-re-reviews", StringComparison.OrdinalIgnoreCase))
             tag = "Market Data";
         else if (path == "/api/scanner/universe")
             tag = "Scanner & Discovery";
@@ -46,6 +46,7 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 builder.Services.AddSingleton<CatalystHumanReviewStore>();
+builder.Services.AddSingleton<CatalystReReviewStore>();
 builder.Services.AddSingleton<MomentumCommandCenterV2.API.StrategyReports.IThinkorswimAtrObservationStore, MomentumCommandCenterV2.API.StrategyReports.JsonlThinkorswimAtrObservationStore>();
 builder.Services.AddSingleton<IMarketBarObservationStore, JsonlMarketBarObservationStore>();
 // Registered first so the one-time index rebuild starts before the other hosted workers.
@@ -2065,6 +2066,40 @@ app.MapGet("/api/market-data/catalyst-reviews", async (
     }
 });
 
+
+// Blind re-review (intra-rater agreement). Second labels live in their own file and change nothing else.
+app.MapGet("/api/market-data/catalyst-re-reviews/queue", async (
+    int? count, int? minDays, CatalystHumanReviewStore reviewStore, CatalystReReviewStore reReviews, CancellationToken ct) =>
+    Results.Ok(new
+    {
+        items = CatalystReReview.Queue(await reviewStore.GetLatestAsync(null, 500, ct), await reReviews.Store.GetLatestAsync(null, 500, ct),
+            DateTimeOffset.UtcNow, Math.Clamp(count ?? 20, 1, 100), Math.Clamp(minDays ?? 7, 0, 365))
+    }))
+.WithSummary("Articles to label again, without the first label, notes or prediction")
+.WithDescription("Articles first labelled at least minDays (default 7) days ago and not yet labelled again. Reads the latest 500 reviews.");
+
+app.MapPost("/api/market-data/catalyst-re-reviews", async (
+    CatalystHumanReviewInput input, CatalystHumanReviewStore reviewStore, CatalystReReviewStore reReviews, CancellationToken ct) =>
+{
+    var first = await reviewStore.GetLatestAsync(input.Symbol, 500, ct);
+    var key = CatalystReReview.Key(input.Symbol ?? "", input.ArticleId, input.Url ?? "");
+    if (!first.Any(r => CatalystReReview.Key(r.Symbol, r.ArticleId, r.Url) == key))
+        return Results.BadRequest(new { error = "A second label needs an existing first label for this symbol and article." });
+    try
+    {
+        return Results.Ok(await reReviews.Store.AppendAsync(input with { PredictedSeverity = null, PredictedCategories = null, SupersedesReviewIds = null }, ct));
+    }
+    catch (ArgumentException ex)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+})
+.WithSummary("Save a blind second label (separate file; READY and validation ignore it)");
+
+app.MapGet("/api/market-data/catalyst-re-reviews/agreement", async (
+    CatalystHumanReviewStore reviewStore, CatalystReReviewStore reReviews, CancellationToken ct) =>
+    Results.Ok(CatalystReReview.Agreement(await reviewStore.GetLatestAsync(null, 500, ct), await reReviews.Store.GetLatestAsync(null, 500, ct))))
+.WithSummary("Percent agreement and Cohen's kappa between first and second labels");
 
 app.MapGet("/api/market-data/stored-bars", async (
     string symbol,
