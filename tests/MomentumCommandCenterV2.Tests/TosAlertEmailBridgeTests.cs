@@ -33,6 +33,8 @@ public sealed class TosAlertEmailBridgeTests : IDisposable
     [InlineData("Scan alert", "ANET has been added to your scan results.", "ANET")]
     // Real TOS subject format, first seen in the operator's mailbox 2026-11-30 10:34 AZ.
     [InlineData("Alert: New symbols: ADTN, AI, CVNA, GDS were added to Scan D - MARKET MOVERS / DISCOVERY", "", "ADTN,AI,CVNA,GDS")]
+    // The TOS scan renamed to "MCC Scan" (2026-12-14) keeps the same subject format.
+    [InlineData("Alert: New symbols: AIOK, VOGX were added to MCC Scan", "", "AIOK,VOGX")]
     public void ExtractSymbols_FindsAddedTickers(string subject, string body, string expected)
     {
         Assert.Equal(expected.Split(','), TosAlertEmailParser.ExtractSymbols(subject, body));

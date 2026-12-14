@@ -511,7 +511,7 @@ public sealed class AutoMomentumScanService
 
     /// <summary>
     /// PURPOSE: Orders candidates: flagged first; then not a chase (2026-11-18: gap fading or 10% off the high rank
-    /// after every fresh candidate); then 5m scans passed; then scan D; then % move since today's open;
+    /// after every fresh candidate); then 5m scans passed; then MCC Scan; then % move since today's open;
     /// then % change vs the prior close; then symbol.
     /// WHEN CALLED: By RunAsync and unit tests.
     /// </summary>
@@ -519,7 +519,7 @@ public sealed class AutoMomentumScanService
         .OrderByDescending(c => c.Flagged)
         .ThenBy(c => c.ChaseReasons is { Count: > 0 })
         .ThenByDescending(c => c.MomentumPassCount)
-        .ThenByDescending(c => c.Scanners.Any(s => s.Code == AutoMomentumScanRules.MarketMovers && s.Result == "PASS"))
+        .ThenByDescending(c => c.Scanners.Any(s => s.Code == AutoMomentumScanRules.MccScan && s.Result == "PASS"))
         .ThenByDescending(c => c.PercentFromOpen ?? decimal.MinValue)
         .ThenByDescending(c => c.Universe.PercentChange ?? decimal.MinValue)
         .ThenBy(c => c.Universe.Symbol, StringComparer.Ordinal)

@@ -18,7 +18,7 @@
 | 2A | Momentum Bullish | Last $4–501 · day volume ≥ 500,000 · % change ≥ +2% · close > VWAP · vol/avg20 ≥ 2.0 · (vol/avg20 > 2 and vol > 1.5 × previous bar) · close > highest high of prior 20 bars |
 | 2B | Breakout Trigger | Last $3–500 · close > VWAP · close > EMA9 > EMA20 · volume > 1.5 × avg20 · close > prior 20-bar high |
 | PIV | Momentum Pivot | Last $3.50–500 · day volume ≥ 500,000 · (20-bar breakout or VWAP reclaim) · close > EMA9 > EMA20 > SMA50 · close > VWAP · RSI(14) > 55 · volume > 1.5 × avg20 |
-| D | Market Movers Discovery | Last $3–500 · day volume ≥ 250,000 · % change ≥ +2.99% |
+| MCC | MCC Scan (replaced D · Market Movers Discovery 2026-12-14, [study](../Research/Scan-D-Reevaluation-20261214.md)) | Last $3–500 · day volume ≥ 250,000 · % change ≥ +5% |
 
 - **Formulas (Thinkorswim):**
   - ExpAverage seeded with the first value.
@@ -30,14 +30,14 @@
   - passes at least one scan;
   - the latest bar is from today and closed within the last 10 minutes;
   - the symbol is not on the exclusion watchlist.
-- **Ranking:** scans 1/2A/2B/PIV passed, then D, then % change.
+- **Ranking:** scans 1/2A/2B/PIV passed, then MCC Scan, then % change.
 
 ## Data sources (free plan, CLAUDE.md compliant)
 
 | Input | Source | Note |
 |---|---|---|
 | Universe | Alpaca screener: most-actives by volume (top 100), most-actives by trades (top 100), top 50 gainers | Alpaca documents most-actives as "based on real time SIP data". These are lists, not bar requests |
-| Day volume | Most-actives `volume` (consolidated) | Unknown (DATA?) for gainers that are not in most-actives |
+| Day volume | Most-actives `volume` (consolidated); else the sum of 5m SIP bars that ended at least 16 min ago (operator decision 2026-12-14) | The delayed sum is a lower bound: it can pass a minimum, never fail it |
 | Last price | IEX latest trade, from multi-symbol snapshots | |
 | Prior close / % change | Completed SIP Daily bars, request end ≥ 16 min old (`DailyFeed=sip_delayed`, operator exception 2026-11-14) | Without `sip_delayed`, the IEX previous daily bar is used and labelled as a diagnostic |
 | 5m bars | IEX, completed regular-session bars, 6 calendar days of history | Volume conditions are labelled `IEX_VOLUME_APPROX`; missing slots are reported as `IEX_GAPS_n` and never filled |

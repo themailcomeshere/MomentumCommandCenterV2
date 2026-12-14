@@ -50,7 +50,7 @@ public sealed class AutoMomentumScanTests
         var indicators = AutoMomentumScanRules.ComputeIndicators(RisingBars());
         var results = AutoMomentumScanRules.EvaluateScanners(Row(), indicators);
 
-        foreach (var code in new[] { "1", "2A", "2B", "PIV", "D" })
+        foreach (var code in new[] { "1", "2A", "2B", "PIV", "MCC" })
             Assert.Equal("PASS", Result(results, code));
         Assert.Equal(4, AutoMomentumScanRules.MomentumPassCount(results));
         Assert.Contains("IEX_VOLUME_APPROX", AutoMomentumScanRules.Tags(results, indicators));
@@ -64,7 +64,7 @@ public sealed class AutoMomentumScanTests
 
         Assert.Equal("UNKNOWN", Result(results, "2A"));
         Assert.Equal("UNKNOWN", Result(results, "PIV"));
-        Assert.Equal("UNKNOWN", Result(results, "D"));
+        Assert.Equal("UNKNOWN", Result(results, "MCC"));
         Assert.Equal("PASS", Result(results, "1"));
     }
 
@@ -99,7 +99,7 @@ public sealed class AutoMomentumScanTests
         Assert.Null(indicators.Sma50);
         Assert.Null(indicators.AverageVolume20);
         Assert.Equal("UNKNOWN", Result(results, "1"));
-        Assert.Equal("PASS", Result(results, "D"));
+        Assert.Equal("PASS", Result(results, "MCC"));
     }
 
     /// <summary>PURPOSE: Session VWAP resets at each Eastern session and uses the provider bar VWAP when present. WHEN CALLED: By xUnit.</summary>
@@ -318,7 +318,7 @@ public sealed class AutoMomentumScanTests
         AutoScanCandidate C(string symbol, decimal pct, decimal? fromOpen, params string[] chase) => new(
             new AutoScanUniverseRow(symbol, 10m, "iex_latest_trade", 1_000_000, 9m, "sip_delayed_daily", pct, new[] { "TOP_GAINERS" }),
             AutoMomentumScanRules.ComputeIndicators(new List<AutoScanBar>()),
-            new[] { new AutoScanScannerResult(AutoMomentumScanRules.MarketMovers, "D", "PASS", false, Array.Empty<AutoScanCondition>()) },
+            new[] { new AutoScanScannerResult(AutoMomentumScanRules.MccScan, "D", "PASS", false, Array.Empty<AutoScanCondition>()) },
             Array.Empty<string>(), 0, true, false, 60, chase, fromOpen);
 
         var ranked = AutoMomentumScanService.Rank(new[]
@@ -349,8 +349,20 @@ public sealed class DayVolumeFloorTests
     {
         var row = new AutoScanUniverseRow("AIOK", 7.65m, "iex_latest_trade", screener, 5.54m, "sip_delayed_daily", 38m, new[] { "TOP_GAINERS" }, floor);
         var d = AutoMomentumScanRules.EvaluateScanners(row, AutoMomentumScanRules.ComputeIndicators(Array.Empty<AutoScanBar>()))
-            .Single(s => s.Code == AutoMomentumScanRules.MarketMovers);
-        Assert.Equal(expected, d.Result);
+            .Single(s => s.Code == AutoMomentumScanRules.MccScan);
+        Assert.Equal(expected == "PASS", d.Conditions.Single(c => c.Key == "dayVolume").Passed == true);
+    }
+
+    /// <summary>PURPOSE: MCC Scan needs a 5% move from the prior close. WHEN CALLED: Test run.</summary>
+    [Theory]
+    [InlineData(5.0, "PASS")]
+    [InlineData(4.9, "FAIL")]
+    public void MccScan_NeedsFivePercent(double percent, string expected)
+    {
+        var row = new AutoScanUniverseRow("AIOK", 10m, "iex_latest_trade", 900_000, 9.5m, "sip_delayed_daily", (decimal)percent, new[] { "TOP_GAINERS" });
+        var scan = AutoMomentumScanRules.EvaluateScanners(row, AutoMomentumScanRules.ComputeIndicators(Array.Empty<AutoScanBar>()))
+            .Single(s => s.Code == AutoMomentumScanRules.MccScan);
+        Assert.Equal(expected, scan.Result);
     }
 
     /// <summary>PURPOSE: 5m SIP bars are summed and the request end is at least 21 minutes old. WHEN CALLED: Test run.</summary>

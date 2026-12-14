@@ -99,8 +99,9 @@ public sealed record AutoScanHotScore(string Version, int? Score, string Band, i
 /// <summary>
 /// TYPE: AutoMomentumScanRules
 /// PURPOSE: Reproduces the operator's Thinkorswim intraday scans (docs/Scanners: 1 Momentum Hunter, 2A Momentum Bullish,
-/// 2B Breakout Trigger, Momentum Pivot, D Market Movers Discovery) on completed 5m regular-session bars.
-/// Thresholds are the TOS values as written; nothing is tuned. Thinkorswim formulas: ExpAverage seeded with the first
+/// 2B Breakout Trigger, Momentum Pivot) on completed 5m regular-session bars, plus MCC Scan.
+/// The four TOS thresholds are as written. MCC Scan replaced D Market Movers Discovery on 2026-12-14
+/// (docs/Research/Scan-D-Reevaluation-20261214.md). Thinkorswim formulas: ExpAverage seeded with the first
 /// value, Average = simple, RSI = Wilder, VWAP() = session VWAP.
 /// WHEN CALLED: By <see cref="AutoMomentumScanService"/> once per symbol per scan run, and by unit tests.
 /// </summary>
@@ -114,8 +115,10 @@ public static class AutoMomentumScanRules
     public const string BreakoutTrigger = "2B";
     /// <summary>Scanner code for Momentum Pivot.</summary>
     public const string MomentumPivot = "PIV";
-    /// <summary>Scanner code for D · Market Movers Discovery.</summary>
-    public const string MarketMovers = "D";
+    /// <summary>Scanner code for MCC Scan (was "D" until 2026-12-14; older log lines keep "D").</summary>
+    public const string MccScan = "MCC";
+    /// <summary>MCC Scan minimum % change from the prior completed close.</summary>
+    public const decimal MccScanMinPercentChange = 5m;
 
     private static readonly TimeZoneInfo Eastern = ResolveEastern();
 
@@ -305,11 +308,11 @@ public static class AutoMomentumScanRules
                 C("rsi55", "RSI(14) > 55", rsi55),
                 C("volume15", "Volume > 1.5 × 20-bar average", volume15, true)
             }),
-            Build(MarketMovers, "D · Market Movers Discovery", new[]
+            Build(MccScan, "MCC Scan", new[]
             {
                 Price(3m, 500m),
                 DayVolume(250_000),
-                PercentChange(2.99m)
+                PercentChange(MccScanMinPercentChange)
             })
         };
     }
@@ -332,7 +335,7 @@ public static class AutoMomentumScanRules
     /// WHEN CALLED: By <see cref="AutoMomentumScanService"/> when ordering candidates.
     /// </summary>
     public static int MomentumPassCount(IReadOnlyList<AutoScanScannerResult> scanners) =>
-        scanners.Count(s => s.Code != MarketMovers && s.Result == "PASS");
+        scanners.Count(s => s.Code != MccScan && s.Result == "PASS");
 
     /// <summary>
     /// PURPOSE: Session VWAP per bar (each bar's own Eastern session date), cumulative over that session's bars up to it.

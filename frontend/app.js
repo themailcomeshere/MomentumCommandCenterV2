@@ -3446,7 +3446,7 @@ function autoScanRows(run){
  const rows=(run?.candidates||[]).filter(c=>c.flagged).map(c=>{
   const passed=(c.scanners||[]).filter(s=>s.result==="PASS").map(s=>s.code);
   const leader=phaseLeaders.get(String(c.universe.symbol).toUpperCase());
-  return {symbol:c.universe.symbol,score:c.momentumPassCount+(passed.includes("D")?0.5:0),status:"MCC AUTO · "+(passed.join(" ")||"—")+(leader?" · LEADER BACK IN RANGE":""),
+  return {symbol:c.universe.symbol,score:c.momentumPassCount+(passed.includes("MCC")?0.5:0),status:"MCC AUTO · "+(passed.join(" ")||"—")+(leader?" · LEADER BACK IN RANGE":""),
    extension:leader?Number(leader.extensionAtr).toFixed(2)+" ATR (1m)":"DATA?",freshness:"5m bar "+(c.latestBarAgeSeconds==null?"age unknown":Math.round(c.latestBarAgeSeconds)+"s after close"),
    reason:"MCC automatic scan passed: "+(passed.join(", ")||"none")+". Tags: "+(c.tags||[]).join(", ")+"."+(leader?" Morning leader back within the 2.00 ATR entry block (phase-aware feed).":"")+" Discovery only; not entry permission.",
    phasePriority:leader?1:0};
@@ -3523,7 +3523,7 @@ function renderAutoScan(run){
  if(!flagged.length){table.replaceChildren(Object.assign(document.createElement("p"),{className:"muted small",textContent:"No symbol passes a scan right now (fresh bars, not excluded)."}));}
  else{
   const t=document.createElement("table");t.className="auto-scan-table";
-  t.innerHTML="<thead><tr><th>#</th><th>Symbol</th><th title='Provisional Hot score 0–100 (RVOL, move from open, % change, day volume). Shown only: the order does not use it. Hover a chip for its inputs.'>Hot</th><th>Last</th><th>% chg</th><th title='% move since today&#39;s regular-session open (today&#39;s momentum). Rows tagged CHASE rank after fresh candidates.'>From open</th><th>Day vol</th><th>1</th><th>2A</th><th>2B</th><th>PIV</th><th>D</th><th>Tags</th></tr></thead>";
+  t.innerHTML="<thead><tr><th>#</th><th>Symbol</th><th title='Provisional Hot score 0–100 (RVOL, move from open, % change, day volume). Shown only: the order does not use it. Hover a chip for its inputs.'>Hot</th><th>Last</th><th>% chg</th><th title='% move since today&#39;s regular-session open (today&#39;s momentum). Rows tagged CHASE rank after fresh candidates.'>From open</th><th>Day vol</th><th>1</th><th>2A</th><th>2B</th><th>PIV</th><th title='MCC Scan (replaced Scan D): $3 to $500, day volume 250,000+, up 5%+'>MCC</th><th>Tags</th></tr></thead>";
   const body=document.createElement("tbody");
   flagged.forEach((c,i)=>{
    const tr=document.createElement("tr"),u=c.universe;
@@ -3535,14 +3535,14 @@ function renderAutoScan(run){
    cell(u.percentChange==null?"DATA?":(Number(u.percentChange)>=0?"+":"")+Number(u.percentChange).toFixed(2)+"%","num");
    cell(c.percentFromOpen==null?"DATA?":(Number(c.percentFromOpen)>=0?"+":"")+Number(c.percentFromOpen).toFixed(2)+"%","num");
    cell(u.consolidatedDayVolume==null?"DATA?":Number(u.consolidatedDayVolume).toLocaleString("en-US"),"num");
-   for(const code of ["1","2A","2B","PIV","D"]){
+   for(const code of ["1","2A","2B","PIV","MCC"]){
     const s=(c.scanners||[]).find(x=>x.code===code),td=document.createElement("td"),chip=document.createElement("span");
     const r=s?.result||"UNKNOWN";chip.className="scan-chip "+r.toLowerCase();chip.textContent=r==="PASS"?"✓":r==="FAIL"?"·":"?";
     chip.title=(s?.name||code)+": "+r+"\n"+(s?.conditions||[]).map(x=>(x.passed===true?"✓ ":x.passed===false?"✗ ":"? ")+x.label+(x.usesIexVolume?" (IEX volume, approximate)":"")).join("\n");
     td.append(chip);tr.append(td);
    }
    const tags=document.createElement("td");
-   for(const tag of (c.tags||[]).filter(x=>!["1","2A","2B","PIV","D"].includes(x))){const span=document.createElement("span");span.className="auto-scan-tag"+(/APPROX|GAPS/.test(tag)?" warn":"")+(/^(CHASE|GAP_FADING|OFF_HIGH)$/.test(tag)?" chase":"");span.textContent=tag;
+   for(const tag of (c.tags||[]).filter(x=>!["1","2A","2B","PIV","MCC"].includes(x))){const span=document.createElement("span");span.className="auto-scan-tag"+(/APPROX|GAPS/.test(tag)?" warn":"")+(/^(CHASE|GAP_FADING|OFF_HIGH)$/.test(tag)?" chase":"");span.textContent=tag;
     // 2026-11-18: explain the chase tags (the move is over or stretched; these rows rank after fresh candidates).
     const chaseHelp={CHASE:"Ranked after fresh candidates: the move looks over.",GAP_FADING:"Up 10%+ on the day but below today's open: the move happened before the open and is fading.",OFF_HIGH:"10%+ below today's high: the move has faded.",LEADER:"Morning leader: flagged in the opening drive; MCC keeps scanning it all day (see Morning leaders)."};
     if(chaseHelp[tag])span.title=chaseHelp[tag];tags.append(span);}
