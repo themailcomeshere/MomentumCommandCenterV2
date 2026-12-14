@@ -3523,7 +3523,7 @@ function renderAutoScan(run){
  if(!flagged.length){table.replaceChildren(Object.assign(document.createElement("p"),{className:"muted small",textContent:"No symbol passes a scan right now (fresh bars, not excluded)."}));}
  else{
   const t=document.createElement("table");t.className="auto-scan-table";
-  t.innerHTML="<thead><tr><th>#</th><th>Symbol</th><th title='Provisional Hot score 0–100 (RVOL, move from open, % change, day volume). Shown only: the order does not use it. Hover a chip for its inputs.'>Hot</th><th>Last</th><th>% chg</th><th title='% move since today&#39;s regular-session open (today&#39;s momentum). Rows tagged CHASE rank after fresh candidates.'>From open</th><th>Day vol</th><th>1</th><th>2A</th><th>2B</th><th>PIV</th><th title='MCC Scan (replaced Scan D): $3 to $500, day volume 250,000+, up 5%+'>MCC</th><th>Tags</th></tr></thead>";
+  t.innerHTML="<thead><tr><th>#</th><th>Symbol</th><th title='Provisional Hot score 0–100 (RVOL, move from open, % change, day volume). Higher means bigger swings, up or down, not a likely rise. Shown only: the order does not use it. Hover a chip for its inputs.'>Hot</th><th>Last</th><th>% chg</th><th title='% move since today&#39;s regular-session open (today&#39;s momentum). Rows tagged CHASE rank after fresh candidates.'>From open</th><th>Day vol</th><th>1</th><th>2A</th><th>2B</th><th>PIV</th><th title='MCC Scan (replaced Scan D): $3 to $500, day volume 250,000+, up 5%+'>MCC</th><th>Tags</th></tr></thead>";
   const body=document.createElement("tbody");
   flagged.forEach((c,i)=>{
    const tr=document.createElement("tr"),u=c.universe;
@@ -3619,7 +3619,7 @@ function hotScoreChip(hot,missingText){
  const fmt=c=>c.value==null?"DATA?":c.key==="rvol"?Number(c.value).toFixed(2)+"x":c.key==="dayVolume"?Number(c.value).toLocaleString("en-US"):(Number(c.value)>=0?"+":"")+Number(c.value).toFixed(2)+"%";
  chip.title=(hot.version||"HOT")+" · "+(hot.score==null?"fewer than 2 known inputs":band+" "+hot.score+"/100 from "+hot.inputsUsed+" of 4 inputs")+"\n"+
   (hot.components||[]).map(c=>c.label+": "+fmt(c)+(c.value==null?" (left out)":" → "+Number(c.points).toFixed(1)+"/"+Number(c.maxPoints))).join("\n")+
-  "\nProvisional and uncalibrated: shown only. It does not change the 2.a order, the Red Zone 4 or any state. HOT ≥ 70 · WARM 40–69 · COOL < 40.";
+  "\nHigher means bigger swings, up or down. It did not predict direction (study 2026-12-14).\nProvisional and uncalibrated: shown only. It does not change the 2.a order, the Red Zone 4 or any state. HOT ≥ 70 · WARM 40–69 · COOL < 40.";
  return chip;
 }
 /// <summary>
