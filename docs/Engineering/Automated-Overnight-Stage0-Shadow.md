@@ -69,6 +69,20 @@ All parameters are provisional starting values, not fitted or validated. Default
 - Dashboard: **WORKSPACE** = **BORING OVERNIGHT**, step **4 READY check**, **Shadow log and Day 2 outcomes**. The two Stage 0 summary lines sit above the table, and three columns are added: **Auto plan (LOC buy)**, **Auto exit at open**, **Auto exit at close**. Hover a cell for its detail.
 - Older log entries are included: the plan is recomputed deterministically from what each entry logged, so the whole shadow history is simulated, not only new sessions.
 
+## First replay on real data (2026-12-14, `e307467`)
+
+Run on copies of the READY shadow log and the persisted delayed-SIP bars. Local Release tests on the same SHA: 731/731.
+
+- 20 signalled rows: 17 planned, 3 no order (1 late window, 2 after the auction cutoff), 5 buy not filled, 12 resolved, 0 pending or incomplete.
+- 4 of the 5 unfilled rows had touched the READY sell limit, so in this sample the Limit-on-Close cap missed names that went on to reach the target.
+
+| Fallback (12 resolved) | Mean | Median | Up nights | Limit fills | Worst exit | Worst price |
+|---|---|---|---|---|---|---|
+| Day 2 open | -0.756% | -0.392% | 3 | 2 | -5.335% | -6.393% |
+| Day 2 close | -1.136% | -0.056% | 6 | 4 | -4.610% | -6.393% |
+
+Gross returns. The 12 rows come from only a few buy dates, so they are not independent. Too few to choose a fallback or to judge the strategy.
+
 ## Known limits
 
 - 15:59 close and 09:30 open bars are proxies for the official auction prints.
