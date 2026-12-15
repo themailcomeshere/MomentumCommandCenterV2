@@ -90,6 +90,32 @@ Run on copies of the READY shadow log and the persisted delayed-SIP bars. Local 
 
 Gross returns. The 12 rows come from only a few buy dates, so they are not independent. Too few to choose a fallback or to judge the strategy.
 
+## Control group (`CONTROL-GROUP-1`, operator "Yes, build it", 2026-12-15)
+
+Question it answers: do READY sessions do better than the other symbols MCC evaluated in the same buy windows? Stage 0 alone cannot say, because it only simulates READY rows.
+
+- Same plan and exits as above, applied to EVERY shadow-log row (READY, LATE_READY, NOT_READY, BLOCKED, DATA?, OTHER) at one fixed decision time: 15:30 ET (12:30 ET on an early close).
+- Reference price = the buy-day 15:30 ET SIP 1m bar close. No bar at that minute = `NO_ORDER_DATA`; a nearby bar is never used.
+- Target = the 20-night Median ON % from the latest stored candidate snapshot at or before 15:30 ET (`SNAPSHOT_AT_DECISION_TIME`). Missing or not positive = `NO_ORDER_NO_MEDIAN_TARGET`.
+- The row's own READY time, price, target and window are ignored on purpose.
+- Reads the bar store only. A symbol that never signalled READY resolves only if its Day 2 SIP window is already in the store. `BoringOvernight:ControlGroupCapture=true` would let the summary also request delayed SIP history for those symbols; it is off by default and needs an operator decision (new use of delayed SIP).
+- API: each row has `control`; the report has `controlGroups` (per label: sessions plus the Stage 0 summary). Dashboard: one summary line and a **Control 15:30 ET (sell at open)** column in the same table.
+- Limits: the control group covers only symbols MCC evaluated in a buy window (not the whole market), and a row counts once per symbol-session.
+
+### First control-group replay on real data (2026-12-15, build `4cc0bbf`)
+
+Copies of the real shadow log, snapshots and delayed-SIP bars (79 shadow rows); Release tests 741/741 in a clean worktree. Plan statuses: 46 PLANNED, 21 NO_ORDER_DATA, 12 NO_ORDER_NO_MEDIAN_TARGET. Sell at the Day 2 open, gross:
+
+| Group | Sessions | Planned | Resolved | Mean | Up |
+|---|---|---|---|---|---|
+| READY | 19 | 17 | 12 | -0.650% | 3 |
+| LATE_READY | 1 | 0 | 0 | none | none |
+| NOT_READY | 8 | 4 | 2 | -0.480% | 1 |
+| BLOCKED | 24 | 12 | 4 | +0.844% | 3 |
+| DATA? | 27 | 13 | 3 | -0.707% | 1 |
+
+Far too few resolved control rows (9 outside READY) to conclude anything. Most non-READY rows are PENDING because their Day 2 SIP window was never captured (MCC captures history for symbols that signalled). That gap, not the rule, is the limit on this comparison.
+
 ## Known limits
 
 - 15:59 close and 09:30 open bars are proxies for the official auction prints.
