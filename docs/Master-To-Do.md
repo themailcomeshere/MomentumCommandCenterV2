@@ -48,8 +48,9 @@ Schwab and broker reconciliation stay parked at the bottom.
 
 **This is the only current list (2026-12-15, mid-morning, after the operator confirmed the VXX / MCC column, Check email now and Piper voice items); it replaces every earlier one.** Times are AZ standard time. Older per-item checks further down stay open but none blocks anything here.
 
-**Now (MCC was restarted by the operator 2026-12-15 about 12:50 AZ on `767e456`, tests 746/746; the Shadow log columns, scorecard and SPY column were confirmed clear)**
+**Now (MCC runs `ba18a09`, restarted 2026-12-15 14:29 AZ; the Shadow log columns, scorecard and SPY column were confirmed clear)**
 1. **WORKSPACE** = **INTRADAY MOMENTUM**, step **4 Red Zone**: look for **PREPARE TO BUY · WAIT FOR 1M TRIGGER** on a card whose Thinkorswim 1M chart shows EXECUTION EXPIRED or no READY bubble, and EXECUTION READY on both within a minute of a new TOS trigger bubble. Tell Claude what you see (closes the 1M parity item). The regular session ends 14:00 AZ (standard time), so this needs a live card today or another day.
+2. Before 07:30 AZ tomorrow (or any time outside 07:30-14:00): tell Claude "restart MCC" so the withheld-by-extension research log starts (it is not in the running build). Then, after 14:16 on a trading day, panel **2.a** (**INTRADAY MOMENTUM**), **After-alert prices (observe-only review)** shows the new "Withheld by the 2.00 ATR extension block" table.
 
 **Each trading day**
 1. Computer awake before 07:30 (02:00 for the whole gap watch). MCC is already running; do not restart it 07:30-14:00.
@@ -218,7 +219,9 @@ Nasdaq plans an overnight session 21:00–04:00 ET (19:00–02:00 AZ, standard t
 
 ## 2b. Intraday workflow alignment (operator walkthrough 2026-11-16)
 
-- [ ] **[Repo]** Missed-gainers study (operator "Yes, study it" 2026-12-15, `docs/Research/READY-Missed-Gainers-20261215.md`): PPCB and YAAS were never evaluated (RVOL baseline needs five prior sessions); BYND's READY was withheld by the 2.00 ATR entry-extension block at 07:50 AZ (2.09 ATR at 8.595, closed 10.605). No gate changed. Decision for the operator, no deadline: log a research-only "withheld by extension" list and measure it over 20 sessions before touching the block.
+- [x] **[Repo]** Missed-gainers study (operator "Yes, study it" 2026-12-15, `docs/Research/READY-Missed-Gainers-20261215.md`): PPCB and YAAS were never evaluated (RVOL baseline needs five prior sessions); BYND's READY was withheld by the 2.00 ATR entry-extension block at 07:50 AZ (2.09 ATR at 8.595, closed 10.605). No gate changed.
+- [x] **[Repo]** Silent "withheld by extension" research log (operator "Yes, add it" 2026-12-15): every moment the engine says all entry conditions passed except the 2.00 ATR block is written to `extension-withheld-log.jsonl` (any Hot score, no sound, never READY) and measured by the after-alert report as kind EXTENSION_WITHHELD, shown as its own table in panel 2.a. The existing HOT · EXTENDED alerts need Hot score 70 or more; this does not. Excluded from the READY summary and the observe-only scorecard. Tests 748/748 on a scratch copy; `app.js` parse check passed. Starts logging after the next MCC restart.
+- [ ] **[Operator]** After about 20 sessions of the withheld-by-extension table, decide whether the 2.00 ATR entry block should stay, move or gain an exception. Nothing changes before that.
 
 Numbered map and gap analysis: [MCC-Workflow-Steps.md](Engineering/MCC-Workflow-Steps.md).
 - [x] **[Repo]** (`6b74cdf`, CI `43889621585` SUCCESS, 398/398) Step numbers on the Dashboard for both modes (INTRADAY 0–7, OVERNIGHT 0–6). They are `data-step-*` attributes; each mode shows only its own badges. Verified in the browser pane (static preview): 18 intraday and 21 overnight badges render, in page order.

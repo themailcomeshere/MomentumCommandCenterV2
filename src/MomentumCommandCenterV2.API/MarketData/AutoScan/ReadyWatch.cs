@@ -23,6 +23,16 @@ public sealed record HotExtendedAlert(string SessionDate, DateTimeOffset Alerted
     DateTimeOffset? BarUtc, double ExtensionAtr, int HotScore, string? Reason);
 
 /// <summary>
+/// TYPE: ExtensionWithheldEvent
+/// PURPOSE: One moment when every READY condition passed except the 2.00 ATR entry-extension block (the engine's own
+/// reason text), whatever the Hot score. Research only (operator "Yes, add it" 2026-12-15): it makes no sound, is never
+/// an alert and never changes a READY. HotScore is null when the symbol had no Hot score. LastClose is a reference, never a fill.
+/// WHEN CALLED: Written by <see cref="ReadyWatchStore"/>; measured by the after-alert report as kind EXTENSION_WITHHELD.
+/// </summary>
+public sealed record ExtensionWithheldEvent(string SessionDate, DateTimeOffset AlertedAtUtc, string Symbol, double? LastClose,
+    DateTimeOffset? BarUtc, double ExtensionAtr, int? HotScore, string? Reason);
+
+/// <summary>
 /// TYPE: ReadyWatchAlert
 /// PURPOSE: One EXECUTION READY the server watcher saw. LastClose is the last completed 1m close: a reference, never a
 /// quote or a fill.
@@ -227,7 +237,7 @@ public sealed class WindowsReadyAlertSink : IReadyAlertSink
 /// %LOCALAPPDATA%\MomentumCommandCenterV2\ready-watch-log.jsonl, override MCC_READY_WATCH_LOG_PATH).
 /// WHEN CALLED: Written by the worker; read by GET /api/market-data/ready-watch.
 /// </summary>
-public sealed class ReadyWatchStore(string? path = null, string? hotExtendedPath = null)
+public sealed class ReadyWatchStore(string? path = null, string? hotExtendedPath = null, string? extensionWithheldPath = null)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private readonly object _lock = new();
@@ -238,6 +248,9 @@ public sealed class ReadyWatchStore(string? path = null, string? hotExtendedPath
         ?? (path is not null ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "hot-extended-log.jsonl")
             : Environment.GetEnvironmentVariable("MCC_HOT_EXTENDED_LOG_PATH")
               ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MomentumCommandCenterV2", "hot-extended-log.jsonl"));
+    private readonly string _extPath = extensionWithheldPath
+        ?? (path is not null ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path))!, "extension-withheld-log.jsonl")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MomentumCommandCenterV2", "extension-withheld-log.jsonl"));
     private int _hotMin;
     private bool _enabled = true, _sound = true;
     private string _status = "Starting.";
@@ -279,6 +292,32 @@ public sealed class ReadyWatchStore(string? path = null, string? hotExtendedPath
                     catch (JsonException) { /* a damaged line is skipped, never repaired */ }
                 }
             return alerts;
+        }
+    }
+
+    /// <summary>PURPOSE: Appends one extension-withheld event to its own log (never the READY log, never a sound). WHEN CALLED: On a new extension-withheld moment.</summary>
+    public void AppendExtensionWithheld(ExtensionWithheldEvent item)
+    {
+        lock (_lock)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(_extPath))!);
+            File.AppendAllText(_extPath, JsonSerializer.Serialize(item, JsonOptions) + Environment.NewLine);
+        }
+    }
+
+    /// <summary>PURPOSE: Every logged extension-withheld event, oldest first; a damaged line is skipped. WHEN CALLED: By the reports.</summary>
+    public IReadOnlyList<ExtensionWithheldEvent> ReadAllExtensionWithheld()
+    {
+        lock (_lock)
+        {
+            var items = new List<ExtensionWithheldEvent>();
+            if (File.Exists(_extPath))
+                foreach (var line in File.ReadLines(_extPath))
+                {
+                    try { var a = JsonSerializer.Deserialize<ExtensionWithheldEvent>(line, JsonOptions); if (a is not null) items.Add(a); }
+                    catch (JsonException) { /* a damaged line is skipped, never repaired */ }
+                }
+            return items;
         }
     }
 
@@ -338,6 +377,7 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
 {
     private readonly Dictionary<string, (bool WasReady, DateTimeOffset? LastAlert)> _state = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, (bool WasReady, DateTimeOffset? LastAlert)> _hotState = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, (bool WasReady, DateTimeOffset? LastAlert)> _extState = new(StringComparer.OrdinalIgnoreCase);
     private int _hotMin;
     private DateOnly _stateDate;
 
@@ -377,7 +417,7 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
     /// <summary>PURPOSE: Assesses the watched symbols once and alerts on new READY. WHEN CALLED: Each in-session loop.</summary>
     private async Task CycleAsync(DateOnly date, int max, bool sound, CancellationToken ct)
     {
-        if (date != _stateDate) { _state.Clear(); _hotState.Clear(); _stateDate = date; }
+        if (date != _stateDate) { _state.Clear(); _hotState.Clear(); _extState.Clear(); _stateDate = date; }
         var (watch, notWatched) = ReadyWatchRules.Select(scan.Latest, date, max);
         if (watch.Count == 0) { store.SetCycle(DateTimeOffset.UtcNow, [], 0, 0, "No flagged symbols from today's scan yet."); return; }
         var errors = 0;
@@ -393,6 +433,14 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
                 var now = DateTimeOffset.UtcNow;
                 var hotScore = candidate.Hot?.Score;
                 var hotNow = _hotMin > 0 && ReadyWatchRules.IsHotExtended(reading, hotScore, _hotMin);
+                // Research log (operator 2026-12-15): every extension-only moment, any Hot score, silent.
+                var extNow = reading is { Ready: false, EvaluationStatus: "EVALUATED", ExtendedEntryAtr: not null };
+                var extPrevious = _extState.GetValueOrDefault(symbol);
+                var extNew = ReadyWatchRules.ShouldAlert(extNow, extPrevious.WasReady, extPrevious.LastAlert, now);
+                _extState[symbol] = (extNow, extNew ? now : extPrevious.LastAlert);
+                if (extNew)
+                    store.AppendExtensionWithheld(new ExtensionWithheldEvent(date.ToString("yyyy-MM-dd"), now, symbol, reading.LastClose, reading.BarUtc,
+                        reading.ExtendedEntryAtr!.Value, hotScore, reading.Reason));
                 var hotPrevious = _hotState.GetValueOrDefault(symbol);
                 var hotAlert = ReadyWatchRules.ShouldAlert(hotNow, hotPrevious.WasReady, hotPrevious.LastAlert, now);
                 _hotState[symbol] = (hotNow, hotAlert ? now : hotPrevious.LastAlert);

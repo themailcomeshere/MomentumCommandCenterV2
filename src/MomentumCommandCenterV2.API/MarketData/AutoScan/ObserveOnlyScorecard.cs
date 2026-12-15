@@ -96,7 +96,7 @@ public static class ObserveOnlyScorecard
     {
         var counted = (review.CountedSessions ?? []).Distinct().ToHashSet(StringComparer.Ordinal);
         var barUtc = alerts.GroupBy(a => (a.Symbol, a.AlertedAtUtc)).ToDictionary(g => g.Key, g => g.First().BarUtc);
-        var scored = outcomes.Where(o => o.Kind != ReadyOutcomeService.HotExtendedKind && counted.Contains(o.SessionDate))
+        var scored = outcomes.Where(o => o.Kind != ReadyOutcomeService.HotExtendedKind && o.Kind != ReadyOutcomeService.ExtensionWithheldKind && counted.Contains(o.SessionDate))
             .GroupBy(o => (o.SessionDate, o.Symbol)).Select(g => g.OrderBy(o => o.AlertedAtUtc).First())
             .Select(o => (Outcome: o, Change: o.Horizons.FirstOrDefault(h => h.Label == HorizonLabel)?.ChangePct))
             .Where(x => x.Change is not null).ToList();

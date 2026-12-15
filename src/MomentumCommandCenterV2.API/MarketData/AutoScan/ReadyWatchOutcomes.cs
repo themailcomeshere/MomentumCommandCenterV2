@@ -37,7 +37,8 @@ public sealed record AlertHorizonSummary(string Label, int Count, double? Median
 public sealed record ReadyOutcomeReport(string ObserveOnlyStart, string SummaryScope, int SummaryAlerts,
     IReadOnlyList<AlertHorizonSummary> Summary, IReadOnlyList<AlertOutcome> Outcomes, IReadOnlyList<string> Pending,
     IReadOnlyList<string> Errors, string LogPath, int HotExtendedAlerts = 0,
-    IReadOnlyList<AlertHorizonSummary>? HotExtendedSummary = null);
+    IReadOnlyList<AlertHorizonSummary>? HotExtendedSummary = null, int ExtensionWithheldEvents = 0,
+    IReadOnlyList<AlertHorizonSummary>? ExtensionWithheldSummary = null);
 
 /// <summary>
 /// TYPE: ReadyOutcomeRules
@@ -187,6 +188,12 @@ public sealed class ReadyOutcomeService(ReadyWatchStore alerts, ReadyOutcomeStor
     /// <summary>Kind of an alert that is not READY (operator request 2026-12-07).</summary>
     public const string HotExtendedKind = "HOT_EXTENDED";
 
+    /// <summary>Kind of a silent research event: READY withheld only by the 2.00 ATR extension block (operator "Yes, add it" 2026-12-15).</summary>
+    public const string ExtensionWithheldKind = "EXTENSION_WITHHELD";
+
+    private static (ReadyWatchAlert Alert, string? Kind) Withheld(ExtensionWithheldEvent a) =>
+        (new ReadyWatchAlert(a.SessionDate, a.AlertedAtUtc, a.Symbol, a.LastClose, a.BarUtc, a.ExtensionAtr, "ExtensionWithheld", a.Reason, []), ExtensionWithheldKind);
+
     private static string Key(string? kind, string symbol, DateTimeOffset alertedAtUtc) => (kind ?? "READY") + "|" + symbol + "|" + alertedAtUtc.UtcTicks;
 
     private static (ReadyWatchAlert Alert, string? Kind) Hot(HotExtendedAlert a) =>
@@ -198,7 +205,7 @@ public sealed class ReadyOutcomeService(ReadyWatchStore alerts, ReadyOutcomeStor
         await _gate.WaitAsync(ct);
         try
         {
-            var all = alerts.ReadAll().Select(a => (Alert: a, Kind: (string?)null)).Concat(alerts.ReadAllHotExtended().Select(Hot)).ToList();
+            var all = alerts.ReadAll().Select(a => (Alert: a, Kind: (string?)null)).Concat(alerts.ReadAllHotExtended().Select(Hot)).Concat(alerts.ReadAllExtensionWithheld().Select(Withheld)).ToList();
             var saved = store.ReadAll().GroupBy(o => Key(o.Kind, o.Symbol, o.AlertedAtUtc)).ToDictionary(g => g.Key, g => g.First());
             var pending = new List<string>();
             var errors = new List<string>();
@@ -241,7 +248,9 @@ public sealed class ReadyOutcomeService(ReadyWatchStore alerts, ReadyOutcomeStor
             var outcomes = saved.Values.OrderByDescending(o => o.AlertedAtUtc).ToList();
             var hotAll = outcomes.Where(o => o.Kind == HotExtendedKind).ToList();
             var hotObserved = hotAll.Where(o => string.CompareOrdinal(o.SessionDate, ReadyOutcomeRules.ObserveOnlyStart) >= 0).ToList();
-            var readyOnly = outcomes.Where(o => o.Kind != HotExtendedKind).ToList();
+            var withheldAll = outcomes.Where(o => o.Kind == ExtensionWithheldKind).ToList();
+            var withheldObserved = withheldAll.Where(o => string.CompareOrdinal(o.SessionDate, ReadyOutcomeRules.ObserveOnlyStart) >= 0).ToList();
+            var readyOnly = outcomes.Where(o => o.Kind != HotExtendedKind && o.Kind != ExtensionWithheldKind).ToList();
             var observed = readyOnly.Where(o => string.CompareOrdinal(o.SessionDate, ReadyOutcomeRules.ObserveOnlyStart) >= 0).ToList();
             var scope = observed.Count > 0
                 ? $"Observe-only period (from {ReadyOutcomeRules.ObserveOnlyStart})"
@@ -250,7 +259,9 @@ public sealed class ReadyOutcomeService(ReadyWatchStore alerts, ReadyOutcomeStor
             var hotSummarized = hotObserved.Count > 0 ? hotObserved : hotAll;
             return new ReadyOutcomeReport(ReadyOutcomeRules.ObserveOnlyStart, scope, summarized.Count,
                 ReadyOutcomeRules.Summarize(summarized), outcomes, pending, errors, store.FilePath,
-                hotSummarized.Count, ReadyOutcomeRules.Summarize(hotSummarized));
+                hotSummarized.Count, ReadyOutcomeRules.Summarize(hotSummarized),
+                (withheldObserved.Count > 0 ? withheldObserved : withheldAll).Count,
+                ReadyOutcomeRules.Summarize(withheldObserved.Count > 0 ? withheldObserved : withheldAll));
         }
         finally { _gate.Release(); }
     }

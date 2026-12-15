@@ -4427,6 +4427,7 @@ async function loadReadyOutcomes(){
   const summaryHead=["After","Alerts with a price","Median change","Above the alert price"];
   body.append(readyEl("p","muted small","EXECUTION READY alerts"),table(summaryHead,summaryRows(data.summary)));
   if(data.hotExtendedAlerts)body.append(readyEl("p","muted small","HOT · EXTENDED alerts ("+data.hotExtendedAlerts+", not READY)"),table(summaryHead,summaryRows(data.hotExtendedSummary||[])));
+  if(data.extensionWithheldEvents)body.append(readyEl("p","muted small","Withheld by the 2.00 ATR extension block ("+data.extensionWithheldEvents+" moments, research only: silent, not READY, not an alert, no fills or costs)"),table(summaryHead,summaryRows(data.extensionWithheldSummary||[])));
   const when=v=>new Date(v).toLocaleString("en-US",{timeZone:"America/Phoenix",month:"2-digit",day:"2-digit",hour:"numeric",minute:"2-digit"});
   const labels=data.summary.map(s=>s.label);
   body.append(table(["Alert (AZ)","Type","Symbol","Alert price",...labels,"High, 60 min","Low, 60 min","Bars"],
