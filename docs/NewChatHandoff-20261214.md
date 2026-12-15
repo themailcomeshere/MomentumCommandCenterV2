@@ -16,6 +16,8 @@
 
 - Later the same day, on the operator PC at `e307467`: local Release tests 731/731; Stage 0 replayed on copies of the real shadow log and bars (result in the design doc). Then rebuilt and restarted MCC at `9049488` (731/731); Stage 0 lines and columns checked on the live Dashboard. Note: `MCC.ps1 start` does not build.
 
+- 2026-12-15: 90-day replay of the Stage 0 mechanics on the stored SIP bars: [Auto-Overnight-90d-Shadow-20261215.md](Research/Auto-Overnight-90d-Shadow-20261215.md). Main points: strong overnight period; the +0.5% limit sell did not beat selling at the open; the 20 real READY signals trailed the universe. Not a real-READY replay (not possible for past days).
+
 ## Conflict to resolve before Stage 1
 
 `CLAUDE.md` says order submission is NOT IMPLEMENTED and must stay that way, and Schwab integration is parked. Stage 1 (paper trading) needs the operator to change those rules explicitly. Stage 0 does not.
