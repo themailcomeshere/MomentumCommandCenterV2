@@ -14,7 +14,7 @@
 - `frontend/app.js` parse-checked with Node and the new cell helpers render on sample payloads. Not checked in the browser against the live API.
 - Research context that bears on automation: trailing 20-night stats did not predict the next night (`Research/Overnight-Prior-Gap-And-History-Predictiveness-20261202.md`); Boring Winner PASS had no next-night edge (`Research/Boring-Winner-Walk-Forward-20261209.md`). Stage 0 measures the executable version of the strategy before anything goes further.
 
-- Later the same day, on the operator PC at `e307467`: local Release tests 731/731; Stage 0 replayed on copies of the real shadow log and bars (result in the design doc). Dashboard rendering still unchecked.
+- Later the same day, on the operator PC at `e307467`: local Release tests 731/731; Stage 0 replayed on copies of the real shadow log and bars (result in the design doc). Then rebuilt and restarted MCC at `9049488` (731/731); Stage 0 lines and columns checked on the live Dashboard. Note: `MCC.ps1 start` does not build.
 
 ## Conflict to resolve before Stage 1
 
