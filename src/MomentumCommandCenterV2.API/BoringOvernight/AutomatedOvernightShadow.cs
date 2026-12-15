@@ -82,6 +82,10 @@ public sealed record AutomatedOvernightShadowResult(
 {
     /// <summary>Benchmark: sell everything at the Day 2 09:30 bar open with no limit order (status SOLD_AT_OPEN or DATA?).</summary>
     public AutomatedOvernightExitResult? ExitSellAtOpen { get; init; }
+
+    /// <summary>SPY's overnight move for the same buy and sell sessions, percent: Daily close on the buy day to Daily open on
+    /// the sell day (delayed SIP). Null when either bar is missing; never estimated. Market-adjusted return = return minus this.</summary>
+    public decimal? SpyOvernightPct { get; init; }
 }
 
 /// <summary>

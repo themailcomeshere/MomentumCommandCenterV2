@@ -3409,6 +3409,11 @@ function readyAutoPlan(a){
  if(a.simulatedFill!=null&&a.sellLimit!=null)return base+" · fill "+Number(a.simulatedFill).toFixed(2)+" · sell "+Number(a.sellLimit).toFixed(2)+target;
  return base+" · "+a.status.toLowerCase();
 }
+function readyAutoSpy(a){
+ if(!a||a.spyOvernightPct==null)return "—";
+ const o=a.exitSellAtOpen&&a.exitSellAtOpen.returnPct!=null?a.exitSellAtOpen.returnPct:null;
+ return "SPY "+readyAutoPct(a.spyOvernightPct)+(o==null?"":" · vs SPY "+readyAutoPct(Number(o)-Number(a.spyOvernightPct)));
+}
 function readyAutoControl(c){
  if(!c)return "—";
  if(c.plan.status!=="PLANNED")return c.plan.status.replace(/_/g," ").toLowerCase();
@@ -3437,11 +3442,18 @@ async function loadReadyShadowLog(){
    if(auto.sellAtOpen)body.append(readyEl("p",null,"Benchmark, sell at the Day 2 open with no limit: "+v(auto.sellAtOpen)));}
   if((data.controlGroups||[]).length){const parts=data.controlGroups.map(g=>{const s=g.summary,o=s.sellAtOpen;return g.group+" "+g.sessions+" (planned "+s.planned+", resolved "+s.resolved+(o&&o.resolved?", sell at open mean "+readyAutoPct(o.meanReturnPct)+", up "+o.wins+"/"+o.resolved:"")+")";});
    body.append(readyEl("p",null,"Control group (the same fixed 15:30 ET rule on every symbol MCC evaluated, READY or not): "+parts.join(" · ")));}
-  ["Buy day","Symbol","Checks","Signalled","Limit","Last status","Day 2 outcome","Day 2 high","Auto plan (LOC buy)","Auto exit at open","Auto exit at close","Sell at open (no limit)","Control 15:30 ET (sell at open)"].forEach(h=>headRow.append(readyEl("th",null,h)));
+  if(data.scorecard){const sc=data.scorecard;
+   body.append(readyEl("p",null,"Stage 0 scorecard ("+(sc.status==="APPROVED"?"approved criteria":"PROPOSED criteria, NOT approved: no row is a verdict")+"): "+sc.buySessions+" buy sessions, "+sc.resolvedTrades+" resolved trades. "+sc.exitComparison));
+   const st=readyEl("table"),sb=readyEl("tbody");
+   sc.criteria.forEach(c=>{const tr=readyEl("tr");[c.number+". "+c.name,c.passMark,c.current,c.met===true?"met":c.met===false?"not met":"not measurable yet"].forEach(t=>tr.append(readyEl("td",null,t)));sb.append(tr);});
+   st.append(sb);body.append(st);
+   (sc.notes||[]).forEach(n=>body.append(readyEl("p",null,n)));}
+  ["Buy day","Symbol","Checks","Signalled","Limit","Last status","Day 2 outcome","Day 2 high","Auto plan (LOC buy)","Auto exit at open","Auto exit at close","Sell at open (no limit)","SPY overnight / vs SPY","Control 15:30 ET (sell at open)"].forEach(h=>headRow.append(readyEl("th",null,h)));
   const thead=readyEl("thead");thead.append(headRow);table.append(thead);const tbody=readyEl("tbody");
   (data.rows||[]).forEach(r=>{const tr=readyEl("tr");[r.buySessionDate,r.symbol,r.evaluations,r.signalled?"READY "+readyAz(r.firstReadyAtUtc)+(r.windowAtFirstReady==="LATE"?" · LATE (observe only)":""):"no",r.limitAtFirstReady!=null?Number(r.limitAtFirstReady).toFixed(2):"—",r.lastStatus,r.outcome,r.day2High!=null?Number(r.day2High).toFixed(2):"—"].forEach(v=>tr.append(readyEl("td",null,v)));
    const a=r.automation;const planCell=readyEl("td",null,readyAutoPlan(a));if(a)planCell.title=a.detail+(a.plan&&a.plan.detail?" | "+a.plan.detail:"")+(a.plan&&a.plan.targetSource?" | median ON source: "+a.plan.targetSource:"");tr.append(planCell);
    [a&&a.exitAtOpen,a&&a.exitAtClose,a&&a.exitSellAtOpen].forEach(e=>{const td=readyEl("td",null,readyAutoExit(e));if(e)td.title=e.detail;tr.append(td);});
+   tr.append(readyEl("td",null,readyAutoSpy(a)));
    const ctl=readyEl("td",null,readyAutoControl(r.control));if(r.control)ctl.title=r.control.detail+(r.control.plan&&r.control.plan.detail?" | "+r.control.plan.detail:"");tr.append(ctl);
    tbody.append(tr);});
   table.append(tbody);body.append(table);

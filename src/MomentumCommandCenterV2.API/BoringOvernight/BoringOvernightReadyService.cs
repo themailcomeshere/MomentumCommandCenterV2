@@ -27,6 +27,7 @@ public sealed class BoringOvernightReadyService(
     AlpacaMarketDataAdapter alpaca,
     ReadyShadowLogStore shadowLog,
     EarningsCalendarService earningsCalendar,
+    AlpacaDailyMarketDataClient dailyClient,
     ILogger<BoringOvernightReadyService> logger)
 {
     // One delayed-SIP sell-window capture per symbol per latest completed sell session (process-wide).
@@ -196,7 +197,8 @@ public sealed class BoringOvernightReadyService(
         if (controlNoHistory > 0)
             errors.Add($"Control group: {controlNoHistory} evaluated symbol(s) have no readable SIP sell-window history in the bar store.");
 
-        var rows = await AttachAutomationShadowAsync(ReadyShadowSummary.Build(entries, windows, nowUtc), windows, errors, nowUtc, ct);
+        var spySessions = await LoadSpySessionsAsync(nowUtc, errors, ct);
+        var rows = await AttachAutomationShadowAsync(ReadyShadowSummary.Build(entries, windows, nowUtc), windows, errors, nowUtc, ct, spySessions);
         var resolved = rows.Where(r => r.Outcome is "TOUCHED" or "NOT_TOUCHED").ToArray();
         return new ReadyShadowReport(RequestedMode, ReadyShadowSummary.CountLoggedSessions(entries),
             BoringOvernightReadyEvaluator.MinimumShadowSessions, rows.Count(r => r.Signalled), resolved.Length,
@@ -206,7 +208,8 @@ public sealed class BoringOvernightReadyService(
             Automation = AutomatedOvernightShadow.Summarize(
                 rows.Select(r => r.Automation).OfType<AutomatedOvernightShadowResult>().ToArray(),
                 AutomatedOvernightShadowParameters.Default),
-            ControlGroups = ControlGroupShadow.Summarize(rows, AutomatedOvernightShadowParameters.Default)
+            ControlGroups = ControlGroupShadow.Summarize(rows, AutomatedOvernightShadowParameters.Default),
+            Scorecard = AutomatedOvernightScorecard.Build(rows)
         };
     }
 
@@ -263,7 +266,8 @@ public sealed class BoringOvernightReadyService(
         IReadOnlyDictionary<(string, DateOnly), BoringOvernightSellWindowAudit> windows,
         List<string> errors,
         DateTimeOffset nowUtc,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyDictionary<DateOnly, DailySessionObservation>? spySessions = null)
     {
         var parameters = AutomatedOvernightShadowParameters.Default;
         var result = new List<ReadyShadowRow>(rows.Count);
@@ -304,9 +308,51 @@ public sealed class BoringOvernightReadyService(
             var controlMedian = await MedianAtOrBeforeAsync(row.Symbol, decisionUtc, snapshotsBySymbol, ct);
             var control = ControlGroupShadow.Resolve(row, referenceBar, controlMedian,
                 controlMedian is null ? null : "SNAPSHOT_AT_DECISION_TIME", window, day2Bars, nowUtc, parameters);
-            result.Add(row with { Automation = AutomatedOvernightShadow.Resolve(row, window, day2Bars, parameters), Control = control });
+            var spy = SpyOvernight(spySessions, row.BuySessionDate, row.SellSessionDate);
+            var automation = AutomatedOvernightShadow.Resolve(row, window, day2Bars, parameters);
+            result.Add(row with { Automation = automation with { SpyOvernightPct = spy }, Control = control with { SpyOvernightPct = spy } });
         }
         return result;
+    }
+
+    private static readonly object SpyLock = new();
+    private static (DateTimeOffset At, IReadOnlyDictionary<DateOnly, DailySessionObservation> Sessions)? _spyCache;
+
+    /// <summary>
+    /// METHOD: LoadSpySessionsAsync
+    /// PURPOSE: SPY completed Daily sessions (about 90 calendar days, raw prices, delayed SIP per the Daily feed rules) keyed by
+    /// session date, cached for 10 minutes. A failure adds a message to errors and returns null: SPY columns then show no data.
+    /// WHEN CALLED: By GetShadowSummaryAsync once per request.
+    /// </summary>
+    private async Task<IReadOnlyDictionary<DateOnly, DailySessionObservation>?> LoadSpySessionsAsync(
+        DateTimeOffset nowUtc, List<string> errors, CancellationToken ct)
+    {
+        lock (SpyLock)
+            if (_spyCache is { } c && nowUtc - c.At < TimeSpan.FromMinutes(10)) return c.Sessions;
+        try
+        {
+            var history = await dailyClient.GetDailyHistoryAsync("SPY", nowUtc, 90, "raw", ct);
+            var sessions = history.Sessions.ToDictionary(s => s.SessionDate);
+            lock (SpyLock) _spyCache = (nowUtc, sessions);
+            return sessions;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or ArgumentException or TaskCanceledException or ProviderNotConfiguredException)
+        {
+            errors.Add($"SPY Daily history unavailable: {ex.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// METHOD: SpyOvernight
+    /// PURPOSE: SPY's Daily close on buyDay to Daily open on sellDay, percent; null when either session or price is missing.
+    /// WHEN CALLED: Per shadow row.
+    /// </summary>
+    private static decimal? SpyOvernight(IReadOnlyDictionary<DateOnly, DailySessionObservation>? sessions, DateOnly buyDay, DateOnly sellDay)
+    {
+        if (sessions is null || !sessions.TryGetValue(buyDay, out var buy) || !sessions.TryGetValue(sellDay, out var sell) ||
+            buy.Close <= 0 || sell.Open <= 0) return null;
+        return decimal.Round((decimal)(sell.Open / buy.Close - 1) * 100m, 4);
     }
 
     private async Task EnsureSellWindowHistoryAsync(string symbol, DateTimeOffset nowUtc, CancellationToken ct)
@@ -362,4 +408,7 @@ public sealed record ReadyShadowReport(
 
     /// <summary>Control group (same fixed 15:30 ET rule on every evaluated symbol), aggregated by READY / not READY label.</summary>
     public IReadOnlyList<ControlGroupSummary>? ControlGroups { get; init; }
+
+    /// <summary>Stage 0 scorecard against the proposed (not yet approved) pass criteria.</summary>
+    public AutomatedOvernightScorecardReport? Scorecard { get; init; }
 }
