@@ -24,7 +24,14 @@ Automated Overnight is planned in stages. Stage 0 records, for every READY sessi
 | 2. Human-in-the-loop live | System proposes, operator approves; tiny size | Not started |
 | 3. Capped auto live | Hard limits and kill switch | Not started |
 
-## Rules (`AUTO-OVERNIGHT-SHADOW-1`)
+## Changes in `AUTO-OVERNIGHT-SHADOW-2` (2026-12-15, operator "Yes, add it")
+
+- **Sell target = the symbol's 20-night median overnight return** (Median ON %) known at the first READY, not the READY card's target and not a fixed +0.5%. New shadow entries store it; the 20 older rows read it from the latest stored candidate snapshot taken at or before the first READY. A missing median or one at or below zero gives `NO_ORDER_NO_MEDIAN_TARGET` (nothing is estimated).
+- **Benchmark column "Sell at open (no limit)":** hold from the simulated fill and sell at the Day 2 09:30 bar open, no limit order.
+- **A limit sell fills at the 09:30 open when the open is at or above the limit** (price improvement) instead of at the limit price.
+- Why: the 90-day replay showed a limit sell lost to selling at the open ([Auto-Overnight-90d-Shadow-20261215.md](../Research/Auto-Overnight-90d-Shadow-20261215.md)). Version-1 numbers above are kept for history; do not mix them with version 2.
+
+## Rules (`AUTO-OVERNIGHT-SHADOW-1`; version 2 changes are listed above)
 
 All parameters are provisional starting values, not fitted or validated. Defaults: `BuyEdgeShare` 0.25, `BuyCapPct` 0.15%, `Tick` 0.01, `AuctionCutoffMinutesBeforeClose` 10.
 

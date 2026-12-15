@@ -46,12 +46,15 @@ Schwab and broker reconciliation stay parked at the bottom.
 
 ## Next operator actions
 
-**This is the only current list (2026-12-14, after close); it replaces every earlier one.** Times are AZ standard time. Older per-item checks further down stay open but none blocks anything here.
+**This is the only current list (2026-12-15, morning); it replaces every earlier one.** Times are AZ standard time. Older per-item checks further down stay open but none blocks anything here.
 
-**Tonight**
-1. Thinkorswim, **Scan** tab: load Scan D, change the % change minimum from 2.99 to **5.00**, save as **MCC Scan**, set its email alert again.
-2. Recommended: redo today's Overnight export (the 14:03 one had "loading" cells in every row). Run the Overnight scan, wait until no column reads loading, export. Dashboard: Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **1** **Import TOS CSV**, then **History** in the header.
-3. MCC is already restarted with Automated Overnight Stage 0 (`9049488`, 731/731). Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **4 READY check**, open **Shadow log and Day 2 outcomes**, and tell Claude whether the two **Automated Overnight Stage 0** lines and the **Auto plan (LOC buy)**, **Auto exit at open** and **Auto exit at close** columns read clearly (scroll the table sideways on a narrow window).
+**Now, WORKSPACE: INTRADAY MOMENTUM**
+1. Panel **2.a**: confirm **VXX** and the **MCC** column, and that new symbols appear after an MCC Scan alert (**Check email now**; the TOS alert email check logged two read errors this morning).
+2. Panel **2.a**, **READY watcher (no Dashboard needed)**: **Test alert sound**; say whether the Piper voice is good enough.
+
+**After 14:00 today (never restart MCC 07:30-14:00)**
+1. Restart MCC to load Stage 0 v2 (`AUTO-OVERNIGHT-SHADOW-2`): say "restart MCC" to Claude, or stop MCC, run `.\scripts\Get-Latest-And-Test.ps1`, start MCC. Until then the new **Sell at open (no limit)** column is blank (the Dashboard page is already new, the running API is not).
+2. Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **4 READY check**, open **Shadow log and Day 2 outcomes**: confirm the **Sell at open (no limit)** column, the **Benchmark** line, and the **median ON** note in the **Auto plan** cells, and tell Claude whether they read clearly.
 
 **Each trading day**
 1. Computer awake before 07:30 (02:00 for the whole gap watch). MCC is already running; do not restart it 07:30-14:00.
@@ -59,16 +62,13 @@ Schwab and broker reconciliation stay parked at the bottom.
 3. After 14:16: panel **2.a**, **After-alert prices (observe-only review)** (scorecard at the top). Then ask Claude for a sitrep so the session can be counted.
 4. Any day, about two alerts: compare the EXECUTION READY time with the Thinkorswim 1-minute chart and tell Claude match or mismatch (0 of 20).
 
-**Tomorrow only (2026-12-15)**
-1. Panel **2.a**: confirm **VXX** and the **MCC** column, and that new symbols appear after an MCC Scan alert (**Check email now**).
-2. Panel **2.a**, **READY watcher (no Dashboard needed)**: **Test alert sound**; say whether the Piper voice is good enough.
+**Optional, this evening, WORKSPACE: BORING OVERNIGHT**
+1. Rerun the Overnight scan, wait until no column reads loading, export. Step **1** **Import TOS CSV**, then **History** in the header.
 
 **No deadline (nothing changes if you do nothing)**
-1. Boring READY stays in shadow mode unless you switch it (20 signals resolved, 9 touched the limit; a touch is not a fill).
-2. Automated Overnight Stage 0 records, for every READY session, the orders automation would have placed and both fallback exits (Day 2 open, Day 2 close). No order is ever placed. The open-vs-close fallback choice waits for this data.
-3. MCC does not use Alpaca's overnight `boats` bars unless you approve them.
-4. Schwab order ticket: which sessions a GTC_EXT limit sell works in. TOS 5m extended-hours chart: whether bars show 21:00-04:00 ET.
-
+1. Boring READY stays in shadow mode unless you switch it. Stage 0 keeps recording, for every READY session, the orders automation would have placed. No order is ever placed.
+2. MCC does not use Alpaca's overnight `boats` bars unless you approve them.
+3. Schwab order ticket: which sessions a GTC_EXT limit sell works in. TOS 5m extended-hours chart: whether bars show 21:00-04:00 ET.
 ---
 
 ## 1. Performance — JSONL store
@@ -176,7 +176,7 @@ Plan and rules: [Automated-Overnight-Stage0-Shadow.md](Engineering/Automated-Ove
 - [x] **[Repo]** Stage 0 replayed on copies of the real shadow log and bars (2026-12-14): 20 signalled, 17 planned, 5 buy not filled, 12 resolved; mean return -0.756% (Day 2 open) and -1.136% (Day 2 close), gross. 4 of the 5 unfilled had touched the sell limit. Too few to decide anything. [Detail](Engineering/Automated-Overnight-Stage0-Shadow.md).
 - [x] **[Repo]** Stage 0 live check after restart (2026-12-14 21:56 AZ, build `9049488`, 731/731): the two Stage 0 lines and three Auto columns render in the Claude browser pane; API summary matches the replay (17 planned, 5 not filled, 12 resolved).
 - [x] **[Repo]** 90-day Stage 0 replay (2026-12-15, operator "see how current MCC would have done over the last 90 days"): [Auto-Overnight-90d-Shadow-20261215.md](Research/Auto-Overnight-90d-Shadow-20261215.md). 2,156 symbol-sessions, 62 names, 59 sessions. Buying the close and selling at the next open: +0.24% a night (strong stretch). A +0.5% limit sell added nothing over selling at the open (pre-market subset: limit variants -0.25% and -0.35%, sell at open +0.28%). Boring Winner PASS no better than the rest. The 20 real READY signals: -0.56% (8 buy days). A real READY cannot be rebuilt for past days; hindsight universe; gross returns.
-- [x] **[Repo]** Stage 0 rule version `AUTO-OVERNIGHT-SHADOW-2` (operator "Yes, add it", 2026-12-15): added the "Sell at open (no limit)" benchmark column; a limit sell now fills at the Day 2 open when the open is at or above it; the sell target is the symbol's 20-night median overnight return at the first READY (not a fixed 0.5% and no longer the READY card's target). Median ON is now stored with each new shadow entry; the 20 older rows read it from the stored candidate snapshot taken at or before the first READY. No median (or one at or below 0) means no order (`NO_ORDER_NO_MEDIAN_TARGET`). Median-target 90-day replay: same conclusions ([detail](Research/Auto-Overnight-90d-Shadow-20261215.md)).
+- [x] **[Repo]** Stage 0 rule version `AUTO-OVERNIGHT-SHADOW-2` (operator "Yes, add it", 2026-12-15): added the "Sell at open (no limit)" benchmark column; a limit sell now fills at the Day 2 open when the open is at or above it; the sell target is the symbol's 20-night median overnight return at the first READY (not a fixed 0.5% and no longer the READY card's target). Median ON is now stored with each new shadow entry; the 20 older rows read it from the stored candidate snapshot taken at or before the first READY. No median (or one at or below 0) means no order (`NO_ORDER_NO_MEDIAN_TARGET`). Median-target 90-day replay: same conclusions ([detail](Research/Auto-Overnight-90d-Shadow-20261215.md)). Local Release tests on `f2d4d20`: 735/735 (clean copy; MCC not restarted because it is mid-session). On the 20 logged signals: 17 planned, 6 buy not filled, 11 resolved; mean return sell at open -0.67%, limit then open -0.77%, limit then close -1.31% (gross, 11 trades).
 - [ ] **[Operator]** BORING OVERNIGHT step 4 **Shadow log and Day 2 outcomes**: say whether the Stage 0 lines and Auto columns read clearly on your screen.
 - [ ] **[Repo]** After about 20 resolved Stage 0 plans: report buy fill rate, limit trade-through rate, and OPEN vs CLOSE fallback results (mean, median, worst), and propose Stage 1 promotion criteria for operator approval. Do not tune the provisional parameters on the same sample used to report them.
 - [ ] **[Operator]** Decision before any Stage 1 (paper trading) work: `CLAUDE.md` says order submission is NOT IMPLEMENTED and must stay that way, and Schwab integration is parked. Stage 1 needs an explicit operator change to those rules (and a choice of paper-trading venue). Nothing in Stage 0 depends on it.
