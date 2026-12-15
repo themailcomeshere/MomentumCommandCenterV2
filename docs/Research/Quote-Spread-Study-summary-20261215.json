@@ -1,0 +1,33 @@
+{
+ "quotesFeed": "sip (delayed >= 16 min, historical)",
+ "all": {
+  "symbolDays": 83,
+  "measured": 75,
+  "medianPct": 0.3668,
+  "meanPct": 0.532,
+  "p90Pct": 1.1527,
+  "maxPct": 2.0542
+ },
+ "signalled": {
+  "symbolDays": 23,
+  "measured": 20,
+  "medianPct": 0.3212,
+  "meanPct": 0.528,
+  "p90Pct": 0.9734,
+  "maxPct": 1.8065
+ },
+ "notSignalled": {
+  "symbolDays": 60,
+  "measured": 55,
+  "medianPct": 0.3717,
+  "meanPct": 0.5334,
+  "p90Pct": 1.1527,
+  "maxPct": 2.0542
+ },
+ "errors": [
+  "AAON 2026-12-15:  request end is inside the 16-minute delay",
+  "ATRO 2026-12-15:  request end is inside the 16-minute delay",
+  "DPC 2026-12-15:  request end is inside the 16-minute delay",
+  "ZTO 2026-12-15:  request end is inside the 16-minute delay"
+ ]
+}
