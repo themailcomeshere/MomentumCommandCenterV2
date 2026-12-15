@@ -218,6 +218,8 @@ Nasdaq plans an overnight session 21:00–04:00 ET (19:00–02:00 AZ, standard t
 
 ## 2b. Intraday workflow alignment (operator walkthrough 2026-11-16)
 
+- [ ] **[Repo]** Missed-gainers study (operator "Yes, study it" 2026-12-15, `docs/Research/READY-Missed-Gainers-20261215.md`): PPCB and YAAS were never evaluated (RVOL baseline needs five prior sessions); BYND's READY was withheld by the 2.00 ATR entry-extension block at 07:50 AZ (2.09 ATR at 8.595, closed 10.605). No gate changed. Decision for the operator, no deadline: log a research-only "withheld by extension" list and measure it over 20 sessions before touching the block.
+
 Numbered map and gap analysis: [MCC-Workflow-Steps.md](Engineering/MCC-Workflow-Steps.md).
 - [x] **[Repo]** (`6b74cdf`, CI `43889621585` SUCCESS, 398/398) Step numbers on the Dashboard for both modes (INTRADAY 0–7, OVERNIGHT 0–6). They are `data-step-*` attributes; each mode shows only its own badges. Verified in the browser pane (static preview): 18 intraday and 21 overnight badges render, in page order.
 - [x] **[Repo]** (`037a9ce`, CI `43894502837` SUCCESS, 398/398) TOS CSV import available in INTRADAY MOMENTUM (2026-11-16, operator choice). It is one shared **Import a Thinkorswim CSV** bar (Intraday 2.a / Overnight 1); the latest import feeds the Red Zone, ranking pool, shortlist and Daily audit. **Bug fixed:** the Intraday Red Zone filtered imports with the Boring Overnight rules, so a normal watchlist gave 0 cards; it now takes the first four by Score, or in TOS watchlist order. Browser-pane check with a synthetic 5-row watchlist: Red Zone shows the first 4 in order, Overnight still shows its own shortlist rules.
