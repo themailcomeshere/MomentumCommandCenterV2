@@ -4,7 +4,7 @@ Research only. Never READY, never a quote, never a trade instruction. No order i
 
 **Question:** over the last 90 days, how would the Stage 0 order mechanics (Limit-on-Close buy, sell limit, fallback exits) have done?
 
-**Script:** `scripts/validation/auto_overnight_90d.py`. Full numbers: [Auto-Overnight-90d-Shadow-20261215.json](Auto-Overnight-90d-Shadow-20261215.json). Per-trade rows stay outside the repository in `D:\source\repos\MCC-Data\research\auto-overnight-90d-trades-20261215.csv` (Alpaca storage terms are not yet reviewed).
+**Script:** `scripts/validation/auto_overnight_90d.py`. Full numbers: [fixed +0.5% target](Auto-Overnight-90d-Shadow-fixed-20261215.json) and [median-overnight target](Auto-Overnight-90d-Shadow-median-20261215.json). Per-trade rows stay outside the repository in `D:\source\repos\MCC-Data\research\auto-overnight-90d-trades-{fixed,median}-20261215.csv` (Alpaca storage terms are not yet reviewed).
 
 ## Data and method
 
@@ -38,6 +38,21 @@ Buy fill rate (Limit-on-Close): 59.9% for ALL, 75% for REAL READY. Unfilled sess
 | V3 regular hours, else close | +0.15% [-0.23, +0.50] (344) | +0.54% | 243 |
 
 By month, V3: September -0.21% (23 trades, 7 days), October +0.15%, November +0.37%, December +0.00% (9 days).
+
+## Median-overnight target (operator decision 2026-12-15: the target is not a fixed 0.5%)
+
+Same run with the target set to each symbol's 20-night median overnight return as of that buy close (the Median ON % MCC already computes), run once and not tuned. It needs 20 clean earlier nights, which the store gives for 1,031 candidates; 1,054 were skipped for lack of that history (27 of the 62 names have only about 40 stored sessions) and 228 for a median at or below zero.
+
+| Group | LOC fill rate | Sell at open (filled) | V3 limit in regular hours, else close |
+|---|---|---|---|
+| ALL (1,031 candidates) | 55.0% | +0.22% [-0.01, +0.48] (566) | +0.24% [-0.06, +0.55] (563) |
+| BW PASS | 52.8% | +0.01% | -0.12% |
+| BW NOT PASS | 56.1% | +0.32% | +0.40% |
+| REAL READY (18 with a median) | 72.2% | -0.82% (13) | -1.14% (13) |
+
+Pre-market subset (144 filled trades): sell at open +0.11%; limit then open -0.35% [-0.70, -0.04]; limit to 15:50 then close -0.37% [-0.89, +0.04].
+
+A median target changes nothing in the conclusions below: limits placed in the pre-market still lose to selling at the open, and a regular-hours limit is no better than the open.
 
 ## Reading
 

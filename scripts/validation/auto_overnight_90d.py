@@ -9,7 +9,10 @@ cannot be rebuilt for past days (5M structure, catalyst sign-off, exclusions wer
 15:30 ET 1m close (proxy for the first READY), the buy fill is the 15:59 ET 1m close (proxy for the auction print), and
 returns are gross.
 
-Usage: python -I auto_overnight_90d.py <market-bars.jsonl> <pairs.csv> <ready-shadow-log.jsonl> <out.json> <trades.csv>
+Usage: python -I auto_overnight_90d.py <market-bars.jsonl> <pairs.csv> <ready-shadow-log.jsonl> <out.json> <trades.csv> [fixed|median]
+
+Target mode: fixed = the untested +0.5% READY heuristic (default); median = the symbol's 20-night median overnight return
+known at that buy close (operator decision 2026-12-15), skipped when it is missing or not positive. Run once, not tuned.
 """
 import csv, importlib.util, json, math, os, random, statistics, sys
 from collections import defaultdict
@@ -56,14 +59,14 @@ def floor_tick(x): return math.floor(round(x / TICK, 6)) * TICK
 def ceil_tick(x): return math.ceil(round(x / TICK, 6)) * TICK
 
 
-def simulate(day1, day2, d1, d2, ref_before_close):
+def simulate(day1, day2, d1, d2, ref_before_close, target_pct):
     """Returns dict or a skip reason string."""
     rc1, rc2 = rc_min(d1), rc_min(d2)
     ref_bar, close_bar = day1.get(rc1 - ref_before_close), day1.get(rc1 - 1)
     if ref_bar is None: return "NO_REF_BAR"
     if close_bar is None: return "NO_CLOSE_BAR"
     ref = ref_bar[3]
-    allowance = max(TICK / ref * 100, min(EDGE_SHARE * TARGET_PCT, CAP_PCT))
+    allowance = max(TICK / ref * 100, min(EDGE_SHARE * target_pct, CAP_PCT))
     limit = floor_tick(ref * (1 + allowance / 100))
     close_px = close_bar[3]
     out = {"ref": ref, "limit": limit, "close": close_px, "pre_complete": 420 in day2, "filled": close_px <= limit}
@@ -72,7 +75,7 @@ def simulate(day1, day2, d1, d2, ref_before_close):
     out["close2"] = close2[3] if close2 else None
     if not out["filled"]: return out
     fill = close_px
-    sell = ceil_tick(fill * (1 + TARGET_PCT / 100))
+    sell = ceil_tick(fill * (1 + target_pct / 100))
     out["fill"], out["sell"] = fill, sell
     out["plain_open"] = (open_bar[0] / fill - 1) * 100 if open_bar else None
 
@@ -113,7 +116,7 @@ def stats(rets, dates):
             "p5_pct": round(s[int(.05 * (n - 1))], 4), "worst_pct": round(s[0], 4)}
 
 
-def main(bars_path, pairs_path, shadow_path, out_path, trades_path):
+def main(bars_path, pairs_path, shadow_path, out_path, trades_path, mode="fixed"):
     spec = importlib.util.spec_from_file_location("bw", os.path.join(os.path.dirname(os.path.abspath(__file__)), "boring_winner_walk_forward.py"))
     bw = importlib.util.module_from_spec(spec); spec.loader.exec_module(bw)
     bars = load_bars(bars_path)
@@ -141,14 +144,22 @@ def main(bars_path, pairs_path, shadow_path, out_path, trades_path):
             if cl and op and (not hist[sym] or d > max(hist[sym])):
                 hist[sym][d] = (nxt[d], cl[3], (op[0] / cl[3] - 1) * 100)
 
-    def gate(sym, d):
+    def history_window(sym, d):
         seq = sorted(hist.get(sym, {}))
         if d not in hist.get(sym, {}): return None
         i = seq.index(d)
         if i < 20: return None
         win = [(b, *hist[sym][b]) for b in seq[i - 20:i + 1]]
         if any(win[k][1] != win[k + 1][0] for k in range(20)): return None
-        return bw.rule([w[3] for w in win[:20]], [w[2] for w in win[1:21]])
+        return [w[3] for w in win[:20]], [w[2] for w in win[1:21]]
+
+    def gate(sym, d):
+        w = history_window(sym, d)
+        return None if w is None else bw.rule(w[0], w[1])
+
+    def median_on(sym, d):
+        w = history_window(sym, d)
+        return None if w is None else statistics.median(w[0])
 
     real = set()
     for line in open(shadow_path, encoding="utf-8"):
@@ -157,7 +168,7 @@ def main(bars_path, pairs_path, shadow_path, out_path, trades_path):
             if e["status"] == "READY": real.add((e["symbol"].upper(), e["buySessionDate"]))
 
     result = {"first_date": FIRST_DATE, "universe_symbols": len(store_syms), "sessions": len(sessions), "missing_session_gaps": gaps,
-              "params": {"target_pct": TARGET_PCT, "edge_share": EDGE_SHARE, "cap_pct": CAP_PCT}}
+              "params": {"target_mode": mode, "fixed_target_pct": TARGET_PCT, "edge_share": EDGE_SHARE, "cap_pct": CAP_PCT}}
     trades = []
     for ref_before in (30, 50, 15):   # 15:30 ET primary; 15:10 and 15:45 are sensitivity only, not for choosing a time
         skips = defaultdict(int); rows = []
@@ -166,8 +177,14 @@ def main(bars_path, pairs_path, shadow_path, out_path, trades_path):
             d2 = nxt[d1]
             day2 = bars.get((sym, d2))
             if day2 is None: skips["NO_DAY2_BARS"] += 1; continue
-            r = simulate(day1, day2, d1, d2, ref_before)
+            tgt = TARGET_PCT
+            if mode == "median":
+                tgt = median_on(sym, d1)
+                if tgt is None: skips["NO_MEDIAN_HISTORY"] += 1; continue
+                if tgt <= 0: skips["MEDIAN_NOT_POSITIVE"] += 1; continue
+            r = simulate(day1, day2, d1, d2, ref_before, tgt)
             if isinstance(r, str): skips[r] += 1; continue
+            r["target"] = tgt
             g = gate(sym, d1)
             r.update(sym=sym, d1=d1, d2=d2, bw=g, real=(sym, d1) in real)
             rows.append(r)
@@ -198,13 +215,13 @@ def main(bars_path, pairs_path, shadow_path, out_path, trades_path):
                 if r["filled"] and r.get("v3") and r["v3"][0] is not None: monthly[r["d1"][:7]].append((r["v3"][0], r["d1"]))
             result["monthly_v3_primary"] = {m: stats([x for x, _ in v], [d for _, d in v]) for m, v in sorted(monthly.items())}
             for r in rows:
-                trades.append([r["d1"], r["sym"], r["bw"], r["real"], r["ref"], r["limit"], r["close"], r["filled"], r.get("sell"),
+                trades.append([r["d1"], r["sym"], r["bw"], r["real"], r["ref"], r["limit"], r["close"], r["filled"], r["target"], r.get("sell"),
                                r["open"], r["close2"], r["v1"][0] if r.get("v1") else "", r["v2"][0] if r.get("v2") else "", r["v3"][0] if r.get("v3") else ""])
     with open(out_path, "w", encoding="utf-8") as f: json.dump(result, f, indent=1)
     with open(trades_path, "w", encoding="utf-8", newline="") as f:
-        w = csv.writer(f); w.writerow(["buy_date", "symbol", "bw_pass", "real_ready", "ref_1530", "loc_limit", "close_1559", "filled", "sell_limit", "next_open", "next_close", "ret_v1", "ret_v2", "ret_v3"]); w.writerows(trades)
+        w = csv.writer(f); w.writerow(["buy_date", "symbol", "bw_pass", "real_ready", "ref_1530", "loc_limit", "close_1559", "filled", "target_pct", "sell_limit", "next_open", "next_close", "ret_v1", "ret_v2", "ret_v3"]); w.writerows(trades)
     print(json.dumps(result, indent=1)[:200000])
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:6])
+    main(*sys.argv[1:7])

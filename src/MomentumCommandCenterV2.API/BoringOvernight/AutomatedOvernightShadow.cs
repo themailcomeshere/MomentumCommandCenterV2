@@ -6,8 +6,9 @@ namespace MomentumCommandCenterV2.API.BoringOvernight;
 /// TYPE: AutomatedOvernightShadowParameters
 /// PURPOSE: Provisional Stage 0 (shadow-only) rules for the order plan an automated Boring Overnight would have used:
 /// a Limit-on-Close buy whose limit allows at most BuyEdgeShare of the target return (capped at BuyCapPct, at least one
-/// tick) above the price at the first READY, and a sell limit from the simulated fill. These are starting values, not
-/// fitted or validated (operator decision 2026-12-14: begin Stage 0). No order is ever submitted.
+/// tick) above the price at the first READY, and a sell limit from the simulated fill. The target return is the
+/// symbol's 20-night median overnight return known at the first READY (operator decision 2026-12-15: the target is not
+/// a fixed +0.5%). These are starting values, not fitted or validated. No order is ever submitted.
 /// WHEN CALLED: Read by <see cref="AutomatedOvernightShadow"/>; echoed in every shadow summary for provenance.
 /// </summary>
 public sealed record AutomatedOvernightShadowParameters(
@@ -17,7 +18,7 @@ public sealed record AutomatedOvernightShadowParameters(
     int AuctionCutoffMinutesBeforeClose = 10)
 {
     /// <summary>Version stamp of the plan and simulation rules; change it whenever a rule or default changes.</summary>
-    public const string Version = "AUTO-OVERNIGHT-SHADOW-1";
+    public const string Version = "AUTO-OVERNIGHT-SHADOW-2";
 
     /// <summary>The provisional defaults used by the shadow summary.</summary>
     public static AutomatedOvernightShadowParameters Default { get; } = new();
@@ -26,7 +27,9 @@ public sealed record AutomatedOvernightShadowParameters(
 /// <summary>
 /// TYPE: AutomatedOvernightShadowPlan
 /// PURPOSE: The order plan automation would have formed at the session's first READY, using only data known then.
-/// Status: PLANNED, NO_SIGNAL, NO_ORDER_LATE_WINDOW, NO_ORDER_AFTER_AUCTION_CUTOFF or NO_ORDER_DATA.
+/// Status: PLANNED, NO_SIGNAL, NO_ORDER_LATE_WINDOW, NO_ORDER_AFTER_AUCTION_CUTOFF, NO_ORDER_DATA or
+/// NO_ORDER_NO_MEDIAN_TARGET (the 20-night median overnight return is missing or not positive). TargetReturnPct is that
+/// median; TargetSource says where it came from.
 /// WHEN CALLED: Built by <see cref="AutomatedOvernightShadow.Plan"/>.
 /// </summary>
 public sealed record AutomatedOvernightShadowPlan(
@@ -37,7 +40,11 @@ public sealed record AutomatedOvernightShadowPlan(
     decimal? BuyAllowancePct,
     decimal? BuyLimit,
     DateTimeOffset? AuctionCutoffUtc,
-    string Detail);
+    string Detail)
+{
+    /// <summary>Where the target % came from (LOGGED_AT_READY or SNAPSHOT_BEFORE_FIRST_READY); null without a target.</summary>
+    public string? TargetSource { get; init; }
+}
 
 /// <summary>
 /// TYPE: AutomatedOvernightExitResult
@@ -71,7 +78,11 @@ public sealed record AutomatedOvernightShadowResult(
     decimal? SellLimit,
     AutomatedOvernightExitResult? ExitAtOpen,
     AutomatedOvernightExitResult? ExitAtClose,
-    string Detail);
+    string Detail)
+{
+    /// <summary>Benchmark: sell everything at the Day 2 09:30 bar open with no limit order (status SOLD_AT_OPEN or DATA?).</summary>
+    public AutomatedOvernightExitResult? ExitSellAtOpen { get; init; }
+}
 
 /// <summary>
 /// TYPE: AutomatedOvernightVariantSummary
@@ -105,7 +116,11 @@ public sealed record AutomatedOvernightShadowSummary(
     int PendingOrIncomplete,
     AutomatedOvernightVariantSummary ExitAtOpen,
     AutomatedOvernightVariantSummary ExitAtClose,
-    string Note);
+    string Note)
+{
+    /// <summary>Benchmark aggregate for selling at the Day 2 open with no limit.</summary>
+    public AutomatedOvernightVariantSummary? SellAtOpen { get; init; }
+}
 
 /// <summary>
 /// TYPE: AutomatedOvernightShadow
@@ -150,17 +165,23 @@ public static class AutomatedOvernightShadow
         if (row.FirstReadyAtUtc.Value >= cutoffUtc)
             return new("NO_ORDER_AFTER_AUCTION_CUTOFF", version, row.ReferencePriceAtFirstReady, row.TargetReturnPct, null, null, cutoffUtc,
                 $"First READY at {row.FirstReadyAtUtc.Value:O} is at or after the closing-auction cutoff {cutoffUtc:O}; a Limit-on-Close could not be entered.");
-        if (row.ReferencePriceAtFirstReady is not > 0m || row.TargetReturnPct is not > 0m)
-            return new("NO_ORDER_DATA", version, row.ReferencePriceAtFirstReady, row.TargetReturnPct, null, null, cutoffUtc,
-                "The first READY has no positive price or target %; no plan is formed. Data not found in sources.");
+        if (row.ReferencePriceAtFirstReady is not > 0m)
+            return new("NO_ORDER_DATA", version, null, null, null, null, cutoffUtc,
+                "The first READY has no positive price; no plan is formed. Data not found in sources.");
+        if (row.MedianOvernightPct20 is not > 0m)
+            return new("NO_ORDER_NO_MEDIAN_TARGET", version, row.ReferencePriceAtFirstReady, row.MedianOvernightPct20, null, null, cutoffUtc,
+                row.MedianOvernightPct20 is null
+                    ? "No 20-night median overnight return was recorded at the first READY, so there is no target. Data not found in sources."
+                    : $"The 20-night median overnight return is {row.MedianOvernightPct20:0.####}%, not positive: no positive expected edge, so no order.");
 
         var reference = row.ReferencePriceAtFirstReady.Value;
-        var target = row.TargetReturnPct.Value;
+        var target = row.MedianOvernightPct20.Value;
         var tickPct = parameters.Tick / reference * 100m;
         var allowancePct = Math.Max(tickPct, Math.Min(parameters.BuyEdgeShare * target, parameters.BuyCapPct));
         var buyLimit = RoundDownToTick(reference * (1m + allowancePct / 100m), parameters.Tick);
         return new("PLANNED", version, reference, target, decimal.Round(allowancePct, 4), buyLimit, cutoffUtc,
-            $"Limit-on-Close buy {buyLimit:0.00} = {reference:0.00} x (1 + {decimal.Round(allowancePct, 4):0.####}%), entered before {cutoffUtc:O}.");
+            $"Limit-on-Close buy {buyLimit:0.00} = {reference:0.00} x (1 + {decimal.Round(allowancePct, 4):0.####}%), entered before {cutoffUtc:O}. Sell target {target:0.####}% = 20-night median overnight return.")
+        { TargetSource = row.MedianOvernightSource };
     }
 
     /// <summary>
@@ -212,11 +233,13 @@ public static class AutomatedOvernightShadow
         var closeBar = bars.FirstOrDefault(b => b.Timestamp == closeBarUtc);
 
         var atOpen = Exit("OPEN", bars, fill, sellLimit, parameters.Tick, openUtc,
-            openBar is null ? null : (decimal)openBar.Open, openUtc, "FALLBACK_OPEN", includeFallbackBarLow: false);
+            openBar is null ? null : (decimal)openBar.Open, openUtc, "FALLBACK_OPEN", includeFallbackBarLow: false, openUtc);
         var atClose = Exit("CLOSE", bars, fill, sellLimit, parameters.Tick, cutoffUtc,
-            closeBar is null ? null : (decimal)closeBar.Close, closeBarUtc, "FALLBACK_CLOSE", includeFallbackBarLow: true);
+            closeBar is null ? null : (decimal)closeBar.Close, closeBarUtc, "FALLBACK_CLOSE", includeFallbackBarLow: true, openUtc);
+        var soldAtOpen = SellAtOpen(bars, fill, openUtc, openBar is null ? null : (decimal)openBar.Open);
         return new(plan, "RESOLVED", fill, sellLimit, atOpen, atClose,
-            $"Filled at the closing price proxy {fill:0.00} (15:59 ET SIP 1m close, not the official auction print); sell limit {sellLimit:0.00}.");
+            $"Filled at the closing price proxy {fill:0.00} (15:59 ET SIP 1m close, not the official auction print); sell limit {sellLimit:0.00} (+{plan.TargetReturnPct:0.####}%).")
+        { ExitSellAtOpen = soldAtOpen };
     }
 
     /// <summary>
@@ -241,7 +264,10 @@ public static class AutomatedOvernightShadow
             signalled.Count(r => r.Status is "PENDING" or "INCOMPLETE"),
             Aggregate("OPEN", resolved.Select(r => r.ExitAtOpen)),
             Aggregate("CLOSE", resolved.Select(r => r.ExitAtClose)),
-            "Stage 0 shadow simulation only: no order is placed. Buy = Limit-on-Close using the buy-day 15:59 ET SIP 1m close as the auction-price proxy; sell = limit worked from 07:00 ET Day 2, counted only on a one-tick trade-through; fallback OPEN = 09:30 bar open, fallback CLOSE = final regular bar close. Gross returns, no fees, spread or slippage. Provisional parameters, not fitted.");
+            "Stage 0 shadow simulation only: no order is placed. Buy = Limit-on-Close using the buy-day 15:59 ET SIP 1m close as the auction-price proxy; sell = limit (fill + the 20-night median overnight return) worked from 07:00 ET Day 2, counted only on a one-tick trade-through (a limit fills at the 09:30 open when the open is at or above it); fallback OPEN = 09:30 bar open, fallback CLOSE = final regular bar close. Gross returns, no fees, spread or slippage. Provisional parameters, not fitted.")
+        {
+            SellAtOpen = Aggregate("SELL_AT_OPEN", resolved.Select(r => r.ExitSellAtOpen))
+        };
     }
 
     private static AutomatedOvernightVariantSummary Aggregate(string variant, IEnumerable<AutomatedOvernightExitResult?> exits)
@@ -273,15 +299,22 @@ public static class AutomatedOvernightShadow
         decimal? fallbackPrice,
         DateTimeOffset fallbackAtUtc,
         string fallbackReason,
-        bool includeFallbackBarLow)
+        bool includeFallbackBarLow,
+        DateTimeOffset regularOpenUtc)
     {
         var worst = fill;
         var touched = false;
         foreach (var bar in bars.Where(b => b.Timestamp < limitEndUtc))
         {
             if ((decimal)bar.High >= sellLimit + tick)
+            {
+                // A resting limit sell fills at the opening price when the regular session opens at or above it.
+                if (bar.Timestamp == regularOpenUtc && (decimal)bar.Open >= sellLimit)
+                    return new(variant, "LIMIT_FILLED", (decimal)bar.Open, bar.Timestamp, "TRADE_THROUGH_AT_OPEN", Pct((decimal)bar.Open, fill), Pct(worst, fill), touched,
+                        $"The 09:30 bar opened at {(decimal)bar.Open:0.00}, at or above the sell limit {sellLimit:0.00}: filled at the open.");
                 return new(variant, "LIMIT_FILLED", sellLimit, bar.Timestamp, "TRADE_THROUGH", Pct(sellLimit, fill), Pct(worst, fill), touched,
                     $"1m high {(decimal)bar.High:0.00} traded through the sell limit {sellLimit:0.00} at {bar.Timestamp:O}.");
+            }
             if ((decimal)bar.High >= sellLimit) touched = true;
             worst = Math.Min(worst, (decimal)bar.Low);
         }
@@ -296,6 +329,23 @@ public static class AutomatedOvernightShadow
             touched
                 ? $"Limit {sellLimit:0.00} was touched but never traded through; exit at {fallbackPrice:0.00}."
                 : $"Limit {sellLimit:0.00} not reached; exit at {fallbackPrice:0.00}.");
+    }
+
+    /// <summary>
+    /// METHOD: SellAtOpen
+    /// PURPOSE: Benchmark exit: hold from the simulated fill and sell at the Day 2 09:30 bar open with no limit order.
+    /// Worst price is the lowest 1m low held before the open. A missing 09:30 bar gives DATA? (no substitution).
+    /// WHEN CALLED: By Resolve, once per resolved row.
+    /// </summary>
+    private static AutomatedOvernightExitResult SellAtOpen(IReadOnlyList<MarketBar> bars, decimal fill, DateTimeOffset openUtc, decimal? openPrice)
+    {
+        var worst = bars.Where(b => b.Timestamp < openUtc).Select(b => (decimal)b.Low).Append(fill).Min();
+        if (openPrice is null)
+            return new("SELL_AT_OPEN", "DATA?", null, null, null, null, Pct(worst, fill), false,
+                $"No SIP 1m bar at {openUtc:O}, so the sell-at-open benchmark has no price. No nearest-bar substitution. Data not found in sources.");
+        worst = Math.Min(worst, openPrice.Value);
+        return new("SELL_AT_OPEN", "SOLD_AT_OPEN", openPrice, openUtc, "MARKET_AT_OPEN", Pct(openPrice.Value, fill), Pct(worst, fill), false,
+            $"No limit: sold at the 09:30 bar open {openPrice:0.00}.");
     }
 
     private static decimal Pct(decimal price, decimal fill) => decimal.Round((price / fill - 1m) * 100m, 4);

@@ -8,7 +8,8 @@ namespace MomentumCommandCenterV2.Tests;
 /// TYPE: AutomatedOvernightShadowTests
 /// PURPOSE: Verifies the Stage 0 Automated Overnight shadow simulation: Limit-on-Close buy plan, no-order cases, buy
 /// fill against the closing-price proxy, one-tick trade-through sell, both fallback exits, missing fallback bars and the
-/// summary. All prices and bars are synthetic test data.
+/// summary. The sell target is the 20-night median overnight return (not the READY target), a limit fills at the open
+/// when Day 2 opens above it, and the sell-at-open benchmark has no limit. All prices and bars are synthetic test data.
 /// WHEN CALLED: Run by xUnit during the test suite.
 /// </summary>
 public sealed class AutomatedOvernightShadowTests
@@ -43,10 +44,26 @@ public sealed class AutomatedOvernightShadowTests
         Assert.Equal("NO_ORDER_AFTER_AUCTION_CUTOFF", AutomatedOvernightShadow.Plan(Row(readyAt: Et(BuyDay, 15, 50)), P).Status);
         Assert.Equal("PLANNED", AutomatedOvernightShadow.Plan(Row(readyAt: Et(BuyDay, 15, 49)), P).Status);
         Assert.Equal("NO_ORDER_DATA", AutomatedOvernightShadow.Plan(Row() with { ReferencePriceAtFirstReady = null }, P).Status);
+        Assert.Equal("NO_ORDER_NO_MEDIAN_TARGET", AutomatedOvernightShadow.Plan(Row() with { MedianOvernightPct20 = null }, P).Status);
+        Assert.Equal("NO_ORDER_NO_MEDIAN_TARGET", AutomatedOvernightShadow.Plan(Row() with { MedianOvernightPct20 = 0m }, P).Status);
+        Assert.Equal("NO_ORDER_NO_MEDIAN_TARGET", AutomatedOvernightShadow.Plan(Row() with { MedianOvernightPct20 = -0.1m }, P).Status);
 
         var result = AutomatedOvernightShadow.Resolve(Row() with { WindowAtFirstReady = "LATE" }, Window(50.00m), Day2Bars(), P);
         Assert.Equal("NO_ORDER", result.Status);
         Assert.Null(result.ExitAtOpen);
+    }
+
+    /// <summary>The plan's target is the median overnight return, never the READY target logged with the signal.
+    /// WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void TargetIsTheMedianNotTheReadyTarget()
+    {
+        var row = Row(target: 0.40m);   // READY target in the helper is 3.00%
+        var plan = AutomatedOvernightShadow.Plan(row, P);
+        Assert.Equal(0.40m, plan.TargetReturnPct);
+        Assert.Equal("LOGGED_AT_READY", plan.TargetSource);
+        var result = AutomatedOvernightShadow.Resolve(row, Window(50.00m), Day2Bars(), P);
+        Assert.Equal(50.20m, result.SellLimit);   // fill 50.00 x (1 + 0.40%) = 50.20, already on a tick
     }
 
     /// <summary>Early close (2026-11-27, 13:00 ET): the auction cutoff is 12:50 ET. WHEN CALLED: By xUnit.</summary>
@@ -129,6 +146,48 @@ public sealed class AutomatedOvernightShadowTests
         Assert.Equal("LIMIT_FILLED", result.ExitAtClose!.Status);
     }
 
+    /// <summary>The sell-at-open benchmark sells at the 09:30 bar open with no limit; worst price is the lowest low held
+    /// before the open; a missing 09:30 bar is DATA?. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void SellAtOpenBenchmark()
+    {
+        var result = AutomatedOvernightShadow.Resolve(Row(), Window(50.00m), Day2Bars(), P);
+        var bench = result.ExitSellAtOpen!;
+        Assert.Equal("SOLD_AT_OPEN", bench.Status);
+        Assert.Equal(50.10m, bench.ExitPrice);
+        Assert.Equal(0.2m, bench.ReturnPct);
+        Assert.Equal(-0.2m, bench.WorstPricePct);
+        Assert.Equal(Et(SellDay, 9, 30), bench.ExitAtUtc);
+
+        var missing = Day2Bars().Where(b => b.Timestamp != Et(SellDay, 9, 30)).ToArray();
+        var data = AutomatedOvernightShadow.Resolve(Row(), Window(50.00m), missing, P).ExitSellAtOpen!;
+        Assert.Equal("DATA?", data.Status);
+        Assert.Null(data.ReturnPct);
+    }
+
+    /// <summary>When Day 2 opens at or above the sell limit, a resting limit sell fills at the open price, not at the
+    /// limit; the OPEN variant's limit stops at 09:29, so it exits at the same open as a fallback. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void GapUpAboveLimitFillsAtTheOpen()
+    {
+        var bars = new[]
+        {
+            Bar(Et(SellDay, 7, 0), 50.00, 50.20, 49.90, 50.10),
+            Bar(Et(SellDay, 9, 30), 50.40, 50.50, 50.35, 50.45),
+            Bar(Et(SellDay, 15, 59), 50.40, 50.45, 50.35, 50.40),
+        };
+        var result = AutomatedOvernightShadow.Resolve(Row(), Window(50.00m), bars, P);
+        Assert.Equal(50.25m, result.SellLimit);
+        var close = result.ExitAtClose!;
+        Assert.Equal("LIMIT_FILLED", close.Status);
+        Assert.Equal("TRADE_THROUGH_AT_OPEN", close.ExitReason);
+        Assert.Equal(50.40m, close.ExitPrice);
+        Assert.Equal(0.8m, close.ReturnPct);
+        Assert.Equal("FALLBACK", result.ExitAtOpen!.Status);
+        Assert.Equal(0.8m, result.ExitAtOpen.ReturnPct);
+        Assert.Equal(0.8m, result.ExitSellAtOpen!.ReturnPct);
+    }
+
     /// <summary>PENDING and INCOMPLETE shadow outcomes stay unresolved; a window for other dates is INCOMPLETE.
     /// WHEN CALLED: By xUnit.</summary>
     [Fact]
@@ -166,12 +225,20 @@ public sealed class AutomatedOvernightShadowTests
         Assert.Equal(1, summary.ExitAtClose.LimitExits);
         Assert.Equal(1, summary.ExitAtClose.Wins);
         Assert.Equal(-0.2m, summary.ExitAtClose.WorstPricePct);
+        Assert.Equal(1, summary.SellAtOpen!.Resolved);
+        Assert.Equal(0.2m, summary.SellAtOpen.MeanReturnPct);
+        Assert.Equal(0, summary.SellAtOpen.LimitExits);
+        Assert.Equal("AUTO-OVERNIGHT-SHADOW-2", summary.Version);
     }
 
     // ---------- helpers (synthetic test data) ----------
 
     private static ReadyShadowRow Row(decimal target = 0.5m, DateTimeOffset? readyAt = null) =>
-        new("TEST", BuyDay, SellDay, 3, true, readyAt ?? Et(BuyDay, 15, 30), 50.25m, 50.00m, target, "READY", "TOUCHED", 50.30m, "FINAL_HOUR");
+        new("TEST", BuyDay, SellDay, 3, true, readyAt ?? Et(BuyDay, 15, 30), 50.25m, 50.00m, 3.00m, "READY", "TOUCHED", 50.30m, "FINAL_HOUR")
+        {
+            MedianOvernightPct20 = target,
+            MedianOvernightSource = "LOGGED_AT_READY"
+        };
 
     private static BoringOvernightSellWindowAudit Window(decimal referenceClose) =>
         new(BuyDay, SellDay, Et(BuyDay, 15, 59), referenceClose, Et(SellDay, 7, 0), Et(SellDay, 20, 0), 780, 400,

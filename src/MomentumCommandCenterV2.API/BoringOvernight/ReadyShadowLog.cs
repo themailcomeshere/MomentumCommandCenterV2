@@ -28,7 +28,8 @@ public sealed class ReadyShadowLogStore(string? path = null)
             evaluation.SellSessionDate, evaluation.EvaluatedAtUtc, evaluation.Status, evaluation.EffectiveMode,
             evaluation.CalculatedLimitSell, evaluation.ReferencePrice, evaluation.TargetReturnPct,
             evaluation.Gates.Where(g => g.State != BoringOvernightReadyEvaluator.GatePass).Select(g => g.Code).ToArray(),
-            evaluation.EntryWindow);
+            evaluation.EntryWindow,
+            evaluation.History?.MedianPct20 is { } median ? decimal.Round((decimal)median, 4) : null);
         await _gate.WaitAsync(ct);
         try
         {
@@ -108,7 +109,11 @@ public static class ReadyShadowSummary
                 return new ReadyShadowRow(g.Key.Symbol, g.Key.BuySessionDate, sellDate, ordered.Length,
                     firstReady is not null, firstReady?.EvaluatedAtUtc, firstReady?.CalculatedLimitSell,
                     firstReady?.ReferencePrice, firstReady?.TargetReturnPct, ordered[^1].Status, outcome, high,
-                    firstReady?.EntryWindow);
+                    firstReady?.EntryWindow)
+                {
+                    MedianOvernightPct20 = firstReady?.MedianOvernightPct20,
+                    MedianOvernightSource = firstReady?.MedianOvernightPct20 is null ? null : "LOGGED_AT_READY"
+                };
             })
             .OrderByDescending(r => r.BuySessionDate).ThenBy(r => r.Symbol)
             .ToArray();
@@ -132,7 +137,8 @@ public static class ReadyShadowSummary
 /// <summary>
 /// TYPE: ReadyShadowEntry
 /// PURPOSE: One logged in-window READY evaluation. EntryWindow (FINAL_HOUR / LATE / CLOSED; null in entries before
-/// 2026-11-17) separates actionable final-hour signals from observe-only late-window ones.
+/// 2026-11-17) separates actionable final-hour signals from observe-only late-window ones. MedianOvernightPct20 is the
+/// 20-night median close-to-open return (percentage points) the READY evaluation used; null in entries before 2026-12-15.
 /// WHEN CALLED: Written by ReadyShadowLogStore.
 /// </summary>
 public sealed record ReadyShadowEntry(
@@ -147,7 +153,8 @@ public sealed record ReadyShadowEntry(
     decimal? ReferencePrice,
     decimal? TargetReturnPct,
     IReadOnlyList<string> NonPassingGates,
-    string? EntryWindow = null);
+    string? EntryWindow = null,
+    decimal? MedianOvernightPct20 = null);
 
 /// <summary>
 /// TYPE: ReadyShadowRow
@@ -173,4 +180,10 @@ public sealed record ReadyShadowRow(
 {
     /// <summary>Stage 0 Automated Overnight plan and simulated outcome (null until the shadow summary attaches it).</summary>
     public AutomatedOvernightShadowResult? Automation { get; init; }
+
+    /// <summary>20-night median overnight return (percentage points) known at the first READY; the Stage 0 sell target.</summary>
+    public decimal? MedianOvernightPct20 { get; init; }
+
+    /// <summary>LOGGED_AT_READY (written with the shadow entry) or SNAPSHOT_BEFORE_FIRST_READY (stored candidate snapshot); null when not found.</summary>
+    public string? MedianOvernightSource { get; init; }
 }

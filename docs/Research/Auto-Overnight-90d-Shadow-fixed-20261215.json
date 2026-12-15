@@ -4,7 +4,8 @@
  "sessions": 59,
  "missing_session_gaps": [],
  "params": {
-  "target_pct": 0.5,
+  "target_mode": "fixed",
+  "fixed_target_pct": 0.5,
   "edge_share": 0.25,
   "cap_pct": 0.15
  },

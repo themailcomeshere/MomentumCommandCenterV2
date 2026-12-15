@@ -177,6 +177,36 @@ public sealed class BoringOvernightReadyService(
     }
 
     /// <summary>
+    /// METHOD: WithMedianTargetAsync
+    /// PURPOSE: Stage 0 sell target (operator decision 2026-12-15): the 20-night median overnight return known at the first
+    /// READY. Shadow entries written before 2026-12-15 did not store it, so it is read from the latest stored candidate
+    /// snapshot taken at or before the first READY (the same input the READY evaluation used). Nothing is estimated: no
+    /// snapshot with a median means no target.
+    /// WHEN CALLED: By AttachAutomationShadowAsync for each signalled row.
+    /// </summary>
+    private async Task<ReadyShadowRow> WithMedianTargetAsync(
+        ReadyShadowRow row,
+        Dictionary<string, IReadOnlyList<BoringOvernightCandidateSnapshot>> cache,
+        CancellationToken ct)
+    {
+        if (!row.Signalled || row.FirstReadyAtUtc is null || row.MedianOvernightPct20 is not null) return row;
+        if (!cache.TryGetValue(row.Symbol, out var snapshots))
+        {
+            snapshots = await snapshotStore.GetLatestAsync(row.Symbol, 500, ct);
+            cache[row.Symbol] = snapshots;
+        }
+        var match = snapshots.FirstOrDefault(s => s.AsOfUtc <= row.FirstReadyAtUtc.Value &&
+                                                  s.EvaluationRequest.MedianOvernightPct20 is not null);
+        return match is null
+            ? row
+            : row with
+            {
+                MedianOvernightPct20 = decimal.Round((decimal)match.EvaluationRequest.MedianOvernightPct20!.Value, 4),
+                MedianOvernightSource = "SNAPSHOT_BEFORE_FIRST_READY"
+            };
+    }
+
+    /// <summary>
     /// METHOD: AttachAutomationShadowAsync
     /// PURPOSE: Stage 0 Automated Overnight (2026-12-14): reads the persisted delayed-SIP Day 2 1m bars for each row whose
     /// window is resolved and attaches the shadow order plan and simulated outcome. Reads the bar store only; it fetches
@@ -191,8 +221,10 @@ public sealed class BoringOvernightReadyService(
     {
         var parameters = AutomatedOvernightShadowParameters.Default;
         var result = new List<ReadyShadowRow>(rows.Count);
-        foreach (var row in rows)
+        var snapshotsBySymbol = new Dictionary<string, IReadOnlyList<BoringOvernightCandidateSnapshot>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var original in rows)
         {
+            var row = await WithMedianTargetAsync(original, snapshotsBySymbol, ct);
             windows.TryGetValue((row.Symbol, row.SellSessionDate), out var window);
             IReadOnlyList<MarketBar>? day2Bars = null;
             if (window is not null && row.Outcome is "TOUCHED" or "NOT_TOUCHED")
