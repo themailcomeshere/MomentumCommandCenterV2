@@ -46,11 +46,7 @@ Schwab and broker reconciliation stay parked at the bottom.
 
 ## Next operator actions
 
-**This is the only current list (2026-12-15, morning); it replaces every earlier one.** Times are AZ standard time. Older per-item checks further down stay open but none blocks anything here.
-
-**Now, WORKSPACE: INTRADAY MOMENTUM**
-1. Panel **2.a**: confirm **VXX** and the **MCC** column, and that new symbols appear after an MCC Scan alert (**Check email now**; the TOS alert email check logged two read errors this morning).
-2. Panel **2.a**, **READY watcher (no Dashboard needed)**: **Test alert sound**; say whether the Piper voice is good enough.
+**This is the only current list (2026-12-15, mid-morning, after the operator confirmed the VXX / MCC column, Check email now and Piper voice items); it replaces every earlier one.** Times are AZ standard time. Older per-item checks further down stay open but none blocks anything here.
 
 **After 14:00 today (never restart MCC 07:30-14:00)**
 1. Restart MCC to load Stage 0 v2 (`AUTO-OVERNIGHT-SHADOW-2`): say "restart MCC" to Claude, or stop MCC, run `.\scripts\Get-Latest-And-Test.ps1`, start MCC. Until then the new **Sell at open (no limit)** column is blank (the Dashboard page is already new, the running API is not).
