@@ -1,6 +1,6 @@
 # Automated Overnight Stage 0: PROPOSED pass criteria (2026-12-15)
 
-**Status: proposed by Claude, NOT approved by the operator.** The Dashboard scorecard shows what each row would say, labelled "PROPOSED criteria, NOT approved". Nothing here is a verdict, ends Stage 0, promotes anything, or is a trade instruction. Order submission stays NOT IMPLEMENTED.
+**Status: APPROVED by the operator on 2026-12-15 ("Approve the 7 pass criteria as written"), unchanged from the proposal.** The Dashboard scorecard now says "approved criteria". Passing all seven only lets the operator decide whether to look at Stage 1; it starts nothing, ends nothing and is never a trade instruction. Order submission stays NOT IMPLEMENTED. (The file name keeps "Proposed" so existing links work.)
 
 Purpose: fix the pass marks before the data they judge arrives, so the numbers cannot be judged after the fact. Change them only by operator decision, and edit the constants in `AutomatedOvernightScorecard.cs` and this file together.
 
@@ -20,7 +20,7 @@ Market-adjusted return = the simulated **Sell at open** return minus SPY's close
 | 6 | Buys fill | At least 50% of planned Limit-on-Close buys fill | The earlier replay saw about 60%; below half the plan is not viable. |
 | 7 | No disaster | No resolved trade loses more than 10% | A single-trade stop-out check on the simulated path. |
 
-Overall: "all met" only when all seven are measured and met. Until the operator approves, the status line says PROPOSED_NOT_APPROVED regardless.
+Overall: "all met" only when all seven are measured and met.
 
 ## Informational (not pass or fail)
 

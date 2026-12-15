@@ -6,7 +6,7 @@ namespace MomentumCommandCenterV2.Tests;
 /// <summary>
 /// TYPE: AutomatedOvernightScorecardTests
 /// PURPOSE: Verifies the proposed Stage 0 scorecard: market adjustment against SPY, each criterion's pass and fail, trades
-/// without a SPY pair left out, the control comparison needing enough trades, the not-approved status, and a deterministic
+/// without a SPY pair left out, the control comparison needing enough trades, the approved status, and a deterministic
 /// day-resampled bound. All rows are synthetic test data.
 /// WHEN CALLED: Run by xUnit during the test suite.
 /// </summary>
@@ -14,14 +14,14 @@ public sealed class AutomatedOvernightScorecardTests
 {
     private static readonly DateOnly Start = new(2026, 12, 1);
 
-    /// <summary>Strong adjusted edge on 25 sessions x 3 trades passes every measured row, but the status stays not approved.
+    /// <summary>Strong adjusted edge on 25 sessions x 3 trades passes every measured row; the criteria are approved (2026-12-15).
     /// WHEN CALLED: By xUnit.</summary>
     [Fact]
-    public void StrongEdgePassesButIsNotApproved()
+    public void StrongEdgePassesAndCriteriaAreApproved()
     {
         var rows = Many(25, 3, ret: 0.80m, spy: 0.10m, ready: true).Concat(Many(25, 2, ret: 0.10m, spy: 0.10m, ready: false)).ToArray();
         var report = AutomatedOvernightScorecard.Build(rows);
-        Assert.Equal("PROPOSED_NOT_APPROVED", report.Status);
+        Assert.Equal("APPROVED", report.Status);
         Assert.Equal(25, report.BuySessions);
         Assert.Equal(75, report.ResolvedTrades);
         Assert.All(report.Criteria, c => Assert.True(c.Met == true, $"{c.Number} {c.Name}: {c.Current}"));

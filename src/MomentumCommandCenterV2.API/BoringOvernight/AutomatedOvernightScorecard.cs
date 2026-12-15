@@ -11,8 +11,8 @@ public sealed record AutomatedScorecardCriterion(int Number, string Name, string
 
 /// <summary>
 /// TYPE: AutomatedOvernightScorecardReport
-/// PURPOSE: The Stage 0 scorecard. Status stays PROPOSED_NOT_APPROVED until the operator approves the criteria, so no row
-/// is a verdict. History only: it ends nothing, promotes nothing and is never a trade instruction.
+/// PURPOSE: The Stage 0 scorecard. Status is APPROVED once the operator has approved the criteria (PROPOSED_NOT_APPROVED
+/// before that). History only: it ends nothing, promotes nothing and is never a trade instruction.
 /// WHEN CALLED: Returned on ReadyShadowReport.Scorecard.
 /// </summary>
 public sealed record AutomatedOvernightScorecardReport(
@@ -26,7 +26,7 @@ public sealed record AutomatedOvernightScorecardReport(
 
 /// <summary>
 /// TYPE: AutomatedOvernightScorecard
-/// PURPOSE: Scores Stage 0 against criteria PROPOSED by Claude on 2026-12-15 (see
+/// PURPOSE: Scores Stage 0 against the criteria proposed by Claude and approved by the operator on 2026-12-15 (see
 /// docs/Engineering/Automated-Overnight-Pass-Criteria-Proposed-20261215.md), fixed before the data they judge arrives. The
 /// headline measure is the Sell-at-open return minus SPY's close-to-open for the same night (market-adjusted), because
 /// the plain overnight gap has been positive for reasons unrelated to MCC's selection. Gross returns; costs are Data not
@@ -35,8 +35,9 @@ public sealed record AutomatedOvernightScorecardReport(
 /// </summary>
 public static class AutomatedOvernightScorecard
 {
-    /// <summary>True only after the operator approves the criteria in chat (then edit the constants and this flag together).</summary>
-    public const bool CriteriaApproved = false;
+    /// <summary>True once the operator approves the criteria in chat. Approved as written on 2026-12-15 ("Approve the 7 pass
+    /// criteria as written"); change a mark or this flag only by a new operator decision, editing the constants and the doc together.</summary>
+    public const bool CriteriaApproved = true;
 
     /// <summary>Criterion 1: buy sessions with at least one resolved trade.</summary>
     public const int MinSessions = 20;
@@ -127,7 +128,7 @@ public static class AutomatedOvernightScorecard
         return new AutomatedOvernightScorecardReport(
             CriteriaApproved ? "APPROVED" : "PROPOSED_NOT_APPROVED", sessions, ready.Length, all, criteria, comparison,
             [
-                CriteriaApproved ? "Criteria approved by the operator." : "These criteria were proposed on 2026-12-15 and are NOT approved. Marks are shown so you can see what they would say; none is a verdict.",
+                CriteriaApproved ? "Criteria approved by the operator on 2026-12-15, as written. Passing all seven only lets the operator decide whether to look at Stage 1; it starts nothing." : "These criteria were proposed on 2026-12-15 and are NOT approved. Marks are shown so you can see what they would say; none is a verdict.",
                 "Gross returns; spread, fees and slippage: Data not found in sources.",
                 "SPY is the Daily close on the buy day to the Daily open on the sell day (delayed SIP). A trade with no SPY pair is left out, never estimated.",
                 "Trades on the same night share market moves, so the sample is smaller than the trade count."
