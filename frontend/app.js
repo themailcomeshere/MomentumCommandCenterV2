@@ -3066,7 +3066,27 @@ function syncReadySymbolsFromTopFour(force=false){
  const symbols=activeTopFourSymbols();if(!symbols.length)return;
  box.value=readyAutoFilledValue=symbols.join(", ");readyBoxTyped=false;
 }
-$("overnightReadyUseTopFour")?.addEventListener("click",()=>{syncReadySymbolsFromTopFour(true);tidyReadyCards();});
+$("overnightReadyUseTopFour")?.addEventListener("click",()=>{syncReadySymbolsFromTopFour(true);tidyReadyCards();void postOvernightWatchList(readySymbols());});
+/// MODULE: Server-side Overnight READY watcher (operator "Yes, build it" 2026-12-15).
+/// PURPOSE: The server re-checks today's symbols in the buy windows even with this tab closed, but only for the list the Dashboard hands it (the Top 4 is worked out here).
+/// Posts the READY symbols only on an operator action (Use Top 4, a typed change, a check): never on page load, because the box can hold yesterday's symbols the browser restored. Shows what the watcher last did. History only: no order is ever sent.
+async function postOvernightWatchList(symbols){
+ const list=(symbols||[]).filter(Boolean);if(!list.length)return;
+ try{await readyPost("/api/boring-overnight/ready/watch-list",{symbols:list});}catch{/* the status line below reports a missing list */}
+}
+async function loadOvernightWatcherStatus(){
+ const line=$("overnightWatcherStatus");if(!line)return;
+ try{
+  const r=await fetch("/api/boring-overnight/ready/watcher-status",{cache:"no-store",headers:{Accept:"application/json"}});
+  if(!r.ok){line.textContent="Server watcher: status unavailable (restart MCC).";return;}
+  const s=await r.json();
+  const per=(s.perSymbol||[]).map(p=>p.symbol+" "+p.result+(p.checkedAtUtc?" "+readyAz(p.checkedAtUtc):"")).join(" · ");
+  line.textContent="Server watcher: "+s.status+(per?" Last: "+per+".":"");
+ }catch{line.textContent="Server watcher: status unavailable.";}
+}
+$("overnightReadySymbols")?.addEventListener("change",()=>void postOvernightWatchList(readySymbols()));
+setInterval(()=>{if(!document.hidden&&$("mode")?.value==="overnight")void loadOvernightWatcherStatus();},30000);
+void loadOvernightWatcherStatus();
 function playReadyAlert(){
  if(!readyState.soundEnabled)return;
  try{
@@ -3367,6 +3387,7 @@ async function runReadyCheck(auto=false){
  const symbols=readySymbols();const status=$("overnightReadyStatus");
  if(!symbols.length){if(status)status.textContent="Enter at least one valid symbol.";return;}
  readyState.running=true;const button=$("overnightReadyEvaluate");if(button)button.disabled=true;
+ void postOvernightWatchList(symbols);
  let ready=0;
  try{
   const skipped=[];

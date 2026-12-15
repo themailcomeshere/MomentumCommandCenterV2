@@ -166,6 +166,15 @@ builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernig
 builder.Services.AddTransient<MomentumCommandCenterV2.API.BoringOvernight.BoringOvernightReadyService>();
 builder.Services.AddSingleton<MomentumCommandCenterV2.API.BoringOvernight.ReadyOutcomeCheckStore>();
 builder.Services.AddHostedService<MomentumCommandCenterV2.API.BoringOvernight.ReadyOutcomeCheckWorker>();
+// Server-side Overnight READY watcher (operator "Yes, build it" 2026-12-15): checks today's watch list in the buy windows with no browser tab.
+builder.Services.AddSingleton<MomentumCommandCenterV2.API.BoringOvernight.OvernightWatchListStore>();
+builder.Services.AddSingleton<MomentumCommandCenterV2.API.BoringOvernight.OvernightWatcherStatusStore>();
+builder.Services.AddSingleton(sp => new MomentumCommandCenterV2.API.BoringOvernight.OvernightReadyWatcher(
+    sp.GetRequiredService<MomentumCommandCenterV2.API.BoringOvernight.OvernightWatchListStore>(),
+    sp.GetRequiredService<MomentumCommandCenterV2.API.BoringOvernight.ReadyShadowLogStore>(),
+    sp.GetRequiredService<MomentumCommandCenterV2.API.BoringOvernight.OvernightWatcherStatusStore>(),
+    now => MomentumCommandCenterV2.API.MarketData.MarketSessionClock.GetSnapshot(now)));
+builder.Services.AddHostedService<MomentumCommandCenterV2.API.BoringOvernight.OvernightReadyWatchWorker>();
 builder.Services.AddSingleton<MorningBriefSnapshotStore>();
 // Earnings calendar (operator request 2026-11-17): public Nasdaq calendar, only the date is sent. Nasdaq rejects
 // requests without a browser-like User-Agent.
@@ -1666,6 +1675,28 @@ app.MapGet("/api/boring-overnight/ready/shadow-log", async (
 .WithName("GetBoringOvernightReadyShadowLog")
 .WithSummary("READY shadow log with Day 2 outcomes");
 
+app.MapPost("/api/boring-overnight/ready/watch-list", (
+    OvernightWatchListRequest request,
+    MomentumCommandCenterV2.API.BoringOvernight.OvernightWatchListStore store) =>
+{
+    var symbols = MomentumCommandCenterV2.API.BoringOvernight.OvernightWatchRules.Normalize(request.Symbols);
+    if (symbols.Count == 0)
+        return Results.BadRequest(new { error = "No valid symbols. Use 1-8 letters, digits, dot or hyphen." });
+    var snapshot = MomentumCommandCenterV2.API.MarketData.MarketSessionClock.GetSnapshot(DateTimeOffset.UtcNow);
+    var list = new MomentumCommandCenterV2.API.BoringOvernight.OvernightWatchList(
+        snapshot.OvernightBuySessionDate.ToString("yyyy-MM-dd"), symbols, DateTimeOffset.UtcNow);
+    store.Write(list);
+    return Results.Ok(list);
+})
+.WithName("SetBoringOvernightWatchList")
+.WithSummary("Give the server-side Overnight READY watcher today's symbols")
+.WithDescription("POST { \"symbols\": [\"AAON\", \"DPC\"] }. The list applies to the next or current buy session only. The Dashboard posts its Top 4 here; nothing is invented by the server and no order is sent.");
+
+app.MapGet("/api/boring-overnight/ready/watcher-status", (
+    MomentumCommandCenterV2.API.BoringOvernight.OvernightWatcherStatusStore store) => Results.Ok(store.Current))
+.WithName("GetBoringOvernightWatcherStatus")
+.WithSummary("What the server-side Overnight READY watcher last did");
+
 app.MapGet("/api/boring-overnight/ready/outcome-check", (
     MomentumCommandCenterV2.API.BoringOvernight.ReadyOutcomeCheckStore store) => Results.Ok(store.Current))
 .WithName("GetBoringOvernightReadyOutcomeCheck")
@@ -2569,6 +2600,9 @@ public sealed record AutoScanComparisonRequest(IReadOnlyList<string>? Symbols, s
 /// WHEN CALLED: Sent by the Dashboard's 2.a "Add to scan" control.
 /// </summary>
 public sealed record AutoScanAddRequest(string? Symbol);
+
+/// <summary>PURPOSE: Body of POST /api/boring-overnight/ready/watch-list. WHEN CALLED: By the Dashboard with its Top 4 or typed READY symbols.</summary>
+public sealed record OvernightWatchListRequest(IReadOnlyList<string?>? Symbols);
 
 /// <summary>
 /// TYPE: IntradaySettingsUpdate
