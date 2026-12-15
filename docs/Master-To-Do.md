@@ -48,9 +48,8 @@ Schwab and broker reconciliation stay parked at the bottom.
 
 **This is the only current list (2026-12-15, mid-morning, after the operator confirmed the VXX / MCC column, Check email now and Piper voice items); it replaces every earlier one.** Times are AZ standard time. Older per-item checks further down stay open but none blocks anything here.
 
-**After 14:00 today (never restart MCC 07:30-14:00)**
-1. Restart MCC to load Stage 0 v2 (`AUTO-OVERNIGHT-SHADOW-2`): say "restart MCC" to Claude, or stop MCC, run `.\scripts\Get-Latest-And-Test.ps1`, start MCC. Until then the new **Sell at open (no limit)** column is blank (the Dashboard page is already new, the running API is not).
-2. Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **4 READY check**, open **Shadow log and Day 2 outcomes**: confirm the **Sell at open (no limit)** column, the **Benchmark** line, the new **Control group** line, the **Stage 0 scorecard** block, the **SPY overnight / vs SPY** and **Control 15:30 ET (sell at open)** columns, and the **median ON** note in the **Auto plan** cells, and tell Claude whether they read clearly.
+**Now (MCC was restarted by the operator 2026-12-15 about 12:50 AZ on `767e456`, tests 746/746; the Shadow log columns, scorecard and SPY column were confirmed clear)**
+1. **WORKSPACE** = **INTRADAY MOMENTUM**, step **4 Red Zone**: look for **PREPARE TO BUY · WAIT FOR 1M TRIGGER** on a card whose Thinkorswim 1M chart shows EXECUTION EXPIRED or no READY bubble, and EXECUTION READY on both within a minute of a new TOS trigger bubble. Tell Claude what you see (closes the 1M parity item). The regular session ends 14:00 AZ (standard time), so this needs a live card today or another day.
 
 **Each trading day**
 1. Computer awake before 07:30 (02:00 for the whole gap watch). MCC is already running; do not restart it 07:30-14:00.
@@ -180,7 +179,7 @@ Plan and rules: [Automated-Overnight-Stage0-Shadow.md](Engineering/Automated-Ove
 - [ ] **[Operator]** Decision (optional): allow delayed SIP Day 2 history for evaluated symbols that never signalled READY (`BoringOvernight:ControlGroupCapture=true`) so the control group fills in. New use of delayed SIP; default stays off.
 - [x] **[Repo]** SPY overnight column and Stage 0 scorecard built (operator "Build the SPY overnight column and scorecard", 2026-12-15): each simulated trade now carries SPY's Daily close-to-open for the same sessions and the market-adjusted return; the scorecard scores 7 PROPOSED criteria ([Automated-Overnight-Pass-Criteria-Proposed-20261215.md](Engineering/Automated-Overnight-Pass-Criteria-Proposed-20261215.md)). Not approved, so no row is a verdict. Shows live after the restart.
 - [ ] **[Operator]** Approve or change the 7 proposed Stage 0 pass criteria (read the table in [the criteria doc](Engineering/Automated-Overnight-Pass-Criteria-Proposed-20261215.md); the marks in rows 2, 4 and 6 are the ones most open to your judgement). Until you answer, the Dashboard says NOT approved.
-- [ ] **[Operator]** BORING OVERNIGHT step 4 **Shadow log and Day 2 outcomes**: say whether the Stage 0 lines and Auto columns read clearly on your screen.
+- [x] **[Operator]** (2026-12-15: "I think the Shadow log reads clearly"; live API on `767e456`: version `AUTO-OVERNIGHT-SHADOW-2`, scorecard PROPOSED_NOT_APPROVED with 5 sessions and 11 trades, SPY pair on 74 of 79 rows, no errors) BORING OVERNIGHT step 4 **Shadow log and Day 2 outcomes**: say whether the Stage 0 lines and Auto columns read clearly on your screen.
 - [ ] **[Repo]** After about 20 resolved Stage 0 plans: report buy fill rate, limit trade-through rate, and OPEN vs CLOSE fallback results (mean, median, worst), and propose Stage 1 promotion criteria for operator approval. Do not tune the provisional parameters on the same sample used to report them.
 - [ ] **[Operator]** Decision before any Stage 1 (paper trading) work: `CLAUDE.md` says order submission is NOT IMPLEMENTED and must stay that way, and Schwab integration is parked. Stage 1 needs an explicit operator change to those rules (and a choice of paper-trading venue). Nothing in Stage 0 depends on it.
 
