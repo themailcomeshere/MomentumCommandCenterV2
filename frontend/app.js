@@ -3398,6 +3398,21 @@ $("overnightReadyAuto")?.addEventListener("change",event=>{
 {const box=$("overnightReadyAuto");if(box){let on=true;try{const v=localStorage.getItem(READY_AUTO_KEY);if(v!==null)on=v==="true";}catch{}box.checked=on;if(on)box.dispatchEvent(new Event("change"));}}
 /// MODULE: READY shadow log
 /// PURPOSE: Shows the shadow log table, and the automatic Day 2 outcome check on the section title so no click is needed.
+/// The Auto columns show the Stage 0 Automated Overnight shadow plan and simulated exits (research only, no orders).
+function readyAutoPct(x){return x==null?"—":(Number(x)>=0?"+":"")+Number(x).toFixed(2)+"%";}
+function readyAutoPlan(a){
+ if(!a)return "—";
+ if(a.plan.status!=="PLANNED")return a.plan.status==="NO_SIGNAL"?"—":a.plan.status.replace(/_/g," ").toLowerCase();
+ const base="LOC "+Number(a.plan.buyLimit).toFixed(2);
+ if(a.status==="BUY_NOT_FILLED")return base+" · not filled (zero position)";
+ if(a.simulatedFill!=null&&a.sellLimit!=null)return base+" · fill "+Number(a.simulatedFill).toFixed(2)+" · sell "+Number(a.sellLimit).toFixed(2);
+ return base+" · "+a.status.toLowerCase();
+}
+function readyAutoExit(e){
+ if(!e)return "—";
+ if(e.returnPct==null)return e.status;
+ return readyAutoPct(e.returnPct)+(e.status==="LIMIT_FILLED"?" limit":" fallback")+(e.worstPricePct!=null?" (worst "+readyAutoPct(e.worstPricePct)+")":"");
+}
 async function loadReadyShadowLog(){
  const body=$("overnightReadyShadowBody");if(!body)return;
  body.textContent="Loading shadow log (may fetch Day 2 SIP history)…";
@@ -3407,9 +3422,16 @@ async function loadReadyShadowLog(){
   body.replaceChildren();
   body.append(readyEl("p",null,"Mode requested: "+data.requestedMode+" · logged sessions "+data.loggedSessions+"/"+data.minimumSessionsForLive+" · signalled "+data.signalledSessions+" · resolved "+data.resolvedSignals+" · limit touched on Day 2: "+data.touchedSignals+(data.resolvedSignals?" ("+Math.round(100*data.touchedSignals/data.resolvedSignals)+"%)":"")));
   const table=readyEl("table","ready-shadow-table");const headRow=readyEl("tr");
-  ["Buy day","Symbol","Checks","Signalled","Limit","Last status","Day 2 outcome","Day 2 high"].forEach(h=>headRow.append(readyEl("th",null,h)));
+  const auto=data.automation;
+  if(auto){const v=(x)=>x.resolved?"mean "+readyAutoPct(x.meanReturnPct)+", median "+readyAutoPct(x.medianReturnPct)+", up "+x.wins+"/"+x.resolved+", limit exits "+x.limitExits+", worst price "+readyAutoPct(x.worstPricePct):"none resolved";
+   body.append(readyEl("p",null,"Automated Overnight Stage 0 (shadow only, no orders, "+auto.version+"): planned "+auto.planned+" of "+auto.signalled+" signalled · no order "+auto.noOrder+" · buy not filled "+auto.buyNotFilled+" · resolved "+auto.resolved+" · pending/incomplete "+auto.pendingOrIncomplete));
+   body.append(readyEl("p",null,"Exit at Day 2 open: "+v(auto.exitAtOpen)+" · Exit at Day 2 close: "+v(auto.exitAtClose)));}
+  ["Buy day","Symbol","Checks","Signalled","Limit","Last status","Day 2 outcome","Day 2 high","Auto plan (LOC buy)","Auto exit at open","Auto exit at close"].forEach(h=>headRow.append(readyEl("th",null,h)));
   const thead=readyEl("thead");thead.append(headRow);table.append(thead);const tbody=readyEl("tbody");
-  (data.rows||[]).forEach(r=>{const tr=readyEl("tr");[r.buySessionDate,r.symbol,r.evaluations,r.signalled?"READY "+readyAz(r.firstReadyAtUtc)+(r.windowAtFirstReady==="LATE"?" · LATE (observe only)":""):"no",r.limitAtFirstReady!=null?Number(r.limitAtFirstReady).toFixed(2):"—",r.lastStatus,r.outcome,r.day2High!=null?Number(r.day2High).toFixed(2):"—"].forEach(v=>tr.append(readyEl("td",null,v)));tbody.append(tr);});
+  (data.rows||[]).forEach(r=>{const tr=readyEl("tr");[r.buySessionDate,r.symbol,r.evaluations,r.signalled?"READY "+readyAz(r.firstReadyAtUtc)+(r.windowAtFirstReady==="LATE"?" · LATE (observe only)":""):"no",r.limitAtFirstReady!=null?Number(r.limitAtFirstReady).toFixed(2):"—",r.lastStatus,r.outcome,r.day2High!=null?Number(r.day2High).toFixed(2):"—"].forEach(v=>tr.append(readyEl("td",null,v)));
+   const a=r.automation;const planCell=readyEl("td",null,readyAutoPlan(a));if(a)planCell.title=a.detail+(a.plan&&a.plan.detail?" | "+a.plan.detail:"");tr.append(planCell);
+   [a&&a.exitAtOpen,a&&a.exitAtClose].forEach(e=>{const td=readyEl("td",null,readyAutoExit(e));if(e)td.title=e.detail;tr.append(td);});
+   tbody.append(tr);});
   table.append(tbody);body.append(table);
   if((data.errors||[]).length)body.append(readyEl("p","notice","Errors: "+data.errors.join(" | ")));
   body.append(readyEl("p","muted small",data.note));

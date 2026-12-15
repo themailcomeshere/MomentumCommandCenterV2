@@ -1,0 +1,77 @@
+# Automated Overnight — Stage 0 shadow simulation
+
+**Date:** 2026-12-14 (operator: "Begin development on the Stage 0 Shadow Log")
+**Branch:** `feature/opportunity-quality-classification`
+**Rule version:** `AUTO-OVERNIGHT-SHADOW-1`
+**Code:** `src/MomentumCommandCenterV2.API/BoringOvernight/AutomatedOvernightShadow.cs` · tests `tests/MomentumCommandCenterV2.Tests/AutomatedOvernightShadowTests.cs`
+
+Research only. Stage 0 never places, stages or prepares an order. Order submission stays NOT IMPLEMENTED (`CLAUDE.md`).
+
+## Purpose
+
+Automated Overnight is planned in stages. Stage 0 records, for every READY session already in the READY shadow log, the orders an automated system **would** have placed, and resolves what they **would** have done from persisted delayed-SIP Day 2 bars. It answers three questions before any money or broker code is involved:
+
+1. How often would a Limit-on-Close (LOC) buy fill without overpaying?
+2. How often does the sell limit actually trade through (not just touch)?
+3. Which fallback exit is better when the limit does not fill: the Day 2 **open** or the Day 2 **close**? (Open operator question 2026-12-14; both are recorded so the data decides.)
+
+## Stages (for context)
+
+| Stage | What runs | Status |
+|---|---|---|
+| 0. Shadow simulation | Plan + simulated outcome on every READY session; no orders | Built 2026-12-14 |
+| 1. Paper trading | Automated orders to a paper account | Not started; needs an operator decision to change the "order submission NOT IMPLEMENTED" and "Schwab parked" rules in `CLAUDE.md` |
+| 2. Human-in-the-loop live | System proposes, operator approves; tiny size | Not started |
+| 3. Capped auto live | Hard limits and kill switch | Not started |
+
+## Rules (`AUTO-OVERNIGHT-SHADOW-1`)
+
+All parameters are provisional starting values, not fitted or validated. Defaults: `BuyEdgeShare` 0.25, `BuyCapPct` 0.15%, `Tick` 0.01, `AuctionCutoffMinutesBeforeClose` 10.
+
+### 1. Plan (uses only what was known at the session's first READY)
+
+- **No order** when: the first READY is in the observe-only LATE window (`NO_ORDER_LATE_WINDOW`); it is at or after the closing-auction cutoff, regular close − 10 min = 15:50 ET (12:50 ET on an early close) (`NO_ORDER_AFTER_AUCTION_CUTOFF`); or it has no positive price or target % (`NO_ORDER_DATA`).
+- **Buy:** Limit-on-Close.
+  - `allowance % = max(1 tick as % of price, min(0.25 × target %, 0.15%))`
+  - `buy limit = round down to tick( price at first READY × (1 + allowance %) )`
+  - The target % is the READY sell-limit target (tested P-quantile or the +0.5% UNTESTED heuristic) logged with the first READY.
+
+### 2. Buy fill
+
+- The closing-auction price is approximated by the buy-day **15:59 ET (12:59 ET early close) SIP 1m bar close**, the same reference close the sell-window history already stores. It is not the official auction print.
+- Close proxy ≤ buy limit → filled at the close proxy. Otherwise `BUY_NOT_FILLED` (zero position).
+
+### 3. Sell
+
+- `sell limit = round up to tick( fill × (1 + target %) )`, worked from 07:00 ET on Day 2.
+- A minute counts as filled only when its **high ≥ sell limit + 1 tick** (trade-through). A bare touch is not a fill; touches without a trade-through are flagged.
+
+### 4. Fallback exits (both simulated)
+
+| Variant | Limit works | Exit if not filled |
+|---|---|---|
+| OPEN | 07:00–09:29 ET | Open of the 09:30 ET bar |
+| CLOSE | 07:00 ET until the auction cutoff (15:50 / 12:50 ET) | Close of the final regular-session bar (15:59 / 12:59 ET) |
+
+- A missing fallback bar gives `DATA?` for that variant. No nearest-bar substitution.
+- **Worst price** = lowest price held before the exit, relative to the fill. The low of the trade-through minute is excluded (order inside the minute is unknown). For the CLOSE fallback the final bar's low is included.
+- Returns are **gross**: no fees, spread or slippage (Data not found in sources).
+
+## Data sources
+
+- Plan inputs: the existing READY shadow log (`ready-shadow-log.jsonl`): first READY time, price, target %, window.
+- Outcome inputs: persisted delayed-SIP 1m bars for the Day 2 07:00–20:00 ET window, already captured by the existing Day 2 outcome check (operator decisions 2026-11-14 and 2026-12-04). Stage 0 reads the bar store only and adds no new provider request.
+- Only rows whose existing Day 2 outcome is `TOUCHED` or `NOT_TOUCHED` (complete SIP window) are resolved; others stay `PENDING` or `INCOMPLETE`.
+
+## Where it shows
+
+- API: `GET /api/boring-overnight/ready/shadow-log`. Each row has `automation` (plan, status, simulated fill, sell limit, `exitAtOpen`, `exitAtClose`), and the report has `automation` (counts and per-variant mean, median, wins, limit exits, worst return and worst price).
+- Dashboard: **WORKSPACE** = **BORING OVERNIGHT**, step **4 READY check**, **Shadow log and Day 2 outcomes**. The two Stage 0 summary lines sit above the table, and three columns are added: **Auto plan (LOC buy)**, **Auto exit at open**, **Auto exit at close**. Hover a cell for its detail.
+- Older log entries are included: the plan is recomputed deterministically from what each entry logged, so the whole shadow history is simulated, not only new sessions.
+
+## Known limits
+
+- 15:59 close and 09:30 open bars are proxies for the official auction prints.
+- A 1m trade-through does not prove queue position or size; the result is not a fill.
+- Whether the broker accepts LOC orders by API, and the exact auction cutoff for each listing exchange: Data not found in sources.
+- 20 resolved READY sessions existed at the time of writing; any conclusion from a sample that small is weak. No promotion criteria are set yet (see the Master To-Do).

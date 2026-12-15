@@ -163,12 +163,57 @@ public sealed class BoringOvernightReadyService(
         }
         finally { OutcomeGate.Release(); }
 
-        var rows = ReadyShadowSummary.Build(entries, windows, nowUtc);
+        var rows = await AttachAutomationShadowAsync(ReadyShadowSummary.Build(entries, windows, nowUtc), windows, errors, ct);
         var resolved = rows.Where(r => r.Outcome is "TOUCHED" or "NOT_TOUCHED").ToArray();
         return new ReadyShadowReport(RequestedMode, ReadyShadowSummary.CountLoggedSessions(entries),
             BoringOvernightReadyEvaluator.MinimumShadowSessions, rows.Count(r => r.Signalled), resolved.Length,
             resolved.Count(r => r.Outcome == "TOUCHED"), rows, errors,
-            "Outcome compares the Day 2 07:00-20:00 ET SIP high with the limit at the first READY of that session. A touch is not a fill. PENDING = window not ended (+16 min) or not yet captured.");
+            "Outcome compares the Day 2 07:00-20:00 ET SIP high with the limit at the first READY of that session. A touch is not a fill. PENDING = window not ended (+16 min) or not yet captured.")
+        {
+            Automation = AutomatedOvernightShadow.Summarize(
+                rows.Select(r => r.Automation).OfType<AutomatedOvernightShadowResult>().ToArray(),
+                AutomatedOvernightShadowParameters.Default)
+        };
+    }
+
+    /// <summary>
+    /// METHOD: AttachAutomationShadowAsync
+    /// PURPOSE: Stage 0 Automated Overnight (2026-12-14): reads the persisted delayed-SIP Day 2 1m bars for each row whose
+    /// window is resolved and attaches the shadow order plan and simulated outcome. Reads the bar store only; it fetches
+    /// nothing from a provider and submits nothing.
+    /// WHEN CALLED: By GetShadowSummaryAsync after the rows are built.
+    /// </summary>
+    private async Task<IReadOnlyList<ReadyShadowRow>> AttachAutomationShadowAsync(
+        IReadOnlyList<ReadyShadowRow> rows,
+        IReadOnlyDictionary<(string, DateOnly), BoringOvernightSellWindowAudit> windows,
+        List<string> errors,
+        CancellationToken ct)
+    {
+        var parameters = AutomatedOvernightShadowParameters.Default;
+        var result = new List<ReadyShadowRow>(rows.Count);
+        foreach (var row in rows)
+        {
+            windows.TryGetValue((row.Symbol, row.SellSessionDate), out var window);
+            IReadOnlyList<MarketBar>? day2Bars = null;
+            if (window is not null && row.Outcome is "TOUCHED" or "NOT_TOUCHED")
+            {
+                try
+                {
+                    var observations = await barStore.GetLatestAsync(row.Symbol, "Alpaca", window.WindowStartUtc,
+                        window.WindowEndUtcExclusive, 10000, ct, "1m", "sip");
+                    day2Bars = observations.Select(o => o.Bar)
+                        .Where(b => string.Equals(b.Provider, "Alpaca", StringComparison.OrdinalIgnoreCase) &&
+                                    string.Equals(b.Feed, "sip", StringComparison.OrdinalIgnoreCase))
+                        .ToArray();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+                {
+                    errors.Add($"{row.Symbol} automation shadow: {ex.Message}");
+                }
+            }
+            result.Add(row with { Automation = AutomatedOvernightShadow.Resolve(row, window, day2Bars, parameters) });
+        }
+        return result;
     }
 
     private async Task EnsureSellWindowHistoryAsync(string symbol, DateTimeOffset nowUtc, CancellationToken ct)
@@ -217,4 +262,8 @@ public sealed record ReadyShadowReport(
     int TouchedSignals,
     IReadOnlyList<ReadyShadowRow> Rows,
     IReadOnlyList<string> Errors,
-    string Note);
+    string Note)
+{
+    /// <summary>Stage 0 Automated Overnight shadow summary (plans, fills, both fallback exits); research only.</summary>
+    public AutomatedOvernightShadowSummary? Automation { get; init; }
+}

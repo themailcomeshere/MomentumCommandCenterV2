@@ -152,7 +152,8 @@ public sealed record ReadyShadowEntry(
 /// <summary>
 /// TYPE: ReadyShadowRow
 /// PURPOSE: Summary of one symbol and buy session, with the Day 2 outcome when signalled. WindowAtFirstReady says
-/// whether the first READY came in the final hour or the observe-only late window (null for older entries).
+/// whether the first READY came in the final hour or the observe-only late window (null for older entries). Automation
+/// carries the Stage 0 shadow order plan and its simulated outcome (2026-12-14).
 /// WHEN CALLED: Returned by ReadyShadowSummary.Build.
 /// </summary>
 public sealed record ReadyShadowRow(
@@ -168,4 +169,8 @@ public sealed record ReadyShadowRow(
     string LastStatus,
     string Outcome,
     decimal? Day2High,
-    string? WindowAtFirstReady = null);
+    string? WindowAtFirstReady = null)
+{
+    /// <summary>Stage 0 Automated Overnight plan and simulated outcome (null until the shadow summary attaches it).</summary>
+    public AutomatedOvernightShadowResult? Automation { get; init; }
+}

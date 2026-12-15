@@ -1,9 +1,9 @@
 # Momentum Command Center — Master To-Do
 
-**Updated:** 2026-11-27: studies use MCC's session VWAP (5M V4.1.9, Diagnostic, 1M V14.4.15) (§5); 2026-11-27: 1M Main Study V14.4.14 (N/A guards; no bubbles on 2026-11-27) (§5). 2026-11-25: MCC entry = 1M study READY (decision 4, §5); MCC entry extension block 2.00 ATR (§5); MCC EXECUTION READY is a 2-bar event with the 1M study triggers (§5); 1M Main Study V14.4.13 (5M study latch gates READY, operator decision); studies compiled in TOS (operator report); 1M entry parity gap recorded and replayed on NVDA/TSLA/PLTR (§5). Previous: 2026-11-22 (09:30 AZ): chart studies aligned with MCC — EOD 15:55 ET (option A), 1M opening hold, overnight final-hour status (§5, `0c96252`). Previous update 2026-11-21 (22:26 AZ): opening entry hold default 60 → 15 min (§2b).
+**Updated:** 2026-12-14: Automated Overnight Stage 0 shadow simulation built (§2, Automated Overnight). 2026-11-27: studies use MCC's session VWAP (5M V4.1.9, Diagnostic, 1M V14.4.15) (§5); 2026-11-27: 1M Main Study V14.4.14 (N/A guards; no bubbles on 2026-11-27) (§5). 2026-11-25: MCC entry = 1M study READY (decision 4, §5); MCC entry extension block 2.00 ATR (§5); MCC EXECUTION READY is a 2-bar event with the 1M study triggers (§5); 1M Main Study V14.4.13 (5M study latch gates READY, operator decision); studies compiled in TOS (operator report); 1M entry parity gap recorded and replayed on NVDA/TSLA/PLTR (§5). Previous: 2026-11-22 (09:30 AZ): chart studies aligned with MCC — EOD 15:55 ET (option A), 1M opening hold, overnight final-hour status (§5, `0c96252`). Previous update 2026-11-21 (22:26 AZ): opening entry hold default 60 → 15 min (§2b).
 **Working branch:** `feature/opportunity-quality-classification` (do not modify `master`)
 **Main Dashboard:** `frontend/index.html` at `http://localhost:53360/` (PrototypeIndex is retired)
-**Current handoff:** [NewChatHandoff-20261122.md](NewChatHandoff-20261122.md) (previous: [20261121](NewChatHandoff-20261121.md))
+**Current handoff:** [NewChatHandoff-20261214.md](NewChatHandoff-20261214.md) (previous: [20261202](NewChatHandoff-20261202.md))
 **How to use MCC daily:** [MCC-Operator-Guide.md](MCC-Operator-Guide.md)
 **Full dated history (Nov 6 – Nov 13 morning):** [Master-To-Do-History-20261113.md](archive/Master-To-Do-History-20261113.md) · older: [Master-To-Do-History-20261106.md](archive/Master-To-Do-History-20261106.md)
 **Detail:** [Active Engineering Backlog](Active-Engineering-Backlog-20261106.md) · [P2/P3 Execution Plan](Engineering/P2-P3-Execution-Plan-20261110.md) · [Interactive Windows Operation](Engineering/Interactive-Windows-Operation.md) · [Boring Overnight Control Contract](Engineering/Boring-Overnight-Control-Contract-20261113.md) · [Provider Runtime Inventory](Engineering/Market-Data-Provider-Runtime-Inventory-20261113.md) · [Technical Workflow](Technical-Workflow.md) · [Runtime Acceptance Runbook](Runtime-Acceptance-Runbook.md) · [Catalyst Human Review](Catalyst-Human-Review-Workflow.md)
@@ -51,6 +51,7 @@ Schwab and broker reconciliation stay parked at the bottom.
 **Tonight**
 1. Thinkorswim, **Scan** tab: load Scan D, change the % change minimum from 2.99 to **5.00**, save as **MCC Scan**, set its email alert again.
 2. Recommended: redo today's Overnight export (the 14:03 one had "loading" cells in every row). Run the Overnight scan, wait until no column reads loading, export. Dashboard: Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **1** **Import TOS CSV**, then **History** in the header.
+3. Stop MCC, run `.\scripts\Get-Latest-And-Test.ps1`, record the SHA and test totals, start MCC (loads Automated Overnight Stage 0). Then Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **4 READY check**, open **Shadow log and Day 2 outcomes**: confirm the two **Automated Overnight Stage 0** lines above the table and the **Auto plan (LOC buy)**, **Auto exit at open** and **Auto exit at close** columns, and tell Claude whether they read clearly.
 
 **Each trading day**
 1. Computer awake before 07:30 (02:00 for the whole gap watch). MCC is already running; do not restart it 07:30-14:00.
@@ -64,8 +65,9 @@ Schwab and broker reconciliation stay parked at the bottom.
 
 **No deadline (nothing changes if you do nothing)**
 1. Boring READY stays in shadow mode unless you switch it (20 signals resolved, 9 touched the limit; a touch is not a fill).
-2. MCC does not use Alpaca's overnight `boats` bars unless you approve them.
-3. Schwab order ticket: which sessions a GTC_EXT limit sell works in. TOS 5m extended-hours chart: whether bars show 21:00-04:00 ET.
+2. Automated Overnight Stage 0 records, for every READY session, the orders automation would have placed and both fallback exits (Day 2 open, Day 2 close). No order is ever placed. The open-vs-close fallback choice waits for this data.
+3. MCC does not use Alpaca's overnight `boats` bars unless you approve them.
+4. Schwab order ticket: which sessions a GTC_EXT limit sell works in. TOS 5m extended-hours chart: whether bars show 21:00-04:00 ET.
 
 ---
 
@@ -164,6 +166,16 @@ Decision record: [Boring-Overnight-READY-Semantics-20261114.md](Engineering/Bori
 - [ ] **[Operator]** V3 decisions: (b) confirm the 5D component above +3.00 pp falls from 3 to 0 points at +5.00 pp (Claude's interpretation); (c) freeze or change the provisional point maps after labelled historical cases.
 - [ ] **[Operator]** Validate Boring Winner on chronological source-qualified samples and confirm the TOS Daily aggregation and extended-hours semantics. It remains RESEARCH ONLY. **[Repo]** walk-forward test done 2026-12-09 on the History export `20261210-031233` (22,715 nights, 50 scanner symbols): PASS next-night win 51.3% / mean +0.053% against +0.065% for the rest, difference -0.012 points (t -0.35), no edge in either half; see [Boring-Winner-Walk-Forward-20261209.md](Research/Boring-Winner-Walk-Forward-20261209.md). Forward test on scanner picks done 2026-12-14 ([result](Research/Scanner-Forward-Test-20261214.md)); still open: your TOS aggregation check.
 - [x] **[Operator]** 3x volume decision 2026-12-08 (operator "Approve it"): in the BORING OVERNIGHT READY modes the 3x volume reading is a note, not a gate (`BoringOvernightEvaluator.cs`); the Full qualification screen keeps the warning. Evidence: snapshot log 2026-11-12 to 2026-12-08 (IEX 5M ratio): 40 of 694 reads at or above 3x (5.8%); 9 of 51 symbol-days had a 3x read and 7 were back under 3x the same day. Not known: whether blocked symbols would have won (no Day 2 result without a sell limit). Replay of the 5 logged 3x reads through the new code (final-hour mode): LPG 2026-12-03 and 2026-12-07 now pass qualification (only catalyst sign-off pending); BTI stays BLOCKED on the 20-day overnight return; CHYM and LDOS (2026-12-08) were blocked only by catalyst RISK, which READY hands to the separate catalyst gate. [Operator] Restart MCC to load it, then BORING OVERNIGHT step 4: a card with volume at 3x or more should read READY and show the 3x line under **ℹ notes**. The shadow session count is unchanged.
+
+### Automated Overnight (Stage 0 shadow, started 2026-12-14)
+
+Plan and rules: [Automated-Overnight-Stage0-Shadow.md](Engineering/Automated-Overnight-Stage0-Shadow.md). Stage 0 is simulation only; order submission stays NOT IMPLEMENTED.
+
+- [x] **[Repo]** Stage 0 shadow simulation (operator "Begin development on the Stage 0 Shadow Log", 2026-12-14): `AutomatedOvernightShadow` (rule version `AUTO-OVERNIGHT-SHADOW-1`) plans a Limit-on-Close buy at each session's first READY (allowance max(1 tick, min(0.25 × target %, 0.15%)), no order for LATE READY or a READY at/after the 15:50 ET auction cutoff) and resolves it from the persisted delayed-SIP Day 2 bars: fill at the 15:59 ET close proxy if at/below the limit, sell limit = fill × (1 + target %) counted only on a one-tick trade-through, fallback exits at the Day 2 09:30 open and at the Day 2 final-bar close (both recorded). Added to `GET /api/boring-overnight/ready/shadow-log` (`automation` on each row and on the report) and to the BORING OVERNIGHT step 4 shadow table. 11 new test cases in `AutomatedOvernightShadowTests.cs`. No new provider request. Local build/tests not run by Claude (nuget.org unreachable from Claude's session); see the CI item below.
+- [ ] **[Repo]** Exact-head CI for the Stage 0 commit: record run ID and test totals here.
+- [ ] **[Operator]** After the restart, BORING OVERNIGHT step 4 **Shadow log and Day 2 outcomes**: confirm the Stage 0 lines and the three Auto columns render, and that existing resolved sessions show a plan and two exits (or a stated reason).
+- [ ] **[Repo]** After about 20 resolved Stage 0 plans: report buy fill rate, limit trade-through rate, and OPEN vs CLOSE fallback results (mean, median, worst), and propose Stage 1 promotion criteria for operator approval. Do not tune the provisional parameters on the same sample used to report them.
+- [ ] **[Operator]** Decision before any Stage 1 (paper trading) work: `CLAUDE.md` says order submission is NOT IMPLEMENTED and must stay that way, and Schwab integration is parked. Stage 1 needs an explicit operator change to those rules (and a choice of paper-trading venue). Nothing in Stage 0 depends on it.
 
 ## 2a. Repository location (moved 2026-11-16)
 
