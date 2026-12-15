@@ -1,0 +1,395 @@
+{
+ "first": "2026-06-18",
+ "last": "2026-09-15",
+ "candidates": 2253,
+ "skips": {},
+ "pair_vs_daily_open_mismatches": 0,
+ "symbols": 37,
+ "sessions": 61,
+ "groups": {
+  "ALL": {
+   "candidates": 2253,
+   "median_eligible": 1164,
+   "OPEN_all": {
+    "n": 2253,
+    "days": 61,
+    "mean_pct": 0.0976,
+    "ci95_by_day": [
+     -0.072,
+     0.2671
+    ],
+    "median_pct": 0.0,
+    "up_pct": 48.3,
+    "p5_pct": -2.4799,
+    "worst_pct": -19.8636
+   },
+   "LIM_0.5_all": {
+    "n": 2253,
+    "days": 61,
+    "mean_pct": 0.0622,
+    "ci95_by_day": [
+     -0.1297,
+     0.2511
+    ],
+    "median_pct": 0.5103,
+    "up_pct": 71.9,
+    "p5_pct": -4.5563,
+    "worst_pct": -33.9044
+   },
+   "CLOSE2_all": {
+    "n": 2253,
+    "days": 61,
+    "mean_pct": -0.0119,
+    "ci95_by_day": [
+     -0.3666,
+     0.4198
+    ],
+    "median_pct": -0.0978,
+    "up_pct": 46.5,
+    "p5_pct": -5.1485,
+    "worst_pct": -49.6589
+   },
+   "OPEN_med_eligible": {
+    "n": 1164,
+    "days": 61,
+    "mean_pct": -0.0536,
+    "ci95_by_day": [
+     -0.2066,
+     0.0977
+    ],
+    "median_pct": 0.0,
+    "up_pct": 47.5,
+    "p5_pct": -2.4788,
+    "worst_pct": -19.8636
+   },
+   "LIM_0.5_med_eligible": {
+    "n": 1164,
+    "days": 61,
+    "mean_pct": -0.0713,
+    "ci95_by_day": [
+     -0.2567,
+     0.1047
+    ],
+    "median_pct": 0.5063,
+    "up_pct": 69.8,
+    "p5_pct": -4.6105,
+    "worst_pct": -29.1667
+   },
+   "LIM_MED_med_eligible": {
+    "n": 1164,
+    "days": 61,
+    "mean_pct": -0.0625,
+    "ci95_by_day": [
+     -0.2512,
+     0.1093
+    ],
+    "median_pct": 0.287,
+    "up_pct": 75.7,
+    "p5_pct": -4.4466,
+    "worst_pct": -29.1667
+   },
+   "LIM_0.5_fill_rate_pct": 70.9,
+   "LIM_MED_fill_rate_pct": 75.2,
+   "SPY_overnight_mean_pct": 0.0434,
+   "OPEN_minus_SPY": {
+    "n": 2253,
+    "days": 61,
+    "mean_pct": 0.0542,
+    "ci95_by_day": [
+     -0.0583,
+     0.1687
+    ],
+    "median_pct": -0.047,
+    "up_pct": 47.8,
+    "p5_pct": -2.4174,
+    "worst_pct": -19.5351
+   }
+  },
+  "BW_PASS": {
+   "candidates": 176,
+   "median_eligible": 176,
+   "OPEN_all": {
+    "n": 176,
+    "days": 49,
+    "mean_pct": -0.0711,
+    "ci95_by_day": [
+     -0.388,
+     0.2896
+    ],
+    "median_pct": -0.1439,
+    "up_pct": 37.5,
+    "p5_pct": -2.2199,
+    "worst_pct": -4.3111
+   },
+   "LIM_0.5_all": {
+    "n": 176,
+    "days": 49,
+    "mean_pct": -0.0424,
+    "ci95_by_day": [
+     -0.4066,
+     0.3211
+    ],
+    "median_pct": 0.5072,
+    "up_pct": 68.2,
+    "p5_pct": -3.5931,
+    "worst_pct": -9.758
+   },
+   "CLOSE2_all": {
+    "n": 176,
+    "days": 49,
+    "mean_pct": -0.1899,
+    "ci95_by_day": [
+     -0.6987,
+     0.3409
+    ],
+    "median_pct": -0.2805,
+    "up_pct": 41.5,
+    "p5_pct": -4.0576,
+    "worst_pct": -9.758
+   },
+   "OPEN_med_eligible": {
+    "n": 176,
+    "days": 49,
+    "mean_pct": -0.0711,
+    "ci95_by_day": [
+     -0.388,
+     0.2896
+    ],
+    "median_pct": -0.1439,
+    "up_pct": 37.5,
+    "p5_pct": -2.2199,
+    "worst_pct": -4.3111
+   },
+   "LIM_0.5_med_eligible": {
+    "n": 176,
+    "days": 49,
+    "mean_pct": -0.0424,
+    "ci95_by_day": [
+     -0.4066,
+     0.3211
+    ],
+    "median_pct": 0.5072,
+    "up_pct": 68.2,
+    "p5_pct": -3.5931,
+    "worst_pct": -9.758
+   },
+   "LIM_MED_med_eligible": {
+    "n": 176,
+    "days": 49,
+    "mean_pct": -0.0423,
+    "ci95_by_day": [
+     -0.3976,
+     0.322
+    ],
+    "median_pct": 0.333,
+    "up_pct": 72.2,
+    "p5_pct": -3.5931,
+    "worst_pct": -9.758
+   },
+   "LIM_0.5_fill_rate_pct": 68.2,
+   "LIM_MED_fill_rate_pct": 72.2,
+   "SPY_overnight_mean_pct": 0.103,
+   "OPEN_minus_SPY": {
+    "n": 176,
+    "days": 49,
+    "mean_pct": -0.1741,
+    "ci95_by_day": [
+     -0.4579,
+     0.1678
+    ],
+    "median_pct": -0.2691,
+    "up_pct": 37.5,
+    "p5_pct": -2.2601,
+    "worst_pct": -3.6428
+   }
+  },
+  "BW_NOT_PASS": {
+   "candidates": 2057,
+   "median_eligible": 988,
+   "OPEN_all": {
+    "n": 2057,
+    "days": 61,
+    "mean_pct": 0.1166,
+    "ci95_by_day": [
+     -0.0569,
+     0.2944
+    ],
+    "median_pct": 0.0,
+    "up_pct": 49.3,
+    "p5_pct": -2.4859,
+    "worst_pct": -19.8636
+   },
+   "LIM_0.5_all": {
+    "n": 2057,
+    "days": 61,
+    "mean_pct": 0.0648,
+    "ci95_by_day": [
+     -0.141,
+     0.2662
+    ],
+    "median_pct": 0.5105,
+    "up_pct": 72.0,
+    "p5_pct": -4.6498,
+    "worst_pct": -33.9044
+   },
+   "CLOSE2_all": {
+    "n": 2057,
+    "days": 61,
+    "mean_pct": -0.0004,
+    "ci95_by_day": [
+     -0.378,
+     0.4538
+    ],
+    "median_pct": -0.0764,
+    "up_pct": 46.8,
+    "p5_pct": -5.3008,
+    "worst_pct": -49.6589
+   },
+   "OPEN_med_eligible": {
+    "n": 988,
+    "days": 61,
+    "mean_pct": -0.0505,
+    "ci95_by_day": [
+     -0.2038,
+     0.1028
+    ],
+    "median_pct": 0.0,
+    "up_pct": 49.3,
+    "p5_pct": -2.6262,
+    "worst_pct": -19.8636
+   },
+   "LIM_0.5_med_eligible": {
+    "n": 988,
+    "days": 61,
+    "mean_pct": -0.0764,
+    "ci95_by_day": [
+     -0.265,
+     0.1058
+    ],
+    "median_pct": 0.5062,
+    "up_pct": 70.0,
+    "p5_pct": -4.7096,
+    "worst_pct": -29.1667
+   },
+   "LIM_MED_med_eligible": {
+    "n": 988,
+    "days": 61,
+    "mean_pct": -0.0661,
+    "ci95_by_day": [
+     -0.2617,
+     0.1133
+    ],
+    "median_pct": 0.275,
+    "up_pct": 76.3,
+    "p5_pct": -4.5563,
+    "worst_pct": -29.1667
+   },
+   "LIM_0.5_fill_rate_pct": 70.9,
+   "LIM_MED_fill_rate_pct": 75.7,
+   "SPY_overnight_mean_pct": 0.0392,
+   "OPEN_minus_SPY": {
+    "n": 2057,
+    "days": 61,
+    "mean_pct": 0.0774,
+    "ci95_by_day": [
+     -0.0418,
+     0.2033
+    ],
+    "median_pct": -0.0274,
+    "up_pct": 48.8,
+    "p5_pct": -2.4363,
+    "worst_pct": -19.5351
+   }
+  },
+  "BW_UNKNOWN": {
+   "candidates": 20,
+   "median_eligible": 0,
+   "OPEN_all": {
+    "n": 20,
+    "days": 20,
+    "mean_pct": -0.3711,
+    "ci95_by_day": [
+     -1.3492,
+     0.6113
+    ],
+    "median_pct": -0.1165,
+    "up_pct": 35.0,
+    "p5_pct": -6.698,
+    "worst_pct": -6.698
+   },
+   "LIM_0.5_all": {
+    "n": 20,
+    "days": 20,
+    "mean_pct": 0.7133,
+    "ci95_by_day": [
+     0.1774,
+     1.2003
+    ],
+    "median_pct": 0.5119,
+    "up_pct": 95.0,
+    "p5_pct": -3.0982,
+    "worst_pct": -3.0982
+   },
+   "CLOSE2_all": {
+    "n": 20,
+    "days": 20,
+    "mean_pct": 0.3725,
+    "ci95_by_day": [
+     -1.1051,
+     1.9094
+    ],
+    "median_pct": 0.5378,
+    "up_pct": 60.0,
+    "p5_pct": -5.2164,
+    "worst_pct": -5.2164
+   },
+   "OPEN_med_eligible": {
+    "n": 0
+   },
+   "LIM_0.5_med_eligible": {
+    "n": 0
+   },
+   "LIM_MED_med_eligible": {
+    "n": 0
+   },
+   "LIM_0.5_fill_rate_pct": 95.0,
+   "LIM_MED_fill_rate_pct": null,
+   "SPY_overnight_mean_pct": -0.0481,
+   "OPEN_minus_SPY": {
+    "n": 20,
+    "days": 20,
+    "mean_pct": -0.323,
+    "ci95_by_day": [
+     -1.2006,
+     0.5347
+    ],
+    "median_pct": -0.2871,
+    "up_pct": 40.0,
+    "p5_pct": -5.9687,
+    "worst_pct": -5.9687
+   }
+  }
+ },
+ "by_month_ALL": {
+  "2026-06": {
+   "n": 292,
+   "open_mean": -0.1093,
+   "lim05_mean": -0.0985
+  },
+  "2026-07": {
+   "n": 814,
+   "open_mean": 0.182,
+   "lim05_mean": 0.1488
+  },
+  "2026-08": {
+   "n": 777,
+   "open_mean": 0.081,
+   "lim05_mean": 0.0878
+  },
+  "2026-09": {
+   "n": 370,
+   "open_mean": 0.1103,
+   "lim05_mean": -0.0554
+  }
+ }
+}
