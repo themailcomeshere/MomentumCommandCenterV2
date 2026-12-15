@@ -10,7 +10,7 @@
 
 ## Evidence status
 
-- Claude's session could not reach nuget.org, so no local build or test run. Exact-head CI is the only build evidence; record it in the Master To-Do.
+- Claude's session could not reach nuget.org, so no local build or test run. Exact-head CI for `4658958`: run `49449029314` SUCCESS, 731/731 tests.
 - `frontend/app.js` parse-checked with Node and the new cell helpers render on sample payloads. Not checked in the browser against the live API.
 - Research context that bears on automation: trailing 20-night stats did not predict the next night (`Research/Overnight-Prior-Gap-And-History-Predictiveness-20261202.md`); Boring Winner PASS had no next-night edge (`Research/Boring-Winner-Walk-Forward-20261209.md`). Stage 0 measures the executable version of the strategy before anything goes further.
 
@@ -20,7 +20,7 @@
 
 ## Next steps
 
-1. **[Repo]** Record exact-head CI for the Stage 0 commit.
+1. Done: exact-head CI for `4658958`, run `49449029314` SUCCESS, 731/731.
 2. **[Operator]** Pull, test, restart; check the Stage 0 lines and Auto columns (Master To-Do, Next operator actions).
 3. **[Repo]** After about 20 resolved Stage 0 plans: report buy fill rate, trade-through rate, OPEN vs CLOSE fallback; propose Stage 1 criteria.
 
