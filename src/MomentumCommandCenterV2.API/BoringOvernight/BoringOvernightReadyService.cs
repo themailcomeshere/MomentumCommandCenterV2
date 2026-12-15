@@ -39,6 +39,14 @@ public sealed class BoringOvernightReadyService(
     public string RequestedMode =>
         string.Equals(configuration["BoringOvernight:ReadySignalMode"], "live", StringComparison.OrdinalIgnoreCase) ? "live" : "shadow";
 
+    /// <summary>
+    /// Setting BoringOvernight:ControlGroupCapture (default false). When true, the shadow summary may also fetch delayed-SIP
+    /// sell-window history for evaluated symbols that never signalled READY. Off by default: control rows then use only the
+    /// bars already stored (MCC already captures every symbol it evaluates). Turning it on is a data-use decision for the operator.
+    /// </summary>
+    private bool ControlGroupCapture =>
+        bool.TryParse(configuration["BoringOvernight:ControlGroupCapture"], out var on) && on;
+
     private int TargetQuantilePct =>
         int.TryParse(configuration["BoringOvernight:ReadyTargetQuantilePct"], out var q) && q is >= 1 and <= 99 ? q : 50;
 
@@ -163,7 +171,32 @@ public sealed class BoringOvernightReadyService(
         }
         finally { OutcomeGate.Release(); }
 
-        var rows = await AttachAutomationShadowAsync(ReadyShadowSummary.Build(entries, windows, nowUtc), windows, errors, ct);
+        // Control group: windows for every other evaluated symbol, read from the bar store (no provider request unless
+        // BoringOvernight:ControlGroupCapture is true).
+        var controlNoHistory = 0;
+        foreach (var symbol in entries.Select(e => e.Symbol.ToUpperInvariant()).Distinct().Except(signalledSymbols).ToArray())
+        {
+            try
+            {
+                if (ControlGroupCapture)
+                {
+                    await OutcomeGate.WaitAsync(ct);
+                    try { await EnsureSellWindowHistoryAsync(symbol, nowUtc, ct); }
+                    finally { OutcomeGate.Release(); }
+                }
+                var history = await new BoringOvernightSellWindowHistoryService(barStore)
+                    .GetHistoryAsync(symbol, "Alpaca", "sip", nowUtc - AlpacaDailyMarketDataClient.SipDelay, ct);
+                foreach (var window in history.Windows) windows[(symbol, window.SellSessionDate)] = window;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or ArgumentException or TaskCanceledException)
+            {
+                controlNoHistory++;
+            }
+        }
+        if (controlNoHistory > 0)
+            errors.Add($"Control group: {controlNoHistory} evaluated symbol(s) have no readable SIP sell-window history in the bar store.");
+
+        var rows = await AttachAutomationShadowAsync(ReadyShadowSummary.Build(entries, windows, nowUtc), windows, errors, nowUtc, ct);
         var resolved = rows.Where(r => r.Outcome is "TOUCHED" or "NOT_TOUCHED").ToArray();
         return new ReadyShadowReport(RequestedMode, ReadyShadowSummary.CountLoggedSessions(entries),
             BoringOvernightReadyEvaluator.MinimumShadowSessions, rows.Count(r => r.Signalled), resolved.Length,
@@ -172,7 +205,8 @@ public sealed class BoringOvernightReadyService(
         {
             Automation = AutomatedOvernightShadow.Summarize(
                 rows.Select(r => r.Automation).OfType<AutomatedOvernightShadowResult>().ToArray(),
-                AutomatedOvernightShadowParameters.Default)
+                AutomatedOvernightShadowParameters.Default),
+            ControlGroups = ControlGroupShadow.Summarize(rows, AutomatedOvernightShadowParameters.Default)
         };
     }
 
@@ -190,20 +224,31 @@ public sealed class BoringOvernightReadyService(
         CancellationToken ct)
     {
         if (!row.Signalled || row.FirstReadyAtUtc is null || row.MedianOvernightPct20 is not null) return row;
-        if (!cache.TryGetValue(row.Symbol, out var snapshots))
-        {
-            snapshots = await snapshotStore.GetLatestAsync(row.Symbol, 500, ct);
-            cache[row.Symbol] = snapshots;
-        }
-        var match = snapshots.FirstOrDefault(s => s.AsOfUtc <= row.FirstReadyAtUtc.Value &&
-                                                  s.EvaluationRequest.MedianOvernightPct20 is not null);
-        return match is null
+        var median = await MedianAtOrBeforeAsync(row.Symbol, row.FirstReadyAtUtc.Value, cache, ct);
+        return median is null
             ? row
-            : row with
-            {
-                MedianOvernightPct20 = decimal.Round((decimal)match.EvaluationRequest.MedianOvernightPct20!.Value, 4),
-                MedianOvernightSource = "SNAPSHOT_BEFORE_FIRST_READY"
-            };
+            : row with { MedianOvernightPct20 = median, MedianOvernightSource = "SNAPSHOT_BEFORE_FIRST_READY" };
+    }
+
+    /// <summary>
+    /// METHOD: MedianAtOrBeforeAsync
+    /// PURPOSE: The 20-night median overnight return (percentage points) from the latest stored candidate snapshot taken at
+    /// or before atUtc, or null when none has one. Never estimated.
+    /// WHEN CALLED: By WithMedianTargetAsync and by the control-group simulation.
+    /// </summary>
+    private async Task<decimal?> MedianAtOrBeforeAsync(
+        string symbol,
+        DateTimeOffset atUtc,
+        Dictionary<string, IReadOnlyList<BoringOvernightCandidateSnapshot>> cache,
+        CancellationToken ct)
+    {
+        if (!cache.TryGetValue(symbol, out var snapshots))
+        {
+            snapshots = await snapshotStore.GetLatestAsync(symbol, 500, ct);
+            cache[symbol] = snapshots;
+        }
+        var match = snapshots.FirstOrDefault(s => s.AsOfUtc <= atUtc && s.EvaluationRequest.MedianOvernightPct20 is not null);
+        return match is null ? null : decimal.Round((decimal)match.EvaluationRequest.MedianOvernightPct20!.Value, 4);
     }
 
     /// <summary>
@@ -217,6 +262,7 @@ public sealed class BoringOvernightReadyService(
         IReadOnlyList<ReadyShadowRow> rows,
         IReadOnlyDictionary<(string, DateOnly), BoringOvernightSellWindowAudit> windows,
         List<string> errors,
+        DateTimeOffset nowUtc,
         CancellationToken ct)
     {
         var parameters = AutomatedOvernightShadowParameters.Default;
@@ -227,7 +273,8 @@ public sealed class BoringOvernightReadyService(
             var row = await WithMedianTargetAsync(original, snapshotsBySymbol, ct);
             windows.TryGetValue((row.Symbol, row.SellSessionDate), out var window);
             IReadOnlyList<MarketBar>? day2Bars = null;
-            if (window is not null && row.Outcome is "TOUCHED" or "NOT_TOUCHED")
+            var controlResolved = ControlGroupShadow.WindowState(window, row.SellSessionDate, nowUtc) == "RESOLVED";
+            if (window is not null && (row.Outcome is "TOUCHED" or "NOT_TOUCHED" || controlResolved))
             {
                 try
                 {
@@ -243,7 +290,21 @@ public sealed class BoringOvernightReadyService(
                     errors.Add($"{row.Symbol} automation shadow: {ex.Message}");
                 }
             }
-            result.Add(row with { Automation = AutomatedOvernightShadow.Resolve(row, window, day2Bars, parameters) });
+            var decisionUtc = ControlGroupShadow.DecisionUtc(row.BuySessionDate);
+            MarketBar? referenceBar = null;
+            try
+            {
+                referenceBar = (await barStore.GetLatestAsync(row.Symbol, "Alpaca", decisionUtc, decisionUtc, 10, ct, "1m", "sip"))
+                    .Select(o => o.Bar).FirstOrDefault(b => b.Timestamp == decisionUtc);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or ArgumentException)
+            {
+                errors.Add($"{row.Symbol} control group: {ex.Message}");
+            }
+            var controlMedian = await MedianAtOrBeforeAsync(row.Symbol, decisionUtc, snapshotsBySymbol, ct);
+            var control = ControlGroupShadow.Resolve(row, referenceBar, controlMedian,
+                controlMedian is null ? null : "SNAPSHOT_AT_DECISION_TIME", window, day2Bars, nowUtc, parameters);
+            result.Add(row with { Automation = AutomatedOvernightShadow.Resolve(row, window, day2Bars, parameters), Control = control });
         }
         return result;
     }
@@ -298,4 +359,7 @@ public sealed record ReadyShadowReport(
 {
     /// <summary>Stage 0 Automated Overnight shadow summary (plans, fills, both fallback exits); research only.</summary>
     public AutomatedOvernightShadowSummary? Automation { get; init; }
+
+    /// <summary>Control group (same fixed 15:30 ET rule on every evaluated symbol), aggregated by READY / not READY label.</summary>
+    public IReadOnlyList<ControlGroupSummary>? ControlGroups { get; init; }
 }

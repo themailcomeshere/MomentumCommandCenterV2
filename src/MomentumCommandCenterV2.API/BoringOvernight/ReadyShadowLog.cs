@@ -181,6 +181,9 @@ public sealed record ReadyShadowRow(
     /// <summary>Stage 0 Automated Overnight plan and simulated outcome (null until the shadow summary attaches it).</summary>
     public AutomatedOvernightShadowResult? Automation { get; init; }
 
+    /// <summary>Control-group plan and simulated outcome at the fixed 15:30 ET decision time, for every evaluated row (READY or not).</summary>
+    public AutomatedOvernightShadowResult? Control { get; init; }
+
     /// <summary>20-night median overnight return (percentage points) known at the first READY; the Stage 0 sell target.</summary>
     public decimal? MedianOvernightPct20 { get; init; }
 
