@@ -51,7 +51,7 @@ Schwab and broker reconciliation stay parked at the bottom.
 **Tonight**
 1. Thinkorswim, **Scan** tab: load Scan D, change the % change minimum from 2.99 to **5.00**, save as **MCC Scan**, set its email alert again.
 2. Recommended: redo today's Overnight export (the 14:03 one had "loading" cells in every row). Run the Overnight scan, wait until no column reads loading, export. Dashboard: Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **1** **Import TOS CSV**, then **History** in the header.
-3. Stop MCC, run `.\scripts\Get-Latest-And-Test.ps1`, record the SHA and test totals, start MCC (loads Automated Overnight Stage 0). Then Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **4 READY check**, open **Shadow log and Day 2 outcomes**: confirm the two **Automated Overnight Stage 0** lines above the table and the **Auto plan (LOC buy)**, **Auto exit at open** and **Auto exit at close** columns, and tell Claude whether they read clearly.
+3. Restart MCC to load Automated Overnight Stage 0 (the pull and Release tests are done: 731/731 on `e307467`). Then Ctrl+F5, **WORKSPACE** = **BORING OVERNIGHT**, step **4 READY check**, open **Shadow log and Day 2 outcomes**: confirm the two **Automated Overnight Stage 0** lines above the table and the **Auto plan (LOC buy)**, **Auto exit at open** and **Auto exit at close** columns, and tell Claude whether they read clearly.
 
 **Each trading day**
 1. Computer awake before 07:30 (02:00 for the whole gap watch). MCC is already running; do not restart it 07:30-14:00.
