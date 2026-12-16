@@ -104,6 +104,14 @@ builder.Services.AddSingleton(sp =>
     return new ReadyOutcomeService(sp.GetRequiredService<ReadyWatchStore>(), sp.GetRequiredService<ReadyOutcomeStore>(),
         (symbol, from, to, ct) => alpaca.GetBarsAsync(symbol, TimeSpan.FromMinutes(1), from, to, ct));
 });
+// Intraday Stage 0 shadow (operator "Yes, build it" 2026-12-15): a fixed plan with costs on every first READY alert. History only; sends no order.
+builder.Services.AddSingleton<IntradayPlanStore>();
+builder.Services.AddSingleton(sp =>
+{
+    var alpaca = sp.GetRequiredService<AlpacaMarketDataAdapter>();
+    return new IntradayPlanService(sp.GetRequiredService<ReadyWatchStore>(), sp.GetRequiredService<IntradayPlanStore>(),
+        (symbol, from, to, ct) => alpaca.GetBarsAsync(symbol, TimeSpan.FromMinutes(1), from, to, ct));
+});
 // Observe-only scorecard (operator "Approve, build scorecard" 2026-12-14). Report only; no signal rule reads it.
 builder.Services.AddSingleton(sp =>
 {
@@ -1723,6 +1731,11 @@ app.MapGet("/api/market-data/ready-watch/outcomes", async (ReadyOutcomeService s
     Results.Ok(await service.GetReportAsync(DateTimeOffset.UtcNow, ct)))
 .WithName("GetReadyWatchOutcomes")
 .WithSummary("Research: what the price did after each READY watcher alert (history, not a trade result)");
+
+app.MapGet("/api/market-data/ready-watch/intraday-plan", async (IntradayPlanService service, CancellationToken ct) =>
+    Results.Ok(await service.GetReportAsync(DateTimeOffset.UtcNow, ct)))
+.WithName("GetIntradayPlanShadow")
+.WithSummary("Research: INTRADAY-PLAN-1, a fixed stop/target/time-exit plan with costs on each first READY alert (history, no order)");
 
 app.MapGet("/api/market-data/ready-watch/scorecard", async (ObserveOnlyScorecardService service, CancellationToken ct) =>
     Results.Ok(await service.GetAsync(DateTimeOffset.UtcNow, ct)))

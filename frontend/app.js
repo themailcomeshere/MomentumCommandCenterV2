@@ -4458,6 +4458,33 @@ async function loadReadyOutcomes(){
  }catch(error){status.textContent="After-alert report unavailable: "+error.message;}
  finally{if(button)button.disabled=false;}
  await loadObserveScorecard();
+ await loadIntradayPlan();
+}
+/// <summary>
+/// Fills the intraday plan shadow under the observe-only scorecard (GET /api/market-data/ready-watch/intraday-plan):
+/// the plan in words, the counts and means, and one row per proposed criterion. An unmeasured criterion says so, never
+/// Pass or Fail. History only: no order, no sound. Called after the observe-only scorecard loads.
+/// </summary>
+async function loadIntradayPlan(){
+ const status=$("intradayPlanStatus"),body=$("intradayPlanBody");if(!status||!body)return;
+ status.textContent="Simulating the plan on first READY alerts…";
+ try{
+  const response=await fetch("/api/market-data/ready-watch/intraday-plan",{cache:"no-store",headers:{Accept:"application/json"}});
+  if(!response.ok){status.textContent="This MCC version has no intraday plan shadow. Restart MCC.";body.replaceChildren();return;}
+  const data=await response.json();
+  const s=data.summary,num=v=>typeof v==="number"?(v>0?"+":"")+v.toFixed(2)+"%":"Data not found in sources.";
+  const table=document.createElement("table");table.className="premarket-gap-table";
+  const head=document.createElement("thead"),hr=document.createElement("tr");["#","Test","Pass mark","Now","Result"].forEach(t=>hr.append(readyEl("th",null,t)));head.append(hr);
+  const tbody=document.createElement("tbody");
+  data.criteria.forEach(c=>{const tr=document.createElement("tr");
+   [[String(c.number)],[c.name],[c.passMark],[c.current],[c.met===true?"Pass":c.met===false?"Not met":"Not measured",c.met===true?"gap-up":c.met===false?"gap-down":"muted"]]
+    .forEach(([text,cls])=>tr.append(readyEl("td",cls||null,text)));
+   tbody.append(tr);});
+  table.append(head,tbody);
+  const waiting=[...(data.pending||[]),...(data.errors||[])];
+  status.textContent=s.firstAlerts+" first alert(s): "+s.resolved+" simulated, "+s.noEntry+" with no entry bar, "+s.pathGap+" with a missing minute before an exit ("+s.sessions+" session(s)). Before cost "+num(s.grossMeanPct)+", after the assumed cost "+num(s.netMeanPct)+", after cost and SPY "+num(s.adjustedMeanPct)+". Exits: "+s.targets+" target, "+s.stops+" stop, "+s.timeExits+" time or close."+(waiting.length?" "+waiting.join(" "):"");
+  body.replaceChildren(readyEl("p","muted small",data.plan),table,readyEl("p","muted small",(data.notes||[]).join(" ")));
+ }catch(error){status.textContent="Intraday plan shadow unavailable: "+error.message;}
 }
 /// <summary>
 /// Fills the observe-only scorecard under After-alert prices (GET /api/market-data/ready-watch/scorecard): one row per
