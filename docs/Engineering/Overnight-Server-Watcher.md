@@ -17,3 +17,11 @@ The Dashboard's "Re-check every 2 min during the buy windows" is a browser timer
 - It sends no operator price, so late-window entries that need a typed price stay DATA?. Type the price on the card as before.
 - Disabled with `BoringOvernight:ReadyWatcher:Enabled=false`.
 - First live use: the 2026-12-16 buy window. Not yet seen on a real session.
+
+## Stale-scan guard (operator "Yes, build it", 2026-12-16)
+Found on 2026-12-16 when Thinkorswim was down: the Dashboard kept re-checking yesterday's four symbols all day and the server watcher stamped them as today's list, so 4 symbols got 2026-12-16 shadow rows although no scan from that day existed.
+1. The Dashboard sends the date of the imported scan (the file name, else the file time, else the import time) with every check and with the watch list.
+2. **Automatic re-check:** when that date is not today, it does nothing and says why on the READY status line. A manual **Check READY now** still runs and says its rows are stale-source.
+3. **Server watcher:** a list whose scan date is not the buy session's date is PAUSED: nothing is captured, checked or logged. The **Server watcher** line says so.
+4. **Shadow log:** each entry stores the scan date. An entry whose scan date differs from its buy session is kept in the file for audit but is left out of the logged-session count, the shadow rows, Stage 0, the control group and the scorecard. The Shadow log panel shows how many were left out. An entry with no scan date (before 2026-12-16, or no import known) is unknown and counted as before.
+5. One-off: the four 2026-12-16 rows written from yesterday's scan were stamped scan date 2026-12-15 so they are left out (backup of the log kept next to it).

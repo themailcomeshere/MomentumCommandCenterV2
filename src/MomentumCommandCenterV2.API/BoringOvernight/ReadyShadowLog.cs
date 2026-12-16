@@ -22,14 +22,15 @@ public sealed class ReadyShadowLogStore(string? path = null)
     /// PURPOSE: Appends one entry built from a READY evaluation.
     /// WHEN CALLED: After an evaluation made while the buy window is open.
     /// </summary>
-    public async Task AppendAsync(ReadyEvaluation evaluation, CancellationToken ct)
+    public async Task AppendAsync(ReadyEvaluation evaluation, CancellationToken ct, string? scanDate = null)
     {
         var entry = new ReadyShadowEntry(Guid.NewGuid().ToString("N"), evaluation.Symbol, evaluation.BuySessionDate,
             evaluation.SellSessionDate, evaluation.EvaluatedAtUtc, evaluation.Status, evaluation.EffectiveMode,
             evaluation.CalculatedLimitSell, evaluation.ReferencePrice, evaluation.TargetReturnPct,
             evaluation.Gates.Where(g => g.State != BoringOvernightReadyEvaluator.GatePass).Select(g => g.Code).ToArray(),
             evaluation.EntryWindow,
-            evaluation.History?.MedianPct20 is { } median ? decimal.Round((decimal)median, 4) : null);
+            evaluation.History?.MedianPct20 is { } median ? decimal.Round((decimal)median, 4) : null,
+            scanDate);
         await _gate.WaitAsync(ct);
         try
         {
@@ -40,9 +41,18 @@ public sealed class ReadyShadowLogStore(string? path = null)
     }
 
     /// <summary>
+    /// METHOD: GetCountedAsync
+    /// PURPOSE: Every logged entry except those whose symbols came from a scan that was not from the buy session's own day
+    /// (stale-scan guard, operator "Yes, build it" 2026-12-16). Those stay in the file for audit but are never counted.
+    /// WHEN CALLED: Logged-session count, the shadow summary and everything built on it (Stage 0, control group, scorecard).
+    /// </summary>
+    public async Task<IReadOnlyList<ReadyShadowEntry>> GetCountedAsync(CancellationToken ct) =>
+        (await GetAllAsync(ct)).Where(e => !e.IsStaleSource).ToArray();
+
+    /// <summary>
     /// METHOD: GetAllAsync
-    /// PURPOSE: Returns every logged entry in file order.
-    /// WHEN CALLED: Shadow summary and logged-session count.
+    /// PURPOSE: Returns every logged entry in file order, stale-source ones included.
+    /// WHEN CALLED: Audit and the watcher's recent-evaluation check.
     /// </summary>
     public async Task<IReadOnlyList<ReadyShadowEntry>> GetAllAsync(CancellationToken ct)
     {
@@ -154,7 +164,15 @@ public sealed record ReadyShadowEntry(
     decimal? TargetReturnPct,
     IReadOnlyList<string> NonPassingGates,
     string? EntryWindow = null,
-    decimal? MedianOvernightPct20 = null);
+    decimal? MedianOvernightPct20 = null,
+    string? ScanDate = null)
+{
+    /// <summary>
+    /// True when the symbol list came from a Thinkorswim scan dated on another day than this buy session. Null ScanDate
+    /// (entries before 2026-12-16, or no import known) is not stale: it is unknown, and counted as before.
+    /// </summary>
+    public bool IsStaleSource => ScanDate is not null && ScanDate != BuySessionDate.ToString("yyyy-MM-dd");
+}
 
 /// <summary>
 /// TYPE: ReadyShadowRow

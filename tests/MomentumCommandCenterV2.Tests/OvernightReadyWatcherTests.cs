@@ -180,4 +180,46 @@ public sealed class OvernightReadyWatcherTests
         }
         finally { Directory.Delete(folder, true); }
     }
+
+    /// <summary>PURPOSE: A list built from yesterday's scan is paused: no capture, no evaluation, a plain reason (stale-scan guard, 2026-12-16). WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public async Task ListFromAnotherDaysScanIsPausedAndSendsNothing()
+    {
+        var (watcher, lists, status, folder) = Build();
+        try
+        {
+            lists.Write(new OvernightWatchList("2026-12-15", ["AAON", "DPC"], Morning, "2026-12-14"));
+            var handler = new Recorder();
+            using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost:1") };
+
+            await watcher.RunCycleAsync(http, InWindow, default);
+
+            Assert.Empty(handler.Calls);
+            Assert.Contains("Paused", status.Current.Status);
+            Assert.Contains("2026-12-14", status.Current.Status);
+            Assert.True(OvernightWatchRules.ScanIsStale(lists.Read(), new DateOnly(2026, 12, 15)));
+            Assert.False(OvernightWatchRules.ScanIsStale(new OvernightWatchList("2026-12-15", ["AAON"], Morning, "2026-12-15"), new DateOnly(2026, 12, 15)));
+            Assert.False(OvernightWatchRules.ScanIsStale(new OvernightWatchList("2026-12-15", ["AAON"], Morning), new DateOnly(2026, 12, 15)));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    /// <summary>PURPOSE: A list from today's scan is evaluated and every evaluation carries the scan date. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public async Task ListFromTodaysScanCarriesTheScanDateIntoEachEvaluation()
+    {
+        var (watcher, lists, _, folder) = Build();
+        try
+        {
+            lists.Write(new OvernightWatchList("2026-12-15", ["AAON"], Morning, "2026-12-15"));
+            var handler = new Recorder();
+            using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost:1") };
+
+            await watcher.RunCycleAsync(http, InWindow, default);
+
+            var evaluate = Assert.Single(handler.Calls, c => c.StartsWith("/api/boring-overnight/ready/evaluate", StringComparison.Ordinal));
+            Assert.Contains("\"scanDate\":\"2026-12-15\"", evaluate);
+        }
+        finally { Directory.Delete(folder, true); }
+    }
 }

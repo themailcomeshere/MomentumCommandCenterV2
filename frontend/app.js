@@ -3072,7 +3072,7 @@ $("overnightReadyUseTopFour")?.addEventListener("click",()=>{syncReadySymbolsFro
 /// Posts the READY symbols only on an operator action (Use Top 4, a typed change, a check): never on page load, because the box can hold yesterday's symbols the browser restored. Shows what the watcher last did. History only: no order is ever sent.
 async function postOvernightWatchList(symbols){
  const list=(symbols||[]).filter(Boolean);if(!list.length)return;
- try{await readyPost("/api/boring-overnight/ready/watch-list",{symbols:list});}catch{/* the status line below reports a missing list */}
+ try{await readyPost("/api/boring-overnight/ready/watch-list",{symbols:list,scanDate:scanFreshness(scannerData.importedMeta).date||null});}catch{/* the status line below reports a missing list */}
 }
 async function loadOvernightWatcherStatus(){
  const line=$("overnightWatcherStatus");if(!line)return;
@@ -3386,8 +3386,12 @@ async function runReadyCheck(auto=false){
  if(readyState.running)return;
  const symbols=readySymbols();const status=$("overnightReadyStatus");
  if(!symbols.length){if(status)status.textContent="Enter at least one valid symbol.";return;}
- readyState.running=true;const button=$("overnightReadyEvaluate");if(button)button.disabled=true;
+ // Stale-scan guard (operator "Yes, build it" 2026-12-16): the symbols come from the imported scan. When that scan is from another day
+ // the automatic re-check does nothing, and a manual check is logged as stale-source so it is never counted in Stage 0.
+ const scan=scanFreshness(scannerData.importedMeta);
  void postOvernightWatchList(symbols);
+ if(auto&&scan.stale){if(status)status.textContent="Auto re-check paused: the imported scan is from "+scan.date+", not today ("+scan.today+"). Nothing is checked or logged. Run the Overnight scan in Thinkorswim, export it and import it.";return;}
+ readyState.running=true;const button=$("overnightReadyEvaluate");if(button)button.disabled=true;
  let ready=0;
  try{
   const skipped=[];
@@ -3398,10 +3402,10 @@ async function runReadyCheck(auto=false){
    try{await readyPost("/api/boring-overnight/capture-history",{symbol,providerName:"Alpaca",requiredWindow:20});}
    catch(error){captureNote="capture failed: "+error.message;}
    if(status)status.textContent="Checking READY for "+symbol+"…";
-   try{const result=await readyPost("/api/boring-overnight/ready/evaluate",{symbol,operatorPrice:readyState.operatorPrices[symbol]??null});if(result.status==="READY")ready++;handleReadyResult(result,captureNote);}
+   try{const result=await readyPost("/api/boring-overnight/ready/evaluate",{symbol,operatorPrice:readyState.operatorPrices[symbol]??null,scanDate:scan.date||null});if(result.status==="READY")ready++;handleReadyResult(result,captureNote);}
    catch(error){const host=$("overnightReadyCards");if(host){const c=readyEl("article","ready-card ready-DATA");c.dataset.symbol=symbol;c.append(readyEl("strong",null,symbol+" — check failed: "+error.message));const old=[...host.children].find(x=>x.dataset.symbol===symbol);if(old)old.replaceWith(c);else host.append(c);}}
   }
-  if(status)status.textContent=(auto?"Auto re-check: ":"")+"Checked "+(symbols.length-skipped.length)+" symbol(s) at "+readyAz(new Date().toISOString())+": "+ready+" READY. No order was sent."+(skipped.length?" Skipped while you type: "+skipped.join(", ")+" (save or click Check READY now).":"");
+  if(status)status.textContent=(auto?"Auto re-check: ":"")+"Checked "+(symbols.length-skipped.length)+" symbol(s) at "+readyAz(new Date().toISOString())+": "+ready+" READY. No order was sent."+(scan.stale?" ⚠ The imported scan is from "+scan.date+", not today: these checks are logged as stale-source and are not counted in Stage 0.":"")+(skipped.length?" Skipped while you type: "+skipped.join(", ")+" (save or click Check READY now).":"");
  }finally{readyState.running=false;if(button)button.disabled=false;}
 }
 $("overnightReadyEvaluate")?.addEventListener("click",()=>void runReadyCheck());
@@ -3456,6 +3460,7 @@ async function loadReadyShadowLog(){
   body.replaceChildren();
   body.append(readyEl("p",null,"Mode requested: "+data.requestedMode+" · logged sessions "+data.loggedSessions+"/"+data.minimumSessionsForLive+" · signalled "+data.signalledSessions+" · resolved "+data.resolvedSignals+" · limit touched on Day 2: "+data.touchedSignals+(data.resolvedSignals?" ("+Math.round(100*data.touchedSignals/data.resolvedSignals)+"%)":"")));
   const table=readyEl("table","ready-shadow-table");const headRow=readyEl("tr");
+  if(data.staleSourceEntries)body.append(readyEl("p","muted small","Left out: "+data.staleSourceEntries+" check(s) whose symbols came from a scan of another day (stale-scan guard). They stay in the log file for audit and are not counted anywhere below."));
   const auto=data.automation;
   if(auto){const v=(x)=>x.resolved?"mean "+readyAutoPct(x.meanReturnPct)+", median "+readyAutoPct(x.medianReturnPct)+", up "+x.wins+"/"+x.resolved+", limit exits "+x.limitExits+", worst price "+readyAutoPct(x.worstPricePct):"none resolved";
    body.append(readyEl("p",null,"Automated Overnight Stage 0 (shadow only, no orders, "+auto.version+"): planned "+auto.planned+" of "+auto.signalled+" signalled · no order "+auto.noOrder+" · buy not filled "+auto.buyNotFilled+" · resolved "+auto.resolved+" · pending/incomplete "+auto.pendingOrIncomplete));

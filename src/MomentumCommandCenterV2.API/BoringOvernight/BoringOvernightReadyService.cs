@@ -64,7 +64,7 @@ public sealed class BoringOvernightReadyService(
     /// PURPOSE: Builds the READY evaluation for one symbol at nowUtc and logs it when the buy window is open.
     /// WHEN CALLED: Each READY evaluation request.
     /// </summary>
-    public async Task<ReadyEvaluation> EvaluateAsync(string symbol, DateTimeOffset nowUtc, CancellationToken ct, decimal? operatorPrice = null)
+    public async Task<ReadyEvaluation> EvaluateAsync(string symbol, DateTimeOffset nowUtc, CancellationToken ct, decimal? operatorPrice = null, string? scanDate = null)
     {
         symbol = symbol.Trim().ToUpperInvariant();
         var clock = MarketSessionClock.GetSnapshot(nowUtc);
@@ -128,7 +128,7 @@ public sealed class BoringOvernightReadyService(
         var (earningsDays, earningsError) = await earningsCalendar.GetRangeAsync(
             clock.OvernightBuySessionDate, clock.OvernightSellSessionDate, nowUtc, ct);
 
-        var loggedSessions = ReadyShadowSummary.CountLoggedSessions(await shadowLog.GetAllAsync(ct));
+        var loggedSessions = ReadyShadowSummary.CountLoggedSessions(await shadowLog.GetCountedAsync(ct));
         var evaluation = BoringOvernightReadyEvaluator.Evaluate(new ReadyInputs(
             symbol, nowUtc, clock, snapshot, excluded, reviews, attestation, sellLimit, sellLimitError,
             RequestedMode, loggedSessions, trade?.Price, trade?.TimestampUtc, trade?.Feed,
@@ -136,7 +136,7 @@ public sealed class BoringOvernightReadyService(
             earningsDays, earningsError));
 
         if (clock.OvernightBuyWindowOpen || clock.OvernightLateBuyWindowOpen)
-            await shadowLog.AppendAsync(evaluation, ct);
+            await shadowLog.AppendAsync(evaluation, ct, scanDate);
         return evaluation;
     }
 
@@ -148,7 +148,9 @@ public sealed class BoringOvernightReadyService(
     /// </summary>
     public async Task<ReadyShadowReport> GetShadowSummaryAsync(DateTimeOffset nowUtc, CancellationToken ct)
     {
-        var entries = await shadowLog.GetAllAsync(ct);
+        var allEntries = await shadowLog.GetAllAsync(ct);
+        var entries = allEntries.Where(e => !e.IsStaleSource).ToArray();
+        var staleEntries = allEntries.Count - entries.Length;
         var signalledSymbols = entries.Where(e => e.Status == "READY").Select(e => e.Symbol.ToUpperInvariant()).Distinct().ToArray();
         var windows = new Dictionary<(string, DateOnly), BoringOvernightSellWindowAudit>();
         var errors = new List<string>();
@@ -209,7 +211,8 @@ public sealed class BoringOvernightReadyService(
                 rows.Select(r => r.Automation).OfType<AutomatedOvernightShadowResult>().ToArray(),
                 AutomatedOvernightShadowParameters.Default),
             ControlGroups = ControlGroupShadow.Summarize(rows, AutomatedOvernightShadowParameters.Default),
-            Scorecard = AutomatedOvernightScorecard.Build(rows)
+            Scorecard = AutomatedOvernightScorecard.Build(rows),
+            StaleSourceEntries = staleEntries
         };
     }
 
@@ -385,7 +388,7 @@ public sealed class BoringOvernightReadyService(
 /// PURPOSE: Request body for POST /api/boring-overnight/ready/evaluate.
 /// WHEN CALLED: Bound by the endpoint.
 /// </summary>
-public sealed record ReadyEvaluateRequest(string Symbol, decimal? OperatorPrice = null);
+public sealed record ReadyEvaluateRequest(string Symbol, decimal? OperatorPrice = null, string? ScanDate = null);
 
 /// <summary>
 /// TYPE: ReadyShadowReport
@@ -403,6 +406,9 @@ public sealed record ReadyShadowReport(
     IReadOnlyList<string> Errors,
     string Note)
 {
+    /// <summary>Logged evaluations left out because their symbols came from a scan of another day (stale-scan guard). Kept in the file, never counted.</summary>
+    public int StaleSourceEntries { get; init; }
+
     /// <summary>Stage 0 Automated Overnight shadow summary (plans, fills, both fallback exits); research only.</summary>
     public AutomatedOvernightShadowSummary? Automation { get; init; }
 

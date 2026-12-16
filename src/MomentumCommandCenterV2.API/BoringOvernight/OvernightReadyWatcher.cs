@@ -13,7 +13,7 @@ namespace MomentumCommandCenterV2.API.BoringOvernight;
 /// never invents symbols. A list for another session is never used.
 /// WHEN CALLED: Written by POST /api/boring-overnight/ready/watch-list; read by the watcher and the status endpoint.
 /// </summary>
-public sealed record OvernightWatchList(string TradeDate, IReadOnlyList<string> Symbols, DateTimeOffset UpdatedAtUtc);
+public sealed record OvernightWatchList(string TradeDate, IReadOnlyList<string> Symbols, DateTimeOffset UpdatedAtUtc, string? ScanDate = null);
 
 /// <summary>
 /// TYPE: OvernightWatchListStore
@@ -83,6 +83,15 @@ public static class OvernightWatchRules
     /// </summary>
     public static bool AppliesTo(OvernightWatchList? list, DateOnly buySession) =>
         list is { Symbols.Count: > 0 } && list.TradeDate == buySession.ToString("yyyy-MM-dd");
+
+    /// <summary>
+    /// METHOD: ScanIsStale
+    /// PURPOSE: True when the Thinkorswim scan behind the list is dated another day than the buy session (stale-scan guard,
+    /// 2026-12-16). A list with no scan date is unknown, not stale.
+    /// WHEN CALLED: Each cycle, before any symbol is checked.
+    /// </summary>
+    public static bool ScanIsStale(OvernightWatchList? list, DateOnly buySession) =>
+        list?.ScanDate is { } scan && scan != buySession.ToString("yyyy-MM-dd");
 
     /// <summary>
     /// METHOD: RecentlyEvaluated
@@ -177,6 +186,13 @@ public sealed class OvernightReadyWatcher(OvernightWatchListStore lists, ReadySh
                 session, [], nowUtc, [.. _last.Values]));
             return;
         }
+        if (OvernightWatchRules.ScanIsStale(list, snapshot.OvernightBuySessionDate))
+        {
+            statusStore.Set(new(true, "Paused: the list " + string.Join(", ", listed) + " comes from a scan dated " + list!.ScanDate + ", not " + session +
+                ". Run the Overnight scan in Thinkorswim, export it, and import it; nothing is checked or logged until then.",
+                session, listed, nowUtc, [.. _last.Values]));
+            return;
+        }
 
         var entries = await shadowLog.GetAllAsync(ct);
         foreach (var symbol in listed)
@@ -200,7 +216,7 @@ public sealed class OvernightReadyWatcher(OvernightWatchListStore lists, ReadySh
                     note = capture.IsSuccessStatusCode ? "capture OK" : "capture failed: HTTP " + (int)capture.StatusCode;
                     if (capture.IsSuccessStatusCode) _lastCapture[symbol] = nowUtc;
                 }
-                using var evaluate = await http.PostAsJsonAsync("/api/boring-overnight/ready/evaluate", new { symbol, operatorPrice = (decimal?)null }, ct);
+                using var evaluate = await http.PostAsJsonAsync("/api/boring-overnight/ready/evaluate", new { symbol, operatorPrice = (decimal?)null, scanDate = list!.ScanDate }, ct);
                 if (!evaluate.IsSuccessStatusCode)
                 {
                     _last[symbol] = new(symbol, "ERROR", nowUtc, note + "; evaluate failed: HTTP " + (int)evaluate.StatusCode);

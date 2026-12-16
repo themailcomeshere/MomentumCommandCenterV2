@@ -1671,7 +1671,9 @@ app.MapPost("/api/boring-overnight/ready/evaluate", async (
         return Results.BadRequest(new { error = "symbol must be 1-8 letters, digits, dot, or hyphen." });
     if (request.OperatorPrice is { } operatorPrice && (operatorPrice <= 0m || operatorPrice > 100_000m))
         return Results.BadRequest(new { error = "operatorPrice must be a positive price." });
-    return Results.Ok(await readyService.EvaluateAsync(request.Symbol, DateTimeOffset.UtcNow, ct, request.OperatorPrice));
+    if (request.ScanDate is not null && !DateOnly.TryParseExact(request.ScanDate, "yyyy-MM-dd", out _))
+        return Results.BadRequest(new { error = "scanDate must be yyyy-MM-dd." });
+    return Results.Ok(await readyService.EvaluateAsync(request.Symbol, DateTimeOffset.UtcNow, ct, request.OperatorPrice, request.ScanDate));
 })
 .WithName("EvaluateBoringOvernightReady")
 .WithSummary("Evaluate the Boring Overnight READY signal for one symbol")
@@ -1691,8 +1693,10 @@ app.MapPost("/api/boring-overnight/ready/watch-list", (
     if (symbols.Count == 0)
         return Results.BadRequest(new { error = "No valid symbols. Use 1-8 letters, digits, dot or hyphen." });
     var snapshot = MomentumCommandCenterV2.API.MarketData.MarketSessionClock.GetSnapshot(DateTimeOffset.UtcNow);
+    if (request.ScanDate is not null && !DateOnly.TryParseExact(request.ScanDate, "yyyy-MM-dd", out _))
+        return Results.BadRequest(new { error = "scanDate must be yyyy-MM-dd." });
     var list = new MomentumCommandCenterV2.API.BoringOvernight.OvernightWatchList(
-        snapshot.OvernightBuySessionDate.ToString("yyyy-MM-dd"), symbols, DateTimeOffset.UtcNow);
+        snapshot.OvernightBuySessionDate.ToString("yyyy-MM-dd"), symbols, DateTimeOffset.UtcNow, request.ScanDate);
     store.Write(list);
     return Results.Ok(list);
 })
@@ -2615,7 +2619,7 @@ public sealed record AutoScanComparisonRequest(IReadOnlyList<string>? Symbols, s
 public sealed record AutoScanAddRequest(string? Symbol);
 
 /// <summary>PURPOSE: Body of POST /api/boring-overnight/ready/watch-list. WHEN CALLED: By the Dashboard with its Top 4 or typed READY symbols.</summary>
-public sealed record OvernightWatchListRequest(IReadOnlyList<string?>? Symbols);
+public sealed record OvernightWatchListRequest(IReadOnlyList<string?>? Symbols, string? ScanDate = null);
 
 /// <summary>
 /// TYPE: IntradaySettingsUpdate
