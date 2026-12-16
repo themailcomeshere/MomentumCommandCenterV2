@@ -157,14 +157,15 @@ public sealed class IntradayPlanStore(string? path = null)
 
 /// <summary>
 /// TYPE: IntradayPlanScorecard
-/// PURPOSE: Pass criteria for the intraday plan, fixed before the data arrives. Status: PROPOSED, NOT approved by the
-/// operator (CriteriaApproved is false until the operator says so). Passing only lets the operator decide the next stage.
+/// PURPOSE: Pass criteria for the intraday plan, fixed before the data arrives. Status: APPROVED by the operator on
+/// 2026-12-15 ("Approve as written"), unchanged from the proposal. Passing only lets the operator decide the next stage.
+/// Change a mark only by operator decision.
 /// WHEN CALLED: By <see cref="IntradayPlanService"/> and unit tests.
 /// </summary>
 public static class IntradayPlanScorecard
 {
-    /// <summary>False until the operator approves the criteria.</summary>
-    public const bool CriteriaApproved = false;
+    /// <summary>True: the operator approved the six criteria as written on 2026-12-15.</summary>
+    public const bool CriteriaApproved = true;
 
     /// <summary>Criterion 1: sessions with a resolved trade.</summary>
     public const int MinSessions = 20;
@@ -319,7 +320,7 @@ public sealed class IntradayPlanService(ReadyWatchStore alerts, IntradayPlanStor
             var (summary, criteria, allMet) = IntradayPlanScorecard.Build(trades);
             string[] notes =
             [
-                "PROPOSED, NOT approved: the pass marks are the proposal in docs/Engineering/Intraday-Stage0-Shadow.md until you approve them.",
+                "Pass marks APPROVED 2026-12-15 (docs/Engineering/Intraday-Stage0-Shadow.md). Passing all six only lets you decide the next stage.",
                 "History only: no order is sent, no sound is played, and nothing here is a trade instruction.",
                 "Costs are the Overnight-name median spread (0.37%), not measured on intraday alert symbols. Fills are modelled, not real.",
             ];

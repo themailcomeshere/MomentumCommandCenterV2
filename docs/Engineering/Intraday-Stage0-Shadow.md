@@ -15,8 +15,8 @@ The after-alert report shows what the price did after a READY alert, but a trade
 7. **Market adjustment:** the net return minus SPY's move from the entry bar's open to the exit bar's close.
 8. The 1.0% / 1.0% / 60 minutes numbers are placeholders. They were scale-checked against the spread of the 60-minute high and low after READY alerts (median high +0.61%, median low -1.14%), not tuned on outcomes. Changing them restarts the evidence and needs an operator decision.
 
-## Pass criteria: PROPOSED, NOT approved
-They become binding only when the operator approves them (`IntradayPlanScorecard.CriteriaApproved`).
+## Pass criteria: APPROVED by the operator on 2026-12-15 ("Approve as written"), unchanged from the proposal
+Change a mark only by operator decision, and edit the constants in `IntradayPlanScorecard` and this table together (`IntradayPlanScorecard.CriteriaApproved` is true).
 
 | # | Name | Pass mark | Why |
 |---|---|---|---|

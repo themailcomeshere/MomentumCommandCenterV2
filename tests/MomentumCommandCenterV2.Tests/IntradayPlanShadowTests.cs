@@ -159,7 +159,7 @@ public sealed class IntradayPlanShadowTests
         Assert.False(criteria[0].Met);
         Assert.Null(criteria[1].Met);
         Assert.Equal(6, criteria.Count);
-        Assert.False(IntradayPlanScorecard.CriteriaApproved);
+        Assert.True(IntradayPlanScorecard.CriteriaApproved);
     }
 
     /// <summary>PURPOSE: A long run of good sessions passes all six, and a bad worst trade fails criterion 6. WHEN CALLED: By xUnit.</summary>
