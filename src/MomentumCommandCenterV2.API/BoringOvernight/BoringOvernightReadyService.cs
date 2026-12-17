@@ -64,7 +64,7 @@ public sealed class BoringOvernightReadyService(
     /// PURPOSE: Builds the READY evaluation for one symbol at nowUtc and logs it when the buy window is open.
     /// WHEN CALLED: Each READY evaluation request.
     /// </summary>
-    public async Task<ReadyEvaluation> EvaluateAsync(string symbol, DateTimeOffset nowUtc, CancellationToken ct, decimal? operatorPrice = null, string? scanDate = null)
+    public async Task<ReadyEvaluation> EvaluateAsync(string symbol, DateTimeOffset nowUtc, CancellationToken ct, decimal? operatorPrice = null, string? scanDate = null, string? pool = null)
     {
         symbol = symbol.Trim().ToUpperInvariant();
         var clock = MarketSessionClock.GetSnapshot(nowUtc);
@@ -136,7 +136,7 @@ public sealed class BoringOvernightReadyService(
             earningsDays, earningsError));
 
         if (clock.OvernightBuyWindowOpen || clock.OvernightLateBuyWindowOpen)
-            await shadowLog.AppendAsync(evaluation, ct, scanDate);
+            await shadowLog.AppendAsync(evaluation, ct, scanDate, pool);
         return evaluation;
     }
 
@@ -212,7 +212,12 @@ public sealed class BoringOvernightReadyService(
                 AutomatedOvernightShadowParameters.Default),
             ControlGroups = ControlGroupShadow.Summarize(rows, AutomatedOvernightShadowParameters.Default),
             Scorecard = AutomatedOvernightScorecard.Build(rows),
-            StaleSourceEntries = staleEntries
+            StaleSourceEntries = staleEntries,
+            PoolGroups = rows.Where(r => r.Automation is not null).GroupBy(r => r.Pool ?? "UNTAGGED")
+                .OrderBy(g => Array.IndexOf(["TOP4", "SHORTLIST", "MANUAL", "UNTAGGED"], g.Key))
+                .Select(g => new PoolSummary(g.Key, g.Count(),
+                    AutomatedOvernightShadow.Summarize(g.Select(r => r.Automation!).ToArray(), AutomatedOvernightShadowParameters.Default)))
+                .ToArray()
         };
     }
 
@@ -388,7 +393,10 @@ public sealed class BoringOvernightReadyService(
 /// PURPOSE: Request body for POST /api/boring-overnight/ready/evaluate.
 /// WHEN CALLED: Bound by the endpoint.
 /// </summary>
-public sealed record ReadyEvaluateRequest(string Symbol, decimal? OperatorPrice = null, string? ScanDate = null);
+public sealed record ReadyEvaluateRequest(string Symbol, decimal? OperatorPrice = null, string? ScanDate = null, string? Pool = null);
+
+/// <summary>TYPE: PoolSummary. PURPOSE: One candidate pool's signalled-night count and its Stage 0 summary. WHEN CALLED: Part of the shadow report.</summary>
+public sealed record PoolSummary(string Pool, int Rows, AutomatedOvernightShadowSummary Summary);
 
 /// <summary>
 /// TYPE: ReadyShadowReport
@@ -406,6 +414,9 @@ public sealed record ReadyShadowReport(
     IReadOnlyList<string> Errors,
     string Note)
 {
+    /// <summary>Stage 0 results per candidate pool (TOP4, SHORTLIST, MANUAL, UNTAGGED) so the Top 4 rule stays measurable on its own.</summary>
+    public IReadOnlyList<PoolSummary>? PoolGroups { get; init; }
+
     /// <summary>Logged evaluations left out because their symbols came from a scan of another day (stale-scan guard). Kept in the file, never counted.</summary>
     public int StaleSourceEntries { get; init; }
 

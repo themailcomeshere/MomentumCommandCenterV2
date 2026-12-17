@@ -22,7 +22,7 @@ public sealed class ReadyShadowLogStore(string? path = null)
     /// PURPOSE: Appends one entry built from a READY evaluation.
     /// WHEN CALLED: After an evaluation made while the buy window is open.
     /// </summary>
-    public async Task AppendAsync(ReadyEvaluation evaluation, CancellationToken ct, string? scanDate = null)
+    public async Task AppendAsync(ReadyEvaluation evaluation, CancellationToken ct, string? scanDate = null, string? pool = null)
     {
         var entry = new ReadyShadowEntry(Guid.NewGuid().ToString("N"), evaluation.Symbol, evaluation.BuySessionDate,
             evaluation.SellSessionDate, evaluation.EvaluatedAtUtc, evaluation.Status, evaluation.EffectiveMode,
@@ -30,7 +30,7 @@ public sealed class ReadyShadowLogStore(string? path = null)
             evaluation.Gates.Where(g => g.State != BoringOvernightReadyEvaluator.GatePass).Select(g => g.Code).ToArray(),
             evaluation.EntryWindow,
             evaluation.History?.MedianPct20 is { } median ? decimal.Round((decimal)median, 4) : null,
-            scanDate);
+            scanDate, pool);
         await _gate.WaitAsync(ct);
         try
         {
@@ -121,6 +121,7 @@ public static class ReadyShadowSummary
                     firstReady?.ReferencePrice, firstReady?.TargetReturnPct, ordered[^1].Status, outcome, high,
                     firstReady?.EntryWindow)
                 {
+                    Pool = PoolOf(ordered),
                     MedianOvernightPct20 = firstReady?.MedianOvernightPct20,
                     MedianOvernightSource = firstReady?.MedianOvernightPct20 is null ? null : "LOGGED_AT_READY"
                 };
@@ -128,6 +129,18 @@ public static class ReadyShadowSummary
             .OrderByDescending(r => r.BuySessionDate).ThenBy(r => r.Symbol)
             .ToArray();
     }
+
+    /// <summary>
+    /// METHOD: PoolOf
+    /// PURPOSE: Which candidate pool a symbol-night belongs to (wider shadow pool, operator "Yes, build it" 2026-12-16):
+    /// TOP4 if any of its evaluations came from the Top 4, else SHORTLIST, else MANUAL (typed, not in the shortlist), else
+    /// UNTAGGED (logged before the pools existed). Never guessed from the symbol.
+    /// WHEN CALLED: By Build, once per symbol and night.
+    /// </summary>
+    public static string PoolOf(IReadOnlyList<ReadyShadowEntry> entries) =>
+        entries.Any(e => e.Pool == "TOP4") ? "TOP4"
+        : entries.Any(e => e.Pool == "SHORTLIST") ? "SHORTLIST"
+        : entries.Any(e => e.Pool == "MANUAL") ? "MANUAL" : "UNTAGGED";
 
     private static readonly TimeZoneInfo Eastern = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
 
@@ -165,7 +178,8 @@ public sealed record ReadyShadowEntry(
     IReadOnlyList<string> NonPassingGates,
     string? EntryWindow = null,
     decimal? MedianOvernightPct20 = null,
-    string? ScanDate = null)
+    string? ScanDate = null,
+    string? Pool = null)
 {
     /// <summary>
     /// True when the symbol list came from a Thinkorswim scan dated on another day than this buy session. Null ScanDate
@@ -201,6 +215,9 @@ public sealed record ReadyShadowRow(
 
     /// <summary>Control-group plan and simulated outcome at the fixed 15:30 ET decision time, for every evaluated row (READY or not).</summary>
     public AutomatedOvernightShadowResult? Control { get; init; }
+
+    /// <summary>TOP4, SHORTLIST, MANUAL or UNTAGGED: which candidate pool the symbol came from that night.</summary>
+    public string? Pool { get; init; }
 
     /// <summary>20-night median overnight return (percentage points) known at the first READY; the Stage 0 sell target.</summary>
     public decimal? MedianOvernightPct20 { get; init; }

@@ -16,6 +16,17 @@ public sealed class StaleScanGuardTests
         new(Guid.NewGuid().ToString("N"), symbol, DateOnly.Parse(buyDate), DateOnly.Parse(buyDate).AddDays(1),
             DateTimeOffset.Parse(buyDate + "T20:10:00Z"), "NOT_READY", "shadow", null, 10m, null, [], "FINAL_HOUR", null, scanDate);
 
+    /// <summary>PURPOSE: A night is TOP4 if any check came from the Top 4, else SHORTLIST, MANUAL, or UNTAGGED for older entries (wider shadow pool, 2026-12-16). WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public void PoolOfPrefersTop4ThenShortlistThenManualThenUntagged()
+    {
+        ReadyShadowEntry With(string? pool) => Entry("AAON", "2026-12-16", "2026-12-16") with { Pool = pool };
+        Assert.Equal("TOP4", ReadyShadowSummary.PoolOf([With("SHORTLIST"), With("TOP4")]));
+        Assert.Equal("SHORTLIST", ReadyShadowSummary.PoolOf([With(null), With("SHORTLIST")]));
+        Assert.Equal("MANUAL", ReadyShadowSummary.PoolOf([With("MANUAL")]));
+        Assert.Equal("UNTAGGED", ReadyShadowSummary.PoolOf([With(null)]));
+    }
+
     /// <summary>PURPOSE: Stale means a known scan date that differs from the buy session; null is unknown. WHEN CALLED: By xUnit.</summary>
     [Fact]
     public void StaleOnlyWhenTheScanDateIsKnownAndDiffers()

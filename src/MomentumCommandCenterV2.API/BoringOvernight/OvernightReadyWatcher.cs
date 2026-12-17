@@ -13,7 +13,7 @@ namespace MomentumCommandCenterV2.API.BoringOvernight;
 /// never invents symbols. A list for another session is never used.
 /// WHEN CALLED: Written by POST /api/boring-overnight/ready/watch-list; read by the watcher and the status endpoint.
 /// </summary>
-public sealed record OvernightWatchList(string TradeDate, IReadOnlyList<string> Symbols, DateTimeOffset UpdatedAtUtc, string? ScanDate = null);
+public sealed record OvernightWatchList(string TradeDate, IReadOnlyList<string> Symbols, DateTimeOffset UpdatedAtUtc, string? ScanDate = null, IReadOnlyList<string>? TopFour = null);
 
 /// <summary>
 /// TYPE: OvernightWatchListStore
@@ -58,7 +58,7 @@ public sealed class OvernightWatchListStore(string? path = null)
 public static class OvernightWatchRules
 {
     /// <summary>The most symbols the watcher checks in one cycle (the Dashboard's Top 4 plus room for typed extras).</summary>
-    public const int MaxSymbols = 8;
+    public const int MaxSymbols = 12;
 
     /// <summary>A symbol the Dashboard already evaluated this recently is not evaluated again by the watcher.</summary>
     public static readonly TimeSpan RecentEvaluation = TimeSpan.FromSeconds(100);
@@ -83,6 +83,16 @@ public static class OvernightWatchRules
     /// </summary>
     public static bool AppliesTo(OvernightWatchList? list, DateOnly buySession) =>
         list is { Symbols.Count: > 0 } && list.TradeDate == buySession.ToString("yyyy-MM-dd");
+
+    /// <summary>
+    /// METHOD: PoolOf
+    /// PURPOSE: The candidate pool of a watched symbol: TOP4 when the Dashboard listed it among the Top 4, else SHORTLIST;
+    /// null when the Dashboard sent no Top 4 (older Dashboard), so the entry is logged untagged and never guessed.
+    /// WHEN CALLED: Each time the watcher evaluates a symbol.
+    /// </summary>
+    public static string? PoolOf(OvernightWatchList list, string symbol) =>
+        list.TopFour is null ? null
+        : list.TopFour.Contains(symbol, StringComparer.OrdinalIgnoreCase) ? "TOP4" : "SHORTLIST";
 
     /// <summary>
     /// METHOD: ScanIsStale
@@ -216,7 +226,7 @@ public sealed class OvernightReadyWatcher(OvernightWatchListStore lists, ReadySh
                     note = capture.IsSuccessStatusCode ? "capture OK" : "capture failed: HTTP " + (int)capture.StatusCode;
                     if (capture.IsSuccessStatusCode) _lastCapture[symbol] = nowUtc;
                 }
-                using var evaluate = await http.PostAsJsonAsync("/api/boring-overnight/ready/evaluate", new { symbol, operatorPrice = (decimal?)null, scanDate = list!.ScanDate }, ct);
+                using var evaluate = await http.PostAsJsonAsync("/api/boring-overnight/ready/evaluate", new { symbol, operatorPrice = (decimal?)null, scanDate = list!.ScanDate, pool = OvernightWatchRules.PoolOf(list, symbol) }, ct);
                 if (!evaluate.IsSuccessStatusCode)
                 {
                     _last[symbol] = new(symbol, "ERROR", nowUtc, note + "; evaluate failed: HTTP " + (int)evaluate.StatusCode);

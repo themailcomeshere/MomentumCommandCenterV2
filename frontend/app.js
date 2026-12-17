@@ -3048,7 +3048,7 @@ function readySymbols(){
  // 2026-11-17: no fallback to the focused symbol (it is SPY by default, so an empty box checked SPY). Empty box = active Top 4 group.
  const box=$("overnightReadySymbols");if(box&&!box.value.trim())syncReadySymbolsFromTopFour(true);
  const raw=(box?.value||"").trim();
- return [...new Set(raw.split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>/^[A-Z0-9.-]{1,8}$/.test(x)))].slice(0,8);
+ return [...new Set(raw.split(/[\s,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>/^[A-Z0-9.-]{1,8}$/.test(x)))].slice(0,12);
 }
 /// <summary>The active Top 4 group's symbols (Boring Top 4, or My Top 4 when selected and complete). Called by the READY box sync.</summary>
 function activeTopFourSymbols(){
@@ -3067,12 +3067,29 @@ function syncReadySymbolsFromTopFour(force=false){
  box.value=readyAutoFilledValue=symbols.join(", ");readyBoxTyped=false;
 }
 $("overnightReadyUseTopFour")?.addEventListener("click",()=>{syncReadySymbolsFromTopFour(true);tidyReadyCards();void postOvernightWatchList(readySymbols());});
+/// MODULE: Wider shadow pool (operator "Yes, build it" 2026-12-16).
+/// PURPOSE: More READY checks per night means more Stage 0 trades per night. Use shortlist fills the box with up to 12 symbols that pass the
+/// Boring shortlist rules (the Top 4 first, then the next ranked), minus catalyst-blocked and Exclusions symbols. Each check is tagged TOP4,
+/// SHORTLIST or MANUAL (typed, not in the shortlist) so the Top 4 rule stays measurable on its own. Shadow only: no order is sent.
+function shortlistSymbols(){return getBoringOvernightCandidateRows(12).map(x=>String(x.symbol||"").trim().toUpperCase()).filter(Boolean);}
+function overnightPoolOf(symbol){
+ const s=String(symbol||"").toUpperCase();
+ if(activeTopFourSymbols().includes(s))return "TOP4";
+ return shortlistSymbols().includes(s)?"SHORTLIST":"MANUAL";
+}
+$("overnightReadyUseShortlist")?.addEventListener("click",()=>{
+ const box=$("overnightReadySymbols"),symbols=shortlistSymbols();if(!box)return;
+ if(!symbols.length){const st=$("overnightReadyStatus");if(st)st.textContent="No symbols pass the Boring shortlist rules in the current import. Import today's Overnight scan first.";return;}
+ const top=activeTopFourSymbols();const ordered=[...top,...symbols.filter(s=>!top.includes(s))].slice(0,12);
+ box.value=ordered.join(", ");readyAutoFilledValue="";readyBoxTyped=true;tidyReadyCards();void postOvernightWatchList(readySymbols());
+ const st=$("overnightReadyStatus");if(st)st.textContent="Shortlist loaded: "+ordered.length+" symbol(s) ("+Math.min(4,top.length)+" Top 4, "+Math.max(0,ordered.length-top.length)+" more). Click Check READY now. Shadow only: no order is sent.";
+});
 /// MODULE: Server-side Overnight READY watcher (operator "Yes, build it" 2026-12-15).
 /// PURPOSE: The server re-checks today's symbols in the buy windows even with this tab closed, but only for the list the Dashboard hands it (the Top 4 is worked out here).
 /// Posts the READY symbols only on an operator action (Use Top 4, a typed change, a check): never on page load, because the box can hold yesterday's symbols the browser restored. Shows what the watcher last did. History only: no order is ever sent.
 async function postOvernightWatchList(symbols){
  const list=(symbols||[]).filter(Boolean);if(!list.length)return;
- try{await readyPost("/api/boring-overnight/ready/watch-list",{symbols:list,scanDate:scanFreshness(scannerData.importedMeta).date||null});}catch{/* the status line below reports a missing list */}
+ try{await readyPost("/api/boring-overnight/ready/watch-list",{symbols:list,scanDate:scanFreshness(scannerData.importedMeta).date||null,topFour:activeTopFourSymbols()});}catch{/* the status line below reports a missing list */}
 }
 async function loadOvernightWatcherStatus(){
  const line=$("overnightWatcherStatus");if(!line)return;
@@ -3402,7 +3419,7 @@ async function runReadyCheck(auto=false){
    try{await readyPost("/api/boring-overnight/capture-history",{symbol,providerName:"Alpaca",requiredWindow:20});}
    catch(error){captureNote="capture failed: "+error.message;}
    if(status)status.textContent="Checking READY for "+symbol+"…";
-   try{const result=await readyPost("/api/boring-overnight/ready/evaluate",{symbol,operatorPrice:readyState.operatorPrices[symbol]??null,scanDate:scan.date||null});if(result.status==="READY")ready++;handleReadyResult(result,captureNote);}
+   try{const result=await readyPost("/api/boring-overnight/ready/evaluate",{symbol,operatorPrice:readyState.operatorPrices[symbol]??null,scanDate:scan.date||null,pool:overnightPoolOf(symbol)});if(result.status==="READY")ready++;handleReadyResult(result,captureNote);}
    catch(error){const host=$("overnightReadyCards");if(host){const c=readyEl("article","ready-card ready-DATA");c.dataset.symbol=symbol;c.append(readyEl("strong",null,symbol+" — check failed: "+error.message));const old=[...host.children].find(x=>x.dataset.symbol===symbol);if(old)old.replaceWith(c);else host.append(c);}}
   }
   if(status)status.textContent=(auto?"Auto re-check: ":"")+"Checked "+(symbols.length-skipped.length)+" symbol(s) at "+readyAz(new Date().toISOString())+": "+ready+" READY. No order was sent."+(scan.stale?" ⚠ The imported scan is from "+scan.date+", not today: these checks are logged as stale-source and are not counted in Stage 0.":"")+(skipped.length?" Skipped while you type: "+skipped.join(", ")+" (save or click Check READY now).":"");
@@ -3460,6 +3477,9 @@ async function loadReadyShadowLog(){
   body.replaceChildren();
   body.append(readyEl("p",null,"Mode requested: "+data.requestedMode+" · logged sessions "+data.loggedSessions+"/"+data.minimumSessionsForLive+" · signalled "+data.signalledSessions+" · resolved "+data.resolvedSignals+" · limit touched on Day 2: "+data.touchedSignals+(data.resolvedSignals?" ("+Math.round(100*data.touchedSignals/data.resolvedSignals)+"%)":"")));
   const table=readyEl("table","ready-shadow-table");const headRow=readyEl("tr");
+  if((data.poolGroups||[]).length){const label={TOP4:"Top 4",SHORTLIST:"wider shortlist (5th onward)",MANUAL:"typed, not in the shortlist",UNTAGGED:"before pools were tagged"};
+   const parts=data.poolGroups.map(g=>{const s=g.summary,o=s.sellAtOpen;return (label[g.pool]||g.pool)+": "+g.rows+" symbol-night(s), planned "+s.planned+", resolved "+s.resolved+(o&&o.resolved?", sell at open mean "+readyAutoPct(o.meanReturnPct)+" (up "+o.wins+"/"+o.resolved+")":"");});
+   body.append(readyEl("p",null,"By candidate pool (Top 4 stays measurable on its own): "+parts.join(" · ")));}
   if(data.staleSourceEntries)body.append(readyEl("p","muted small","Left out: "+data.staleSourceEntries+" check(s) whose symbols came from a scan of another day (stale-scan guard). They stay in the log file for audit and are not counted anywhere below."));
   const auto=data.automation;
   if(auto){const v=(x)=>x.resolved?"mean "+readyAutoPct(x.meanReturnPct)+", median "+readyAutoPct(x.medianReturnPct)+", up "+x.wins+"/"+x.resolved+", limit exits "+x.limitExits+", worst price "+readyAutoPct(x.worstPricePct):"none resolved";

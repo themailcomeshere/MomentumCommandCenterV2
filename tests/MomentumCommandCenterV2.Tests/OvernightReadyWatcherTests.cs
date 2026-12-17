@@ -47,8 +47,9 @@ public sealed class OvernightReadyWatcherTests
     [Fact]
     public void NormalizeCleansAndCapsTheList()
     {
-        var cleaned = OvernightWatchRules.Normalize([" aaon ", "AAON", "", "BAD SYM", "dpc", "BRK.B", "TOOLONGSYMBOL", null, "A", "B", "C", "D", "E", "F", "G"]);
-        Assert.Equal(["AAON", "DPC", "BRK.B", "A", "B", "C", "D", "E"], cleaned);
+        var cleaned = OvernightWatchRules.Normalize([" aaon ", "AAON", "", "BAD SYM", "dpc", "BRK.B", "TOOLONGSYMBOL", null, "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L"]);
+        Assert.Equal(["AAON", "DPC", "BRK.B", "A", "B", "C", "D", "E", "F", "G", "H", "I"], cleaned);
+        Assert.Equal(12, OvernightWatchRules.MaxSymbols);
     }
 
     /// <summary>PURPOSE: A list for another session, or an empty one, never applies. WHEN CALLED: By xUnit.</summary>
@@ -200,6 +201,27 @@ public sealed class OvernightReadyWatcherTests
             Assert.True(OvernightWatchRules.ScanIsStale(lists.Read(), new DateOnly(2026, 12, 15)));
             Assert.False(OvernightWatchRules.ScanIsStale(new OvernightWatchList("2026-12-15", ["AAON"], Morning, "2026-12-15"), new DateOnly(2026, 12, 15)));
             Assert.False(OvernightWatchRules.ScanIsStale(new OvernightWatchList("2026-12-15", ["AAON"], Morning), new DateOnly(2026, 12, 15)));
+        }
+        finally { Directory.Delete(folder, true); }
+    }
+
+    /// <summary>PURPOSE: Each watched symbol is tagged TOP4 or SHORTLIST from the Dashboard's Top 4; with no Top 4 sent the tag is null, never guessed. WHEN CALLED: By xUnit.</summary>
+    [Fact]
+    public async Task EvaluationsCarryThePoolFromTheTopFourList()
+    {
+        var (watcher, lists, _, folder) = Build();
+        try
+        {
+            lists.Write(new OvernightWatchList("2026-12-15", ["AAON", "DPC"], Morning, "2026-12-15", ["AAON"]));
+            var handler = new Recorder();
+            using var http = new HttpClient(handler) { BaseAddress = new Uri("http://localhost:1") };
+
+            await watcher.RunCycleAsync(http, InWindow, default);
+
+            var evaluations = handler.Calls.Where(c => c.StartsWith("/api/boring-overnight/ready/evaluate", StringComparison.Ordinal)).ToArray();
+            Assert.Contains("\"pool\":\"TOP4\"", evaluations.Single(c => c.Contains("AAON")));
+            Assert.Contains("\"pool\":\"SHORTLIST\"", evaluations.Single(c => c.Contains("DPC")));
+            Assert.Null(OvernightWatchRules.PoolOf(new OvernightWatchList("2026-12-15", ["AAON"], Morning), "AAON"));
         }
         finally { Directory.Delete(folder, true); }
     }

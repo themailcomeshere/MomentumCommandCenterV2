@@ -1673,7 +1673,9 @@ app.MapPost("/api/boring-overnight/ready/evaluate", async (
         return Results.BadRequest(new { error = "operatorPrice must be a positive price." });
     if (request.ScanDate is not null && !DateOnly.TryParseExact(request.ScanDate, "yyyy-MM-dd", out _))
         return Results.BadRequest(new { error = "scanDate must be yyyy-MM-dd." });
-    return Results.Ok(await readyService.EvaluateAsync(request.Symbol, DateTimeOffset.UtcNow, ct, request.OperatorPrice, request.ScanDate));
+    if (request.Pool is not null and not ("TOP4" or "SHORTLIST" or "MANUAL"))
+        return Results.BadRequest(new { error = "pool must be TOP4, SHORTLIST or MANUAL." });
+    return Results.Ok(await readyService.EvaluateAsync(request.Symbol, DateTimeOffset.UtcNow, ct, request.OperatorPrice, request.ScanDate, request.Pool));
 })
 .WithName("EvaluateBoringOvernightReady")
 .WithSummary("Evaluate the Boring Overnight READY signal for one symbol")
@@ -1696,7 +1698,8 @@ app.MapPost("/api/boring-overnight/ready/watch-list", (
     if (request.ScanDate is not null && !DateOnly.TryParseExact(request.ScanDate, "yyyy-MM-dd", out _))
         return Results.BadRequest(new { error = "scanDate must be yyyy-MM-dd." });
     var list = new MomentumCommandCenterV2.API.BoringOvernight.OvernightWatchList(
-        snapshot.OvernightBuySessionDate.ToString("yyyy-MM-dd"), symbols, DateTimeOffset.UtcNow, request.ScanDate);
+        snapshot.OvernightBuySessionDate.ToString("yyyy-MM-dd"), symbols, DateTimeOffset.UtcNow, request.ScanDate,
+        request.TopFour is null ? null : MomentumCommandCenterV2.API.BoringOvernight.OvernightWatchRules.Normalize(request.TopFour));
     store.Write(list);
     return Results.Ok(list);
 })
@@ -2619,7 +2622,7 @@ public sealed record AutoScanComparisonRequest(IReadOnlyList<string>? Symbols, s
 public sealed record AutoScanAddRequest(string? Symbol);
 
 /// <summary>PURPOSE: Body of POST /api/boring-overnight/ready/watch-list. WHEN CALLED: By the Dashboard with its Top 4 or typed READY symbols.</summary>
-public sealed record OvernightWatchListRequest(IReadOnlyList<string?>? Symbols, string? ScanDate = null);
+public sealed record OvernightWatchListRequest(IReadOnlyList<string?>? Symbols, string? ScanDate = null, IReadOnlyList<string?>? TopFour = null);
 
 /// <summary>
 /// TYPE: IntradaySettingsUpdate

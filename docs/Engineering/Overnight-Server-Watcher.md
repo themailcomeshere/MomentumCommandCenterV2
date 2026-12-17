@@ -25,3 +25,10 @@ Found on 2026-12-16 when Thinkorswim was down: the Dashboard kept re-checking ye
 3. **Server watcher:** a list whose scan date is not the buy session's date is PAUSED: nothing is captured, checked or logged. The **Server watcher** line says so.
 4. **Shadow log:** each entry stores the scan date. An entry whose scan date differs from its buy session is kept in the file for audit but is left out of the logged-session count, the shadow rows, Stage 0, the control group and the scorecard. The Shadow log panel shows how many were left out. An entry with no scan date (before 2026-12-16, or no import known) is unknown and counted as before.
 5. One-off: the four 2026-12-16 rows written from yesterday's scan were stamped scan date 2026-12-15 so they are left out (backup of the log kept next to it).
+
+## Wider shadow pool (operator "Yes, build it", 2026-12-16)
+Why: the READY check only runs on the symbols in the Symbols box, usually the Top 4. Nights with 11 to 13 symbols checked gave 2 to 4 READY signals; 4-symbol nights gave 0 or 1. More checks per night is the fastest way to more Stage 0 trades.
+1. **Use shortlist (up to 12)** (BORING OVERNIGHT, step 4 READY check, next to **Use Top 4**) fills the box with up to 12 symbols that pass the Boring shortlist rules: the Top 4 first, then the next ranked, minus catalyst-blocked and Exclusions symbols. The box and the READY check now accept 12; the server watcher cap is 12.
+2. **Pool tag.** Each check is tagged TOP4, SHORTLIST (ranked 5th onward) or MANUAL (typed, not in the shortlist). Entries logged before 2026-12-16 are UNTAGGED. A symbol-night's pool is TOP4 if any check came from the Top 4, else SHORTLIST, else MANUAL.
+3. **Reporting.** The approved Stage 0 scorecard counts all READY trades. The shadow log report also returns per-pool summaries (`poolGroups`) and the Dashboard shows a **By candidate pool** line, so the Top 4 rule stays measurable on its own and the wider pool never hides it.
+4. Shadow only. No order is sent. Lower-ranked names are weaker candidates by your own ranking, so a result on the wider pool is not a result for the Top 4 rule.
