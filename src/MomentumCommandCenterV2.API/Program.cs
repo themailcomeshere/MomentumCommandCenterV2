@@ -1770,6 +1770,14 @@ app.MapPost("/api/market-data/ready-watch/test", async (ReadyWatchStore store, I
 .WithName("TestReadyWatchSound")
 .WithSummary("Plays the READY watcher's Windows alert once for the ticker TEST (nothing is logged)");
 
+app.MapPost("/api/market-data/ready-watch/sound", (ReadyWatchSoundRequest request, ReadyWatchStore store) =>
+{
+    store.SetSoundMuted(request.Muted);
+    return Results.Ok(new { muted = store.SoundMuted });
+})
+.WithName("SetReadyWatchSoundMuted")
+.WithSummary("Mutes or unmutes the READY watcher's spoken alerts (alerts are still found and logged; kept across restarts)");
+
 app.MapGet("/api/market-data/premarket-gaps/latest", (PremarketGapStore store) => Results.Ok(store.GetLatest(DateTimeOffset.UtcNow)))
 .WithName("GetPremarketGapsLatest")
 .WithSummary("Newest automatic pre-market gap check and today's first sightings (no Alpaca call; detection only)");
@@ -2630,3 +2638,10 @@ public sealed record OvernightWatchListRequest(IReadOnlyList<string?>? Symbols, 
 /// WHEN CALLED: Bound by the endpoint.
 /// </summary>
 public sealed record IntradaySettingsUpdate(int? OpeningEntryHoldMinutes);
+
+/// <summary>
+/// TYPE: ReadyWatchSoundRequest
+/// PURPOSE: Body of POST /api/market-data/ready-watch/sound. Muted true silences the watcher's spoken alerts.
+/// WHEN CALLED: Bound by the endpoint.
+/// </summary>
+public sealed record ReadyWatchSoundRequest(bool Muted);

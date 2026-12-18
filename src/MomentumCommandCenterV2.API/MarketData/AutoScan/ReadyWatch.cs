@@ -49,7 +49,7 @@ public sealed record ReadyWatchAlert(string SessionDate, DateTimeOffset AlertedA
 public sealed record ReadyWatchSnapshot(bool Enabled, bool SoundEnabled, string Status, DateTimeOffset? LastCycleUtc,
     IReadOnlyList<string> Watched, int FlaggedNotWatched, int Errors, string? SoundStatus,
     IReadOnlyList<ReadyWatchAlert> TodayAlerts, string LogPath,
-    IReadOnlyList<HotExtendedAlert> TodayHotExtended, int HotExtendedMinHot);
+    IReadOnlyList<HotExtendedAlert> TodayHotExtended, int HotExtendedMinHot, bool SoundMuted = false);
 
 /// <summary>
 /// TYPE: ReadyWatchRules
@@ -253,11 +253,31 @@ public sealed class ReadyWatchStore(string? path = null, string? hotExtendedPath
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MomentumCommandCenterV2", "extension-withheld-log.jsonl"));
     private int _hotMin;
     private bool _enabled = true, _sound = true;
+    private bool? _muted;
+    private string MutePath => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(_path))!, "ready-watch-sound-muted.flag");
     private string _status = "Starting.";
     private string? _soundStatus;
     private DateTimeOffset? _lastCycle;
     private IReadOnlyList<string> _watched = [];
     private int _notWatched, _errors;
+
+    /// <summary>
+    /// PURPOSE: True when the operator has muted the spoken READY and HOT · EXTENDED alerts from the Dashboard. The mute is a
+    /// flag file next to the alert log, so it survives an MCC restart. Alerts are still found and logged; only the voice stops.
+    /// WHEN CALLED: By the worker before each alert sound and by the API route.
+    /// </summary>
+    public bool SoundMuted { get { lock (_lock) return _muted ??= File.Exists(MutePath); } }
+
+    /// <summary>PURPOSE: Mutes or unmutes the spoken alerts and keeps the choice on disk. WHEN CALLED: By POST /api/market-data/ready-watch/sound.</summary>
+    public void SetSoundMuted(bool muted)
+    {
+        lock (_lock)
+        {
+            if (muted) { Directory.CreateDirectory(Path.GetDirectoryName(MutePath)!); File.WriteAllText(MutePath, "muted" + Environment.NewLine); }
+            else if (File.Exists(MutePath)) File.Delete(MutePath);
+            _muted = muted;
+        }
+    }
 
     /// <summary>PURPOSE: Records settings and a status line. WHEN CALLED: By the worker.</summary>
     public void SetStatus(bool enabled, bool soundEnabled, string status) { lock (_lock) { _enabled = enabled; _sound = soundEnabled; _status = status; } }
@@ -358,7 +378,7 @@ public sealed class ReadyWatchStore(string? path = null, string? hotExtendedPath
         {
             var alerts = ReadAll().Where(a => a.SessionDate == today).ToList();
             var hot = ReadAllHotExtended().Where(a => a.SessionDate == today).ToList();
-            return new ReadyWatchSnapshot(_enabled, _sound, _status, _lastCycle, _watched, _notWatched, _errors, _soundStatus, alerts, _path, hot, _hotMin);
+            return new ReadyWatchSnapshot(_enabled, _sound, _status, _lastCycle, _watched, _notWatched, _errors, _soundStatus, alerts, _path, hot, _hotMin, _muted ??= File.Exists(MutePath));
         }
     }
 }
@@ -450,7 +470,7 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
                         reading.ExtendedEntryAtr!.Value, hotScore!.Value, reading.Reason));
                     logger.LogInformation("READY watcher: HOT EXTENDED {Symbol} (Hot {Hot}, {Atr} ATR).", symbol, hotScore, reading.ExtendedEntryAtr);
                     newHot.Add(symbol);
-                    if (sound) store.SetSoundStatus(await sink.AlertHotExtendedAsync([symbol], ct));
+                    if (sound && !store.SoundMuted) store.SetSoundStatus(await sink.AlertHotExtendedAsync([symbol], ct));
                 }
                 var previous = _state.GetValueOrDefault(symbol);
                 var alert = ReadyWatchRules.ShouldAlert(reading.Ready, previous.WasReady, previous.LastAlert, now);
@@ -461,7 +481,7 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
                 logger.LogInformation("READY watcher: EXECUTION READY {Symbol}.", symbol);
                 newReady.Add(symbol);
                 // Sound at once: the 1M window lasts about two bars, so it does not wait for the rest of the list.
-                if (sound) store.SetSoundStatus(await sink.AlertAsync([symbol], ct));
+                if (sound && !store.SoundMuted) store.SetSoundStatus(await sink.AlertAsync([symbol], ct));
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or JsonException or IOException or ProviderNotConfiguredException && !ct.IsCancellationRequested)
             {

@@ -4412,6 +4412,14 @@ function renderHotExtendedLine(alerts){
 /// with AZ times, plus the line above the Red Zone cards. The sound comes from MCC on this computer, not from this page.
 /// Called at load, every 10 seconds, and when the page becomes visible again.
 /// </summary>
+/// Shows the server's READY voice state on the Red Zone button (ON, MUTED, or off in configuration). The voice is spoken by MCC
+/// on this computer, so only the server can change it. Called by loadReadyWatch and after the button is clicked.
+function syncReadyVoiceButton(data){
+ const button=$("toggleReadyVoice");if(!button||!data)return;
+ const configOff=data.soundEnabled===false,muted=data.soundMuted===true;
+ button.textContent=configOff?"READY voice: off in config":muted?"READY voice: MUTED":"READY voice: ON";
+ button.setAttribute("aria-pressed",String(!muted&&!configOff));button.disabled=configOff;
+}
 async function loadReadyWatch(){
  const status=$("readyWatchStatus"),body=$("readyWatchBody");if(!status||!body)return;
  try{
@@ -4433,8 +4441,9 @@ async function loadReadyWatch(){
     t.append(tb);hotBody.append(t);
    }
   }
+  syncReadyVoiceButton(data);
   const az=v=>new Date(v).toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit"});
-  status.textContent=data.status+(data.lastCycleUtc?" Last check "+az(data.lastCycleUtc)+" AZ.":"")+(data.soundEnabled?"":" Sound is off in configuration.")+(data.soundStatus&&data.soundStatus!=="played"?" "+data.soundStatus:"")+(data.watched&&data.watched.length?" Watching: "+data.watched.join(", ")+".":"");
+  status.textContent=data.status+(data.lastCycleUtc?" Last check "+az(data.lastCycleUtc)+" AZ.":"")+(data.soundEnabled?(data.soundMuted?" Voice is muted from the Dashboard.":""):" Sound is off in configuration.")+(data.soundStatus&&data.soundStatus!=="played"?" "+data.soundStatus:"")+(data.watched&&data.watched.length?" Watching: "+data.watched.join(", ")+".":"");
   body.replaceChildren();
   const alerts=(data.todayAlerts||[]).slice().reverse();
   if(!alerts.length){body.append(readyEl("p","muted small","No EXECUTION READY from the watcher today."));return;}
@@ -4577,6 +4586,16 @@ $("dayWinnersDate")?.addEventListener("change",()=>void loadDayWinners());
 $("dayWinnersTop")?.addEventListener("change",()=>void loadDayWinners());
 $("readyOutcomes")?.addEventListener("toggle",event=>{if(event.target.open)void loadReadyOutcomes();});
 $("readyOutcomesRefresh")?.addEventListener("click",()=>void loadReadyOutcomes());
+$("toggleReadyVoice")?.addEventListener("click",async()=>{
+ const button=$("toggleReadyVoice");if(!button)return;
+ const wantMuted=button.getAttribute("aria-pressed")==="true";button.disabled=true;
+ try{
+  const response=await fetch("/api/market-data/ready-watch/sound",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({muted:wantMuted})});
+  if(!response.ok)throw new Error(response.status===404?"This MCC version has no voice toggle. Restart MCC after 14:00 AZ.":"HTTP "+response.status);
+  await loadReadyWatch();
+ }catch(error){button.title="Voice toggle failed: "+error.message;}
+ finally{button.disabled=button.textContent.includes("off in config");}
+});
 $("readyWatchTest")?.addEventListener("click",async()=>{
  const status=$("readyWatchStatus"),button=$("readyWatchTest");button.disabled=true;if(status)status.textContent="Playing the test alert…";
  try{const response=await fetch("/api/market-data/ready-watch/test",{method:"POST"});const data=await response.json();if(status)status.textContent=data.result==="played"?"Test alert played. If you heard nothing, check the Windows volume and output device.":data.result;}
