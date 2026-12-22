@@ -3536,8 +3536,8 @@ let latestAutoScan=null;
 let autoScanAdded=[];
 /// <summary>Formats an instant as Arizona time. Called by the automatic-scan renderers.</summary>
 function autoScanAz(value){const d=new Date(value);return Number.isNaN(d.getTime())?"time unknown":d.toLocaleTimeString("en-US",{timeZone:"America/Phoenix",hour:"numeric",minute:"2-digit",second:"2-digit"})+" AZ";}
-/// <summary>True when the operator chose to feed the Red Zone from the automatic scan (browser preference). Called on load and after each scan.</summary>
-function autoScanFeedsRedZone(){try{return localStorage.getItem(AUTO_SCAN_FEED_KEY)==="true";}catch{return false;}}
+/// <summary>True when the Red Zone is fed from the automatic scan (browser preference, default ON since 2026-12-22 operator request; only a saved "false", from the button or a TOS import, turns it off). Called on load and after each scan.</summary>
+function autoScanFeedsRedZone(){try{return localStorage.getItem(AUTO_SCAN_FEED_KEY)!=="false";}catch{return true;}}
 /// <summary>Converts flagged scan candidates into Red Zone rows (score = scans passed). Called after each scan when feeding is on.</summary>
 function autoScanRows(run){
  const phaseLeaders=autoScanPhaseFeedLeaders(run);
@@ -3560,8 +3560,15 @@ function autoScanRows(run){
  return rows;
 }
 const AUTO_SCAN_PHASE_FEED_KEY="mcc.autoScanPhaseFeed.v1";
-/// <summary>True when the operator chose the phase-aware Red Zone feed (browser preference, default OFF). Called by autoScanPhaseFeedLeaders and the toggle.</summary>
-function autoScanPhaseFeedOn(){try{return localStorage.getItem(AUTO_SCAN_PHASE_FEED_KEY)==="true";}catch{return false;}}
+/// <summary>True when the phase-aware Red Zone feed is on (browser preference, default ON since 2026-12-22 operator request; only a saved "false" turns it off). Called by autoScanPhaseFeedLeaders and the toggle.</summary>
+function autoScanPhaseFeedOn(){try{return localStorage.getItem(AUTO_SCAN_PHASE_FEED_KEY)!=="false";}catch{return true;}}
+/// One-time reset (2026-12-22, operator request: both buttons ON by default): a browser that saved OFF before this change would
+/// otherwise keep it forever. The marker key makes this run once per browser; later choices are kept as usual.
+try{
+ if(localStorage.getItem("mcc.feedDefaultsOn.v1")!=="done"){
+  localStorage.removeItem(AUTO_SCAN_FEED_KEY);localStorage.removeItem(AUTO_SCAN_PHASE_FEED_KEY);localStorage.setItem("mcc.feedDefaultsOn.v1","done");
+ }
+}catch{/* preference lasts until reload */}
 /// <summary>
 /// The BACK IN RANGE Morning leaders to put first in the Red Zone (symbol → leader), only when the phase-aware feed is on
 /// and the latest scan is in the midday pullback or afternoon breakout. Empty otherwise. Called by autoScanRows.
