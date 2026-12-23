@@ -46,14 +46,16 @@ Schwab and broker reconciliation stay parked at the bottom.
 
 ## Next operator actions
 
-**This is the only current list (2026-12-17, 14:50 AZ, after the 2026-12-17 session was counted); it replaces every earlier one.** Times are AZ standard time. Older per-item checks further down stay open but do not need action today.
+**This is the only current list (2026-12-23, 07:58 AZ, after the 2026-12-22 session was counted); it replaces every earlier one.** Times are AZ standard time. Older per-item checks further down stay open but do not need action today.
 
-**Now (MCC has been running since 2026-12-16 20:00 AZ on `50ee2f9`; no restart needed)**
-1. **WORKSPACE** = **BORING OVERNIGHT**, step **1**: the last Overnight scan MCC holds is dated **2026-12-15** (watch list `scanDate`), so the READY check and server watcher are paused as stale by design. Only if Thinkorswim scans work again: rerun the Overnight scan, wait until no column reads loading, export, **Import TOS CSV**, then step **4 READY check** → **Use Top 4** → **Check READY now**. The buy window closes 15:00 AZ; if TOS is still down, skip it. Nothing is lost.
-2. Optional decision: allow delayed SIP 1m bars for the intraday plan simulation only (IEX misses a minute on about a third of first alerts). Not requested yet.
-3. **WORKSPACE** = **INTRADAY MOMENTUM**, step **4 Red Zone**: look for **PREPARE TO BUY · WAIT FOR 1M TRIGGER** on a card whose Thinkorswim 1M chart shows EXECUTION EXPIRED or no READY bubble. Tell Claude what you see (closes the 1M parity item). Optional.
-4. **After 14:00 AZ** (a restart earlier voids today's observe-only count): restart MCC, Ctrl+F5, **WORKSPACE** = **INTRADAY MOMENTUM**, step **4 Red Zone**, click **READY voice: ON** so it reads **READY voice: MUTED**. Optional; only if you want the spoken EXECUTION READY and HOT · EXTENDED alerts off. Click again to turn them back on. The choice is kept across restarts.
+**Status:** observe-only 7 of 20 sessions, 158 scored alerts, typical result -0.17% (pass mark +0.20%), TOS 1 of 3 matched. Overnight stays 6 sessions / 12 trades: no READY check reached MCC on 2026-12-22. Intraday plan shadow: 11 sessions, -0.44% after cost and SPY.
 
+**Now (MCC has been running since 2026-12-21 19:27 AZ; do not restart before 14:00)**
+1. **WORKSPACE** = **BORING OVERNIGHT**, step **1**: MCC still holds the Overnight scan dated **2026-12-15**. Rerun the Overnight scan in Thinkorswim, wait until no column reads loading, export, **Import TOS CSV**.
+2. Same workspace, step **4 READY check**, 12:00-14:00 AZ: **Use Top 4** (or **Use shortlist (up to 12)**), then **Check READY now**.
+3. **WORKSPACE** = **INTRADAY MOMENTUM**: compare about two EXECUTION READY alerts with the Thinkorswim 1M chart (bubble visible, bubble bar hovered) and send the screenshots.
+4. Optional decisions, not urgent: the 4 proposed extra conditions in `docs/Engineering/Go-No-Go-Numbers-20261218.md`; delayed SIP 1m bars for the plan simulation only.
+5. **2026-12-24** closes early (11:00 AZ). Whether it counts as a session is not yet decided.
 
 **Each trading day**
 1. Computer awake before 07:30 (02:00 for the whole gap watch). MCC is already running; do not restart it 07:30-14:00.
