@@ -18,7 +18,7 @@ Question: are the three MCC/TOS mismatches caused by the IEX feed or by MCC's ru
 | EROC 2026-12-23 | No READY | READY on the 08:05 bar (1.92 ATR; 1.50 on 08:06) | No READY 08:01-08:07; 2.78 and 2.74 ATR on 08:05 and 08:06 |
 
 ## What differed
-- Volume: a SIP minute carried roughly 16 to 100 times the IEX volume in the USAR case, and IEX minutes on EROC and SQQQ were a few hundred to a few thousand shares.
+- Volume: a SIP minute carried roughly 16 to 32 times the IEX volume in the USAR case, and IEX minutes on EROC and SQQQ were a few hundred to a few thousand shares.
 - SQQQ and EROC: IEX session VWAP was higher (41.176 vs 41.147; 8.115 vs 8.051), which made the IEX extension read lower.
 - USAR: small price differences on the 07:47 bar flipped 1M structure.
 
