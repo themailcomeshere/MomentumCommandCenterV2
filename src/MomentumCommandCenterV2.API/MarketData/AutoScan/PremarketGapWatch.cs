@@ -99,7 +99,7 @@ public sealed class PremarketGapWatchService(AlpacaAutoScanClient client, Alpaca
         var excluded = (await exclusions.GetAsync(ct)).Select(e => e.Symbol.Trim().ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
         universe.RemoveAll(excluded.Contains);
 
-        var snapshots = await client.GetIexLatestTradesAsync(universe, log, ct);
+        var snapshots = await client.GetLatestTradesAsync(universe, log, ct);
         var sessionDate = AutoMomentumScanRules.EasternDate(nowUtc);
 
         // Prior close: delayed SIP Daily for symbols that already look far from the IEX previous close; else the IEX bar, labelled.

@@ -22,7 +22,7 @@ public sealed record AutoScanScreenerRow(string Symbol, long? Volume, long? Trad
 /// <summary>
 /// TYPE: AutoScanSnapshot
 /// PURPOSE: IEX latest trade for one symbol (live "Last" price), with its timestamp.
-/// WHEN CALLED: Returned by <see cref="AlpacaAutoScanClient.GetIexLatestTradesAsync"/>.
+/// WHEN CALLED: Returned by <see cref="AlpacaAutoScanClient.GetLatestTradesAsync"/>.
 /// </summary>
 public sealed record AutoScanSnapshot(string Symbol, decimal? LastPrice, DateTimeOffset? LastTradeUtc, decimal? IexPreviousClose);
 
@@ -31,13 +31,14 @@ public sealed record AutoScanSnapshot(string Symbol, decimal? LastPrice, DateTim
 /// PURPOSE: Free-plan data access for the automatic scanner.
 /// - Universe: Alpaca screener most-actives (by volume and by trades, top 100 each) and movers (top 50 gainers). Alpaca
 ///   documents these as based on real-time SIP data; they are lists, not bar requests.
-/// - Live price: IEX latest trade (multi-symbol snapshots).
-/// - 5m bars: IEX (partial-exchange coverage; volume conditions are approximate and labelled).
+/// - Live price: latest trade (multi-symbol snapshots) on <see cref="LiveFeed"/>.
+/// - 5m bars: <see cref="LiveFeed"/>. IEX (the default) is partial-exchange; volume conditions are then approximate and
+///   labelled. SIP only when MarketData:Alpaca:Feed=sip, which needs a paid real-time entitlement.
 /// - Prior close: completed SIP Daily bars with the request end at least 16 minutes old (operator exception
 ///   2026-11-14, MarketData:Alpaca:DailyFeed=sip_delayed); otherwise the IEX snapshot's previous daily bar, labelled.
 /// - Day volume floor: 5m SIP bars that all ended at least 16 minutes ago (operator decision 2026-12-14,
 ///   MarketData:Alpaca:AllowDelayedSipDayVolume).
-/// No recent SIP bar requests are made.
+/// No recent SIP bar requests are made while the live feed is IEX.
 /// WHEN CALLED: By <see cref="AutoMomentumScanService"/> once per scan run.
 /// </summary>
 public sealed class AlpacaAutoScanClient(HttpClient client, IConfiguration configuration)
@@ -46,6 +47,13 @@ public sealed class AlpacaAutoScanClient(HttpClient client, IConfiguration confi
     private readonly string? _key = configuration["MarketData:Alpaca:ApiKey"] ?? Environment.GetEnvironmentVariable("ALPACA_API_KEY");
     private readonly string? _secret = configuration["MarketData:Alpaca:ApiSecret"] ?? Environment.GetEnvironmentVariable("ALPACA_API_SECRET");
     private readonly string _dailyFeed = (configuration["MarketData:Alpaca:DailyFeed"] ?? "").Trim().ToLowerInvariant();
+
+    /// <summary>
+    /// PURPOSE: The feed for live snapshots and 1m/5m bars: "sip" only when MarketData:Alpaca:Feed is exactly sip,
+    /// otherwise "iex", so a missing or mistyped value never sends a recent SIP request.
+    /// WHEN CALLED: By every live snapshot and bar request.
+    /// </summary>
+    public string LiveFeed => string.Equals(configuration["MarketData:Alpaca:Feed"]?.Trim(), "sip", StringComparison.OrdinalIgnoreCase) ? "sip" : "iex";
 
     /// <summary>PURPOSE: True when Alpaca credentials are configured. WHEN CALLED: Before each scan run.</summary>
     public bool IsConfigured => !string.IsNullOrWhiteSpace(_key) && !string.IsNullOrWhiteSpace(_secret);
@@ -126,46 +134,46 @@ public sealed class AlpacaAutoScanClient(HttpClient client, IConfiguration confi
     }
 
     /// <summary>
-    /// PURPOSE: Reads IEX snapshots (latest trade and IEX previous daily bar) for many symbols.
+    /// PURPOSE: Reads live-feed snapshots (latest trade and previous daily bar) for many symbols.
     /// WHEN CALLED: Once per scan run for the whole universe.
     /// </summary>
-    public async Task<IReadOnlyDictionary<string, AutoScanSnapshot>> GetIexLatestTradesAsync(IReadOnlyList<string> symbols, List<AutoScanSourceStatus> log, CancellationToken ct)
+    public async Task<IReadOnlyDictionary<string, AutoScanSnapshot>> GetLatestTradesAsync(IReadOnlyList<string> symbols, List<AutoScanSourceStatus> log, CancellationToken ct)
     {
         var result = new Dictionary<string, AutoScanSnapshot>(StringComparer.OrdinalIgnoreCase);
         foreach (var chunk in symbols.Chunk(SymbolChunk))
         {
-            var (status, body) = await SendAsync($"v2/stocks/snapshots?symbols={Uri.EscapeDataString(string.Join(',', chunk))}&feed=iex", ct);
-            if (status != HttpStatusCode.OK) { log.Add(Fail("snapshots (latest trade)", "iex", status, body)); continue; }
+            var (status, body) = await SendAsync($"v2/stocks/snapshots?symbols={Uri.EscapeDataString(string.Join(',', chunk))}&feed={LiveFeed}", ct);
+            if (status != HttpStatusCode.OK) { log.Add(Fail("snapshots (latest trade)", LiveFeed, status, body)); continue; }
             var parsed = ParseSnapshots(body);
             foreach (var pair in parsed) result[pair.Key] = pair.Value;
-            log.Add(new AutoScanSourceStatus("snapshots (latest trade)", "iex", (int)status, true, parsed.Count, null));
+            log.Add(new AutoScanSourceStatus("snapshots (latest trade)", LiveFeed, (int)status, true, parsed.Count, null));
         }
         return result;
     }
 
     /// <summary>
-    /// PURPOSE: Reads completed 5m IEX bars for many symbols between from and to (paged), keeping only regular-session
+    /// PURPOSE: Reads completed 5m live-feed bars for many symbols between from and to (paged), keeping only regular-session
     /// bars whose close time is at or before <paramref name="nowUtc"/>.
     /// WHEN CALLED: Once per scan run for symbols that pass the price prefilter.
     /// </summary>
-    public Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetIexFiveMinuteBarsAsync(
+    public Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetFiveMinuteBarsAsync(
         IReadOnlyList<string> symbols, DateTimeOffset from, DateTimeOffset nowUtc, List<AutoScanSourceStatus> log, CancellationToken ct) =>
-        GetIexBarsAsync(symbols, from, nowUtc, "5Min", TimeSpan.FromMinutes(5), "5m bars", log, ct);
+        GetLiveBarsAsync(symbols, from, nowUtc, "5Min", TimeSpan.FromMinutes(5), "5m bars", log, ct);
 
     /// <summary>
-    /// PURPOSE: Reads completed 1m IEX regular-session bars (same rules as the 5m reader) for the Morning leaders'
+    /// PURPOSE: Reads completed 1m live-feed regular-session bars (same rules as the 5m reader) for the Morning leaders'
     /// distance from VWAP, measured like the READY 1M extension block.
     /// WHEN CALLED: Once per scan run after the opening drive, for the Morning leaders only (at most 20 symbols).
     /// </summary>
-    public Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetIexOneMinuteBarsAsync(
+    public Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetOneMinuteBarsAsync(
         IReadOnlyList<string> symbols, DateTimeOffset from, DateTimeOffset nowUtc, List<AutoScanSourceStatus> log, CancellationToken ct) =>
-        GetIexBarsAsync(symbols, from, nowUtc, "1Min", TimeSpan.FromMinutes(1), "1m bars (Morning leaders)", log, ct);
+        GetLiveBarsAsync(symbols, from, nowUtc, "1Min", TimeSpan.FromMinutes(1), "1m bars (Morning leaders)", log, ct);
 
     /// <summary>
-    /// PURPOSE: Shared paged multi-symbol IEX bar reader; keeps only completed regular-session bars.
+    /// PURPOSE: Shared paged multi-symbol live-feed bar reader; keeps only completed regular-session bars.
     /// WHEN CALLED: By the 5m and 1m bar readers.
     /// </summary>
-    private async Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetIexBarsAsync(
+    private async Task<IReadOnlyDictionary<string, List<AutoScanBar>>> GetLiveBarsAsync(
         IReadOnlyList<string> symbols, DateTimeOffset from, DateTimeOffset nowUtc, string alpacaTimeframe, TimeSpan timeframe,
         string label, List<AutoScanSourceStatus> log, CancellationToken ct)
     {
@@ -179,14 +187,14 @@ public sealed class AlpacaAutoScanClient(HttpClient client, IConfiguration confi
                 var url = $"v2/stocks/bars?symbols={Uri.EscapeDataString(string.Join(',', chunk))}&timeframe={alpacaTimeframe}" +
                           $"&start={Uri.EscapeDataString(from.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))}" +
                           $"&end={Uri.EscapeDataString(nowUtc.UtcDateTime.ToString("O", CultureInfo.InvariantCulture))}" +
-                          "&limit=10000&feed=iex&adjustment=split&sort=asc" +
+                          "&limit=10000&feed=" + LiveFeed + "&adjustment=split&sort=asc" +
                           (pageToken is null ? "" : "&page_token=" + Uri.EscapeDataString(pageToken));
                 var (status, body) = await SendAsync(url, ct);
-                if (status != HttpStatusCode.OK) { log.Add(Fail(label, "iex", status, body)); break; }
+                if (status != HttpStatusCode.OK) { log.Add(Fail(label, LiveFeed, status, body)); break; }
                 pageToken = ParseBars(body, result, nowUtc, timeframe);
                 pages++;
             } while (pageToken is not null && pages < 20);
-            log.Add(new AutoScanSourceStatus(label, "iex", 200, true, chunk.Count(s => result.ContainsKey(s)), pages >= 20 ? "Stopped after 20 pages." : null));
+            log.Add(new AutoScanSourceStatus(label, LiveFeed, 200, true, chunk.Count(s => result.ContainsKey(s)), pages >= 20 ? "Stopped after 20 pages." : null));
         }
         return result;
     }
@@ -282,7 +290,7 @@ public sealed class AlpacaAutoScanClient(HttpClient client, IConfiguration confi
         return rows;
     }
 
-    /// <summary>PURPOSE: Parses a multi-symbol snapshots response (top-level object keyed by symbol). WHEN CALLED: By <see cref="GetIexLatestTradesAsync"/> and unit tests.</summary>
+    /// <summary>PURPOSE: Parses a multi-symbol snapshots response (top-level object keyed by symbol). WHEN CALLED: By <see cref="GetLatestTradesAsync"/> and unit tests.</summary>
     public static Dictionary<string, AutoScanSnapshot> ParseSnapshots(string body)
     {
         using var doc = JsonDocument.Parse(body);

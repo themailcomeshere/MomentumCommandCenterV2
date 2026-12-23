@@ -357,7 +357,7 @@ public sealed class AutoMomentumScanService
             var symbols = universe.Keys.OrderBy(s => s, StringComparer.Ordinal).ToArray();
 
             // 2. Live price (IEX latest trade) and prior completed close.
-            var snapshots = await _client.GetIexLatestTradesAsync(symbols, log, ct);
+            var snapshots = await _client.GetLatestTradesAsync(symbols, log, ct);
             IReadOnlyDictionary<string, decimal> priorSip = new Dictionary<string, decimal>();
             if (_client.UsesDelayedSipDaily)
                 priorSip = await _client.GetPriorSipClosesAsync(symbols, sessionDate, nowUtc, log, ct);
@@ -410,7 +410,7 @@ public sealed class AutoMomentumScanService
                 .Select(r => r.Symbol).Take(150).ToArray();
             var bars = barSymbols.Length == 0
                 ? new Dictionary<string, List<AutoScanBar>>()
-                : await _client.GetIexFiveMinuteBarsAsync(barSymbols, nowUtc.AddDays(-6), nowUtc, log, ct);
+                : await _client.GetFiveMinuteBarsAsync(barSymbols, nowUtc.AddDays(-6), nowUtc, log, ct);
 
             // 4. Exclusion watchlist (hard block).
             HashSet<string> excluded;
@@ -475,11 +475,11 @@ public sealed class AutoMomentumScanService
         if (!AutoScanPhases.MeasuresLeaders(phase.Code)) return top.Select(s => AutoScanPhases.Unmeasured(s, phase.Code)).ToList();
         var open = AutoScanPhases.EasternUtc(sessionDate.ToDateTime(TimeOnly.MinValue), new TimeSpan(9, 30, 0));
         IReadOnlyDictionary<string, List<AutoScanBar>> bars;
-        try { bars = await _client.GetIexOneMinuteBarsAsync(top.Select(s => s.Symbol).ToList(), open, nowUtc, log, ct); }
+        try { bars = await _client.GetOneMinuteBarsAsync(top.Select(s => s.Symbol).ToList(), open, nowUtc, log, ct); }
         catch (HttpRequestException ex)
         {
             // The leaders read DATA? (no bars); the scan itself still completes.
-            log.Add(new AutoScanSourceStatus("1m bars (Morning leaders)", "iex", null, false, 0, ex.Message));
+            log.Add(new AutoScanSourceStatus("1m bars (Morning leaders)", _client.LiveFeed, null, false, 0, ex.Message));
             bars = new Dictionary<string, List<AutoScanBar>>();
         }
         await EnsureLeaderDailyAtrAsync(top.Select(s => s.Symbol).ToList(), sessionDate, nowUtc, log, ct);
