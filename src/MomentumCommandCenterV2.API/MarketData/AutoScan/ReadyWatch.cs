@@ -64,6 +64,20 @@ public static partial class ReadyWatchRules
     private static partial System.Text.RegularExpressions.Regex ExtendedEntryPattern();
 
     /// <summary>
+    /// METHOD: IsSessionOpen
+    /// PURPOSE: True from 09:30 ET until that day's regular close on a trading session, so the watcher stops at 13:00 ET
+    /// on early-close days instead of assessing after-hours bars.
+    /// WHEN CALLED: Once per watcher loop and by unit tests.
+    /// </summary>
+    public static bool IsSessionOpen(DateTimeOffset nowUtc)
+    {
+        var date = AutoMomentumScanRules.EasternDate(nowUtc);
+        return AutoMomentumScanRules.IsRegularSessionBar(nowUtc)
+            && ReadyOutcomeRules.SessionCloseUtc(date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)) is { } close
+            && nowUtc < close;
+    }
+
+    /// <summary>
     /// METHOD: ExtendedEntryAtr
     /// PURPOSE: The 1M distance above VWAP in ATR when the engine says every entry condition passed except the extension
     /// block (its own reason text); null for any other reason. Opening hold and thin coverage are decided earlier by the
@@ -419,7 +433,7 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
             try
             {
                 var date = AutoMomentumScanRules.EasternDate(started);
-                if (AutoMomentumScanRules.IsRegularSessionBar(started) && BoringOvernight.UsEquitiesSessionCalendar.IsTradingSession(date))
+                if (ReadyWatchRules.IsSessionOpen(started))
                     await CycleAsync(date, max, sound, stoppingToken);
                 else store.SetStatus(true, sound, "Waiting for the regular session (09:30-16:00 ET; 07:30-14:00 AZ in standard time).");
             }
