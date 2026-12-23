@@ -6,6 +6,7 @@ Approved by the operator 2026-12-14 ("Approve, build scorecard"). The observe-on
 
 - **INTRADAY MOMENTUM EXECUTION READY** watcher alerts only. HOT · EXTENDED stays observe-only either way.
 - Counted sessions only (the existing session and restart rules).
+- The 2026-12-24 early-close session counts (operator "Count it" 2026-12-23); its window is 07:30-11:00 AZ.
 - The **first** alert per symbol per session, so repeats of one stock do not dominate.
 - Price change from the alert's reference close **60 minutes** later, exact IEX bar only (alerts in the last hour are not scored). Each session gives one median and one mean.
 

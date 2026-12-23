@@ -55,7 +55,7 @@ Schwab and broker reconciliation stay parked at the bottom.
 2. Same workspace, step **4 READY check**, 12:00-14:00 AZ: **Use Top 4** (or **Use shortlist (up to 12)**), then **Check READY now**.
 3. **WORKSPACE** = **INTRADAY MOMENTUM**: compare about two EXECUTION READY alerts with the Thinkorswim 1M chart (bubble visible, bubble bar hovered) and send the screenshots.
 4. Optional decisions, not urgent: the 4 proposed extra conditions in `docs/Engineering/Go-No-Go-Numbers-20261218.md`; delayed SIP 1m bars for the plan simulation only.
-5. **2026-12-24** closes early (11:00 AZ). Whether it counts as a session is not yet decided.
+5. **2026-12-24** closes early (11:00 AZ) and **counts** (operator "Count it" 2026-12-23): MCC must run 07:30-11:00 AZ with no restart. The READY watcher does not stop at the early close; ignore any alert after 11:00 AZ.
 
 **Each trading day**
 1. Computer awake before 07:30 (02:00 for the whole gap watch). MCC is already running; do not restart it 07:30-14:00.
