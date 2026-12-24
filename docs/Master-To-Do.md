@@ -1,6 +1,6 @@
 # Momentum Command Center — Master To-Do
 
-**Updated:** 2026-12-23 (cleanup: finished and superseded items moved to the archive; nothing was marked done).
+**Updated:** 2026-12-24 (12-23 and 12-24 counted; 2026-12-23 cleanup: finished and superseded items moved to the archive; nothing was marked done).
 **Working branch:** `feature/opportunity-quality-classification` (do not modify `master`)
 **Main Dashboard:** `frontend/index.html` at `http://localhost:53360/`
 **Current handoff:** [NewChatHandoff-20261214.md](NewChatHandoff-20261214.md) · **Daily use:** [MCC-Operator-Guide.md](MCC-Operator-Guide.md)
@@ -12,14 +12,13 @@ This is the authoritative checklist. Each open item appears once, tagged **[Repo
 
 ## Next operator actions
 
-**This is the only current list (2026-12-23); it replaces every earlier one.** Times are AZ standard time.
+**This is the only current list (2026-12-24); it replaces every earlier one.** Times are AZ standard time. MCC was restarted on 2026-12-24 at 13:15 on `ee636bb` (787/787 tests passed locally) and has the early-close fix. The market is closed 2026-12-25.
 
-1. After 14:00 on 12-23, or before 07:30 on 12-24: restart MCC (stops the READY watcher at early closes). It stays on IEX.
-2. **WORKSPACE** = **BORING OVERNIGHT**, step **1**: rerun the Overnight scan in Thinkorswim, export, **Import TOS CSV** (MCC holds the 2026-12-15 scan).
+1. **2026-12-28, before 07:30:** open `http://localhost:53360/`. If it does not load, start MCC with `explorer.exe "$env:LOCALAPPDATA\MomentumCommandCenterV2\start-mcc.cmd"`.
+2. **2026-12-28, WORKSPACE** = **BORING OVERNIGHT**, step **1**: rerun the Overnight scan in Thinkorswim, export, **Import TOS CSV** (MCC holds the 2026-12-15 scan).
 3. Same workspace, step **4 READY check**, 12:00-14:00: **Use Top 4** (or **Use shortlist (up to 12)**), then **Check READY now**.
 4. **WORKSPACE** = **INTRADAY MOMENTUM**: send one or two Thinkorswim 1M comparisons with the bubble bar hovered.
 5. After 14:16: ask Claude for a sitrep so the session is counted.
-6. **2026-12-24** closes at 11:00 and **counts**: MCC runs 07:30-11:00 with no restart.
 
 ## Every trading day
 
@@ -28,11 +27,11 @@ This is the authoritative checklist. Each open item appears once, tagged **[Repo
 
 ## Road to "go"
 
-Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), [Overnight](Engineering/Automated-Overnight-Pass-Criteria-Proposed-20261215.md), [go/no-go numbers](Engineering/Go-No-Go-Numbers-20261218.md). Figures as of 2026-12-23.
+Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), [Overnight](Engineering/Automated-Overnight-Pass-Criteria-Proposed-20261215.md), [go/no-go numbers](Engineering/Go-No-Go-Numbers-20261218.md). Figures as of 2026-12-24.
 
-- [ ] **[Operator]** Intraday signal: 7 of 20 counted sessions, typical result -0.17% (needs +0.20%). Counted dates: `src/MomentumCommandCenterV2.API/App_Data/observe-only-review.json`.
+- [ ] **[Operator]** Intraday signal: 9 of 20 counted sessions, 183 scored alerts, typical result -0.17% (needs +0.20%). Counted dates: `src/MomentumCommandCenterV2.API/App_Data/observe-only-review.json`.
 - [ ] **[Operator]** Thinkorswim 1M match: 1 of 4 (needs 20 compared, 90%). The three misses are explained by IEX: [replay](Research/TOS-1M-Mismatch-IEX-vs-SIP-20261223.md).
-- [ ] **[Repo]** Intraday plan shadow: -0.44% after cost and SPY, 11 sessions (needs +0.10%).
+- [ ] **[Repo]** Intraday plan shadow: -0.40% after cost and SPY, 13 sessions (needs +0.10%).
 - [ ] **[Operator]** Overnight Stage 0: 6 of 20 sessions, 12 of 60 trades.
 
 ## Decisions waiting on you
