@@ -35,6 +35,18 @@ public sealed class ReadyWatchTests
         Assert.Null(Read("{}").LastClose);
     }
 
+    /// <summary>The 1m bar feed is read from the assessment and saved with the alert; older rows stay without one.</summary>
+    [Fact]
+    public void Feed_IsReadAndSerialized_AndMissingStaysNull()
+    {
+        Assert.Equal("iex", Read("""{"oneMinute":{"feed":"iex"}}""").Feed);
+        Assert.Null(Read("{}").Feed);
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+        var alert = new ReadyWatchAlert("2026-12-28", DateTimeOffset.Parse("2026-12-28T15:00:00Z"), "AAA", 1.0, null, null, null, null, [], "sip");
+        Assert.Equal("sip", JsonSerializer.Deserialize<ReadyWatchAlert>(JsonSerializer.Serialize(alert, options), options)!.Feed);
+        Assert.Null(JsonSerializer.Deserialize<ReadyWatchAlert>("""{"sessionDate":"2026-12-24","symbol":"AAA","chaseReasons":[]}""", options)!.Feed);
+    }
+
     /// <summary>One alert per new READY; no repeat while it stays ready or inside five minutes.</summary>
     [Fact]
     public void ShouldAlert_OnlyOnNewReady()

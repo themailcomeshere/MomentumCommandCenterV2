@@ -18,7 +18,7 @@ MCC stays on IEX until the operator buys the entitlement and says so. Operator d
 
 ## Not changed
 - Dashboard and report text that says "IEX", and the `IEX_VOLUME_APPROX` / `IEX_GAPS_n` tags, still appear on SIP.
-- READY alert rows do not record their feed; the switch date separates the two.
+- READY, HOT · EXTENDED and extension-withheld rows record the 1m bar feed in `feed` (added 2026-12-24, after a restart on that code). Older rows have none and are not back-filled. The scorecard does not yet split by feed.
 
 ## Switch steps (outside 07:30-14:00 AZ)
 1. **[Operator]** Buy Alpaca Algo Trader Plus, then tell Claude.

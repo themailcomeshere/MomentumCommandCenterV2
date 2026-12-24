@@ -10,7 +10,7 @@ namespace MomentumCommandCenterV2.API.MarketData.AutoScan;
 /// WHEN CALLED: Built by <see cref="ReadyWatchRules.Read"/>.
 /// </summary>
 public sealed record ReadyWatchReading(bool Ready, string? EvaluationStatus, string? StateLabel, double? LastClose,
-    DateTimeOffset? BarUtc, double? ExtensionAtr, string? Quality, string? Reason, double? ExtendedEntryAtr = null);
+    DateTimeOffset? BarUtc, double? ExtensionAtr, string? Quality, string? Reason, double? ExtendedEntryAtr = null, string? Feed = null);
 
 /// <summary>
 /// TYPE: HotExtendedAlert
@@ -20,7 +20,7 @@ public sealed record ReadyWatchReading(bool Ready, string? EvaluationStatus, str
 /// WHEN CALLED: Written by <see cref="ReadyWatchStore"/>; returned by GET /api/market-data/ready-watch.
 /// </summary>
 public sealed record HotExtendedAlert(string SessionDate, DateTimeOffset AlertedAtUtc, string Symbol, double? LastClose,
-    DateTimeOffset? BarUtc, double ExtensionAtr, int HotScore, string? Reason);
+    DateTimeOffset? BarUtc, double ExtensionAtr, int HotScore, string? Reason, string? Feed = null);
 
 /// <summary>
 /// TYPE: ExtensionWithheldEvent
@@ -30,16 +30,17 @@ public sealed record HotExtendedAlert(string SessionDate, DateTimeOffset Alerted
 /// WHEN CALLED: Written by <see cref="ReadyWatchStore"/>; measured by the after-alert report as kind EXTENSION_WITHHELD.
 /// </summary>
 public sealed record ExtensionWithheldEvent(string SessionDate, DateTimeOffset AlertedAtUtc, string Symbol, double? LastClose,
-    DateTimeOffset? BarUtc, double ExtensionAtr, int? HotScore, string? Reason);
+    DateTimeOffset? BarUtc, double ExtensionAtr, int? HotScore, string? Reason, string? Feed = null);
 
 /// <summary>
 /// TYPE: ReadyWatchAlert
-/// PURPOSE: One EXECUTION READY the server watcher saw. LastClose is the last completed 1m close: a reference, never a
+/// PURPOSE: One EXECUTION READY the server watcher saw. Feed is the 1m bar feed it was computed from; it is null on
+/// rows written before 2026-12-24 and is never filled in afterwards. LastClose is the last completed 1m close: a reference, never a
 /// quote or a fill.
 /// WHEN CALLED: Written by <see cref="ReadyWatchStore"/>; returned by GET /api/market-data/ready-watch.
 /// </summary>
 public sealed record ReadyWatchAlert(string SessionDate, DateTimeOffset AlertedAtUtc, string Symbol, double? LastClose,
-    DateTimeOffset? BarUtc, double? ExtensionAtr, string? Quality, string? Reason, IReadOnlyList<string> ChaseReasons);
+    DateTimeOffset? BarUtc, double? ExtensionAtr, string? Quality, string? Reason, IReadOnlyList<string> ChaseReasons, string? Feed = null);
 
 /// <summary>
 /// TYPE: ReadyWatchSnapshot
@@ -137,7 +138,7 @@ public static partial class ReadyWatchRules
         return new ReadyWatchReading(ready, status, label, Number(Child(one, "close")),
             DateTimeOffset.TryParse(barText, out var bar) ? bar : null, Number(Child(one, "extensionAtr")),
             Text(Child(Child(root, "opportunityQuality"), "classification")), reason,
-            status == "EVALUATED" && !ready ? ExtendedEntryAtr(reason) : null);
+            status == "EVALUATED" && !ready ? ExtendedEntryAtr(reason) : null, Text(Child(one, "feed")));
     }
 
     /// <summary>
@@ -474,14 +475,14 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
                 _extState[symbol] = (extNow, extNew ? now : extPrevious.LastAlert);
                 if (extNew)
                     store.AppendExtensionWithheld(new ExtensionWithheldEvent(date.ToString("yyyy-MM-dd"), now, symbol, reading.LastClose, reading.BarUtc,
-                        reading.ExtendedEntryAtr!.Value, hotScore, reading.Reason));
+                        reading.ExtendedEntryAtr!.Value, hotScore, reading.Reason, reading.Feed));
                 var hotPrevious = _hotState.GetValueOrDefault(symbol);
                 var hotAlert = ReadyWatchRules.ShouldAlert(hotNow, hotPrevious.WasReady, hotPrevious.LastAlert, now);
                 _hotState[symbol] = (hotNow, hotAlert ? now : hotPrevious.LastAlert);
                 if (hotAlert)
                 {
                     store.AppendHotExtended(new HotExtendedAlert(date.ToString("yyyy-MM-dd"), now, symbol, reading.LastClose, reading.BarUtc,
-                        reading.ExtendedEntryAtr!.Value, hotScore!.Value, reading.Reason));
+                        reading.ExtendedEntryAtr!.Value, hotScore!.Value, reading.Reason, reading.Feed));
                     logger.LogInformation("READY watcher: HOT EXTENDED {Symbol} (Hot {Hot}, {Atr} ATR).", symbol, hotScore, reading.ExtendedEntryAtr);
                     newHot.Add(symbol);
                     if (sound && !store.SoundMuted) store.SetSoundStatus(await sink.AlertHotExtendedAsync([symbol], ct));
@@ -491,7 +492,7 @@ public sealed class ReadyWatchWorker(AutoMomentumScanService scan, LiveSymbolAss
                 _state[symbol] = (reading.Ready, alert ? now : previous.LastAlert);
                 if (!alert) continue;
                 store.Append(new ReadyWatchAlert(date.ToString("yyyy-MM-dd"), now, symbol, reading.LastClose, reading.BarUtc,
-                    reading.ExtensionAtr, reading.Quality, reading.Reason, candidate.ChaseReasons ?? []));
+                    reading.ExtensionAtr, reading.Quality, reading.Reason, candidate.ChaseReasons ?? [], reading.Feed));
                 logger.LogInformation("READY watcher: EXECUTION READY {Symbol}.", symbol);
                 newReady.Add(symbol);
                 // Sound at once: the 1M window lasts about two bars, so it does not wait for the rest of the list.
