@@ -12,10 +12,10 @@ This is the authoritative checklist. Each open item appears once, tagged **[Repo
 
 ## Next operator actions
 
-**This is the only current list (2026-12-24); it replaces every earlier one.** Times are AZ standard time. MCC was restarted on 2026-12-24 at 13:15 on `ee636bb` (787/787 tests passed locally) and has the early-close fix. The market is closed 2026-12-25.
+**This is the only current list (2026-12-29); it replaces every earlier one.** Times are AZ standard time. MCC has run on `21519b9` since 2026-12-28 08:36, so 2026-12-28 missed the start and is left uncounted.
 
-1. **Before 07:30 on 2026-12-28:** restart MCC so alert rows record their feed: `.\scripts\MCC.ps1 stop`, then `.\scripts\Get-Latest-And-Test.ps1`, then `explorer.exe "$env:LOCALAPPDATA\MomentumCommandCenterV2\start-mcc.cmd"`. Check that `http://localhost:53360/` loads.
-2. **2026-12-28, WORKSPACE** = **BORING OVERNIGHT**, step **1**: rerun the Overnight scan in Thinkorswim, export, **Import TOS CSV** (MCC holds the 2026-12-15 scan).
+1. Today: no MCC restart or Claude app restart before 14:00 (MCC was started from the app's terminal).
+2. **WORKSPACE** = **BORING OVERNIGHT**, step **1**: rerun the Overnight scan in Thinkorswim, export, **Import TOS CSV** (MCC holds the 2026-12-15 scan).
 3. Same workspace, step **4 READY check**, 12:00-14:00: **Use Top 4** (or **Use shortlist (up to 12)**), then **Check READY now**.
 4. **WORKSPACE** = **INTRADAY MOMENTUM**: send one or two Thinkorswim 1M comparisons with the bubble bar hovered.
 5. After 14:16: ask Claude for a sitrep so the session is counted.
