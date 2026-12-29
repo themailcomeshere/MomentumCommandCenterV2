@@ -12,13 +12,12 @@ This is the authoritative checklist. Each open item appears once, tagged **[Repo
 
 ## Next operator actions
 
-**This is the only current list (2026-12-29); it replaces every earlier one.** Times are AZ standard time. MCC has run on `21519b9` since 2026-12-28 08:36, so 2026-12-28 missed the start and is left uncounted.
+**This is the only current list (2026-12-29, after the close); it replaces every earlier one.** Times are AZ standard time.
 
-1. Today: no MCC restart or Claude app restart before 14:00 (MCC was started from the app's terminal).
-2. **WORKSPACE** = **BORING OVERNIGHT**, step **1**: rerun the Overnight scan in Thinkorswim, export, **Import TOS CSV** (MCC holds the 2026-12-15 scan).
-3. Same workspace, step **4 READY check**, 12:00-14:00: **Use Top 4** (or **Use shortlist (up to 12)**), then **Check READY now**.
-4. **WORKSPACE** = **INTRADAY MOMENTUM**: send one or two Thinkorswim 1M comparisons with the bubble bar hovered.
-5. After 14:16: ask Claude for a sitrep so the session is counted.
+1. Today: keep the Claude app open until the extended signal test finishes (about 17:00).
+2. Before 07:30 on 2026-12-30: confirm MCC is running (`http://localhost:53360/` loads).
+3. 2026-12-30, **WORKSPACE** = **INTRADAY MOMENTUM**: send Thinkorswim 1M comparisons when an alert appears.
+4. 2026-12-30, **WORKSPACE** = **BORING OVERNIGHT**, 12:00-14:00: step **1** **Import TOS CSV**, then step **4 READY check**: **Use Top 4**, **Check READY now**. Check each company investor-relations page for earnings while the Nasdaq calendar is not responding.
 
 ## Every trading day
 
@@ -27,11 +26,11 @@ This is the authoritative checklist. Each open item appears once, tagged **[Repo
 
 ## Road to "go"
 
-Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), [Overnight](Engineering/Automated-Overnight-Pass-Criteria-Proposed-20261215.md), [go/no-go numbers](Engineering/Go-No-Go-Numbers-20261218.md). Figures as of 2026-12-24.
+Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), [Overnight](Engineering/Automated-Overnight-Pass-Criteria-Proposed-20261215.md), [go/no-go numbers](Engineering/Go-No-Go-Numbers-20261218.md). Figures as of 2026-12-29 (Overnight: 2026-12-24).
 
-- [ ] **[Operator]** Intraday signal: 9 of 20 counted sessions, 183 scored alerts, typical result -0.17% (needs +0.20%). Counted dates: `src/MomentumCommandCenterV2.API/App_Data/observe-only-review.json`.
+- [ ] **[Operator]** Intraday signal: 10 of 20 counted sessions, 196 scored alerts, typical result -0.27% (needs +0.20%). Counted dates: `src/MomentumCommandCenterV2.API/App_Data/observe-only-review.json`.
 - [ ] **[Operator]** Thinkorswim 1M match: 7 of 12 (needs 20 compared, 90%). MRVL 2026-12-29 matched on the 13:37 bar (screenshot). VELO 2026-12-29 08:51 bar recorded as a mismatch (Thinkorswim PREPARE TO SELL). ALOY 2026-12-29 matched on the 08:37 bar. Rule (operator 2026-12-29): a match means Thinkorswim is still READY on MCC's alert bar. RGTI and IONQ 2026-12-29 matched on the 08:35 bar (read from screenshots); UAMY matched on 08:30 under that rule (Thinkorswim first showed READY on 08:29). USAR 2026-12-29 matched (MCC READY and Thinkorswim bubble both on the 08:30 bar; read from the screenshot). ANT 2026-12-29 recorded as a mismatch (MCC READY on the 08:17 bar; Thinkorswim appears to show READY near 08:14, expired by 08:17; bar times read from the screenshot; not replayed). The three earlier misses are explained by IEX: [replay](Research/TOS-1M-Mismatch-IEX-vs-SIP-20261223.md).
-- [ ] **[Repo]** Intraday plan shadow: -0.40% after cost and SPY, 13 sessions (needs +0.10%).
+- [ ] **[Repo]** Intraday plan shadow: -0.41% after cost and SPY, 15 sessions (needs +0.10%).
 - [ ] **[Operator]** Overnight Stage 0: 6 of 20 sessions, 12 of 60 trades.
 
 ## Decisions waiting on you
