@@ -19,7 +19,7 @@ Approved by the operator 2026-12-14 ("Approve, build scorecard"). The observe-on
 | 3 | Consistency | Daily median above zero on at least **60%** of sessions |
 | 4 | Losses included | Mean of the daily means above zero |
 | 5 | Better than the market | Median of daily medians still above zero after subtracting SPY over the same 60 minutes |
-| 6 | Matches Thinkorswim | At least **20** alerts compared on the TOS 1-minute chart, with 90% matching |
+| 6 | Matches Thinkorswim | At least **20** alerts compared on the TOS 1-minute chart, with 90% matching. A match means Thinkorswim is still READY on MCC's alert bar (operator 2026-12-29) |
 
 ## Review points
 
