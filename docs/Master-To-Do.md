@@ -14,10 +14,9 @@ This is the authoritative checklist. Each open item appears once, tagged **[Repo
 
 **This is the only current list (2026-12-29, after the close); it replaces every earlier one.** Times are AZ standard time.
 
-1. Today: keep the Claude app open until the extended signal test finishes (about 17:00).
-2. Before 07:30 on 2026-12-30: confirm MCC is running (`http://localhost:53360/` loads).
-3. 2026-12-30, **WORKSPACE** = **INTRADAY MOMENTUM**: send Thinkorswim 1M comparisons when an alert appears.
-4. 2026-12-30, **WORKSPACE** = **BORING OVERNIGHT**, 12:00-14:00: step **1** **Import TOS CSV**, then step **4 READY check**: **Use Top 4**, **Check READY now**. Check each company investor-relations page for earnings while the Nasdaq calendar is not responding.
+1. Before 07:30 on 2026-12-30: confirm MCC is running (`http://localhost:53360/` loads).
+2. 2026-12-30, **WORKSPACE** = **INTRADAY MOMENTUM**: send Thinkorswim 1M comparisons when an alert appears.
+3. 2026-12-30, **WORKSPACE** = **BORING OVERNIGHT**, 12:00-14:00: step **1** **Import TOS CSV**, then step **4 READY check**: **Use Top 4**, **Check READY now**. Check each company investor-relations page for earnings while the Nasdaq calendar is not responding.
 
 ## Every trading day
 
@@ -36,6 +35,7 @@ Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), 
 ## Decisions waiting on you
 
 - [x] **[Repo]** 2026-12-29 signal-outcome study, nine sessions: 60-minute typical result SIP +0.14% (338 alerts, 6 of 9 days positive) vs IEX -0.15% (172); pass mark +0.20%; both ranges include zero. No formula change supported: [study](Research/Signal-Outcome-SIP-vs-IEX-20261229.md).
+- [x] **[Repo]** 2026-12-29 extended test, 24 earlier sessions, rules fixed beforehand: signal not shown (typical +0.10%, 58% of days positive; pass marks +0.20% and 60%); none of three rule candidates supported, so no formula change: [results](Research/Signal-Outcome-Extended-20261229.md).
 - [ ] **[Operator]** Real-time consolidated feed: Alpaca **Algo Trader Plus**, "$99 / month" (read 2026-12-23; professional-subscriber terms not stated). MCC is prepared, still on IEX: [switch steps](Engineering/SIP-Feed-Switch-20261223.md). If bought, decide whether the counted sessions restart.
 - [ ] **[Operator]** The 4 proposed extra conditions in the [go/no-go numbers](Engineering/Go-No-Go-Numbers-20261218.md).
 - [ ] **[Operator]** Allow delayed SIP 1m bars for the intraday plan simulation (IEX misses a minute on about a third of first alerts).
