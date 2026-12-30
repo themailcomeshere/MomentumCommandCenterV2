@@ -12,11 +12,13 @@ This is the authoritative checklist. Each open item appears once, tagged **[Repo
 
 ## Next operator actions
 
-**This is the only current list (2026-12-29, after the close); it replaces every earlier one.** Times are AZ standard time.
+**This is the only current list (2026-12-30, after the close); it replaces every earlier one.** Times are AZ standard time.
 
-1. Before 07:30 on 2026-12-30: confirm MCC is running (`http://localhost:53360/` loads).
-2. 2026-12-30, **WORKSPACE** = **INTRADAY MOMENTUM**: send Thinkorswim 1M comparisons when an alert appears.
-3. 2026-12-30, **WORKSPACE** = **BORING OVERNIGHT**, 12:00-14:00: step **1** **Import TOS CSV**, then step **4 READY check**: **Use Top 4**, **Check READY now**. Check each company investor-relations page for earnings while the Nasdaq calendar is not responding.
+1. Before 07:30 on 2026-12-31: confirm MCC is running (`http://localhost:53360/` loads). Press Ctrl+F5 once to load the Top 4 refill change.
+2. 2026-12-31, **WORKSPACE** = **INTRADAY MOMENTUM**: send Thinkorswim 1M comparisons when an alert appears.
+3. 2026-12-31, **WORKSPACE** = **BORING OVERNIGHT**, 12:00-14:00: step **1** **Import TOS CSV**, then step **4 READY check**: **Use Top 4**, **Check READY now**. Check each company investor-relations page for earnings while the earnings calendar line shows DATA?.
+
+2026-12-30 is **not counted** (operator "Keep it uncounted", 2026-12-30): MCC started late, at 08:16. The count stays 10 of 20 sessions.
 
 ## Every trading day
 
