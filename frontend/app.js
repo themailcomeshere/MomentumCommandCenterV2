@@ -3412,7 +3412,11 @@ async function runReadyCheck(auto=false){
  let ready=0;
  try{
   const skipped=[];
+  // 2026-12-30 (operator request): when a check blocks a pick and MCC refills the box with the next rank, that
+  // replacement is checked in the same run (then the one after it, if it is blocked too). Never for a typed list.
+  const box=$("overnightReadySymbols");const mccFilled=!!box&&box.value===readyAutoFilledValue;const startCount=symbols.length;
   for(const symbol of symbols){
+   if(symbols.indexOf(symbol)>=startCount&&!readySymbols().includes(symbol))continue;
    if(auto&&readyCardBusy(symbol)){skipped.push(symbol);continue;}
    if(status)status.textContent="Capturing 20-session history and live inputs for "+symbol+"…";
    let captureNote="capture OK";
@@ -3421,7 +3425,9 @@ async function runReadyCheck(auto=false){
    if(status)status.textContent="Checking READY for "+symbol+"…";
    try{const result=await readyPost("/api/boring-overnight/ready/evaluate",{symbol,operatorPrice:readyState.operatorPrices[symbol]??null,scanDate:scan.date||null,pool:overnightPoolOf(symbol)});if(result.status==="READY")ready++;handleReadyResult(result,captureNote);}
    catch(error){const host=$("overnightReadyCards");if(host){const c=readyEl("article","ready-card ready-DATA");c.dataset.symbol=symbol;c.append(readyEl("strong",null,symbol+" — check failed: "+error.message));const old=[...host.children].find(x=>x.dataset.symbol===symbol);if(old)old.replaceWith(c);else host.append(c);}}
+   if(mccFilled&&box.value===readyAutoFilledValue&&symbols.length<20)for(const next of readySymbols())if(!symbols.includes(next))symbols.push(next);
   }
+  if(symbols.length>startCount)void postOvernightWatchList(readySymbols());
   if(status)status.textContent=(auto?"Auto re-check: ":"")+"Checked "+(symbols.length-skipped.length)+" symbol(s) at "+readyAz(new Date().toISOString())+": "+ready+" READY. No order was sent."+(scan.stale?" ⚠ The imported scan is from "+scan.date+", not today: these checks are logged as stale-source and are not counted in Stage 0.":"")+(skipped.length?" Skipped while you type: "+skipped.join(", ")+" (save or click Check READY now).":"");
  }finally{readyState.running=false;if(button)button.disabled=false;}
 }

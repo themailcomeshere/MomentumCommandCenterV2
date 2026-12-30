@@ -34,6 +34,7 @@ Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), 
 
 ## Decisions waiting on you
 
+- [x] **[Repo]** 2026-12-30: READY check refills the Top 4: a pick blocked during the run is replaced by the next rank and checked in the same run (operator request). Typed lists are unchanged. Node harness with stubbed checks passed; not yet seen live in the browser.
 - [x] **[Repo]** 2026-12-29 signal-outcome study, nine sessions: 60-minute typical result SIP +0.14% (338 alerts, 6 of 9 days positive) vs IEX -0.15% (172); pass mark +0.20%; both ranges include zero. No formula change supported: [study](Research/Signal-Outcome-SIP-vs-IEX-20261229.md).
 - [x] **[Repo]** 2026-12-29 extended test, 24 earlier sessions, rules fixed beforehand: signal not shown (typical +0.10%, 58% of days positive; pass marks +0.20% and 60%); none of three rule candidates supported, so no formula change: [results](Research/Signal-Outcome-Extended-20261229.md).
 - [x] **[Repo]** 2026-12-30 READY entry with sell-signal exits, 24 sessions: not shown for any version (typical trade TOS `SELL` -0.33%, `PREPARE TO SELL` -0.18%, MCC sell -0.04%; pass mark +0.20%): [results](Research/Signal-Exit-Test-20261230.md).
