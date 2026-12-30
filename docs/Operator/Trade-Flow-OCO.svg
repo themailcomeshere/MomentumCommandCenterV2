@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 1240" width="900" height="1240" font-family="Segoe UI, Arial, sans-serif">
+<rect width="900" height="1240" fill="#ffffff"/>
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" fill="#333"/></marker></defs>
+<text x="450" y="34" font-size="19" font-weight="700" text-anchor="middle" fill="#111">READY to SELL: one buy ticket with its exits attached (TOS, 1M chart)</text>
+<text x="450" y="58" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Practice in paperMoney first. These signals did not pass testing on 2026-12-30.</text>
+<rect x="240" y="80" width="420" height="80" rx="10" fill="#fff5cc" stroke="#b58900" stroke-width="2"/>
+<text x="450.0" y="105.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">PREPARE TO BUY</text>
+<text x="450.0" y="125.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Fill in a "TRG w/bracket" (1st trgs OCO) ticket:</text>
+<text x="450.0" y="145.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">limit buy + limit sell + stop. DO NOT SEND.</text>
+<rect x="240" y="200" width="420" height="70" rx="10" fill="#dcf5dc" stroke="#1a7f37" stroke-width="2"/>
+<text x="450.0" y="230.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">EXECUTION READY, still there at bar close?</text>
+<text x="450.0" y="250.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Check the 1M bar has closed.</text>
+<rect x="690" y="200" width="190" height="70" rx="10" fill="#f3f3f3" stroke="#777" stroke-width="2"/>
+<text x="785.0" y="220.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">NO</text>
+<text x="785.0" y="240.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Do not send.</text>
+<text x="785.0" y="260.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Wait for the next one.</text>
+<rect x="240" y="310" width="420" height="60" rx="10" fill="#dcf5dc" stroke="#1a7f37" stroke-width="2"/>
+<text x="450.0" y="345.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">SEND the ticket</text>
+<rect x="240" y="410" width="420" height="70" rx="10" fill="#f3f3f3" stroke="#777" stroke-width="2"/>
+<text x="450.0" y="450.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">Did the buy fill quickly?</text>
+<rect x="690" y="410" width="190" height="70" rx="10" fill="#f3f3f3" stroke="#777" stroke-width="2"/>
+<text x="785.0" y="430.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">NO</text>
+<text x="785.0" y="450.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Cancel the buy.</text>
+<text x="785.0" y="470.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Its exits cancel too.</text>
+<rect x="240" y="520" width="420" height="80" rx="10" fill="#e8eefc" stroke="#2f5fd0" stroke-width="2"/>
+<text x="450.0" y="545.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">Buy filled: two sells now work</text>
+<text x="450.0" y="565.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Limit sell ABOVE  |  Stop BELOW</text>
+<text x="450.0" y="585.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Monitor tab: check both are there, linked</text>
+<rect x="20" y="640" width="190" height="90" rx="10" fill="#ffdede" stroke="#c62828" stroke-width="2"/>
+<text x="115.0" y="660.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">Stop price hit</text>
+<text x="115.0" y="680.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Stop sells at market.</text>
+<text x="115.0" y="700.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Limit cancels.</text>
+<text x="115.0" y="720.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">DONE</text>
+<rect x="690" y="640" width="190" height="90" rx="10" fill="#dcf5dc" stroke="#1a7f37" stroke-width="2"/>
+<text x="785.0" y="660.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">Limit price hit</text>
+<text x="785.0" y="680.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Sold for a gain.</text>
+<text x="785.0" y="700.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Stop cancels.</text>
+<text x="785.0" y="720.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">DONE</text>
+<rect x="240" y="660" width="420" height="80" rx="10" fill="#fff5cc" stroke="#b58900" stroke-width="2"/>
+<text x="450.0" y="685.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">PREPARE TO SELL</text>
+<text x="450.0" y="705.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Open Cancel/Replace on the LIMIT sell.</text>
+<text x="450.0" y="725.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Set it near the price. DO NOT SEND.</text>
+<rect x="240" y="790" width="420" height="80" rx="10" fill="#ffdede" stroke="#c62828" stroke-width="2"/>
+<text x="450.0" y="815.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">SELL</text>
+<text x="450.0" y="835.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Set the limit to the BID (or just below).</text>
+<text x="450.0" y="855.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Send.</text>
+<rect x="240" y="920" width="420" height="80" rx="10" fill="#f3f3f3" stroke="#777" stroke-width="2"/>
+<text x="450.0" y="945.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">Did it fill?</text>
+<text x="450.0" y="965.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">If not, Cancel/Replace again at the new bid</text>
+<text x="450.0" y="985.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">until it fills.</text>
+<rect x="240" y="1050" width="420" height="70" rx="10" fill="#e8eefc" stroke="#2f5fd0" stroke-width="2"/>
+<text x="450.0" y="1080.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">DONE</text>
+<text x="450.0" y="1100.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Check Monitor: no position, no working orders.</text>
+<rect x="120" y="1150" width="660" height="66" rx="10" fill="#ffdede" stroke="#c62828" stroke-width="2"/>
+<text x="450.0" y="1178.0" font-size="15" font-weight="700" text-anchor="middle" fill="#111">13:55 AZ: still holding? Do the SELL step now, signal or not.</text>
+<text x="450.0" y="1198.0" font-size="14" font-weight="400" text-anchor="middle" fill="#111">Never leave the day with an open position or a forgotten order.</text>
+<polyline points="450,160 450,198" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="660,235 688,235" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="450,270 450,308" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="462" y="295" font-size="14" font-weight="700" fill="#111">YES</text>
+<polyline points="450,370 450,408" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="660,445 688,445" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="450,480 450,518" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="462" y="505" font-size="14" font-weight="700" fill="#111">YES</text>
+<polyline points="450,600 450,658" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="240,560 115,560 115,638" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="660,560 785,560 785,638" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="450,740 450,788" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="450,870 450,918" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<polyline points="450,1000 450,1048" fill="none" stroke="#333" stroke-width="2" marker-end="url(#a)"/>
+<text x="462" y="1028" font-size="14" font-weight="700" fill="#111">YES</text>
+<text x="680" y="790" font-size="13" fill="#111">SELL with no warning?</text><text x="680" y="808" font-size="13" fill="#111">Go straight to SELL.</text>
+</svg>
