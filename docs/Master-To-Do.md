@@ -36,6 +36,7 @@ Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), 
 
 - [x] **[Repo]** 2026-12-29 signal-outcome study, nine sessions: 60-minute typical result SIP +0.14% (338 alerts, 6 of 9 days positive) vs IEX -0.15% (172); pass mark +0.20%; both ranges include zero. No formula change supported: [study](Research/Signal-Outcome-SIP-vs-IEX-20261229.md).
 - [x] **[Repo]** 2026-12-29 extended test, 24 earlier sessions, rules fixed beforehand: signal not shown (typical +0.10%, 58% of days positive; pass marks +0.20% and 60%); none of three rule candidates supported, so no formula change: [results](Research/Signal-Outcome-Extended-20261229.md).
+- [ ] **[Repo]** READY entry with sell-signal exits (operator 2026-12-30): run after 14:00 AZ, rules fixed in [the plan](Research/Signal-Exit-Test-Plan-20261230.md).
 - [ ] **[Operator]** Real-time consolidated feed: Alpaca **Algo Trader Plus**, "$99 / month" (read 2026-12-23; professional-subscriber terms not stated). MCC is prepared, still on IEX: [switch steps](Engineering/SIP-Feed-Switch-20261223.md). If bought, decide whether the counted sessions restart.
 - [ ] **[Operator]** The 4 proposed extra conditions in the [go/no-go numbers](Engineering/Go-No-Go-Numbers-20261218.md).
 - [ ] **[Operator]** Allow delayed SIP 1m bars for the intraday plan simulation (IEX misses a minute on about a third of first alerts).
