@@ -7,9 +7,11 @@ http.DefaultRequestHeaders.Add("APCA-API-KEY-ID", cfg["MarketData:Alpaca:ApiKey"
 http.DefaultRequestHeaders.Add("APCA-API-SECRET-KEY", cfg["MarketData:Alpaca:ApiSecret"] ?? cfg["MarketData:Alpaca:SecretKey"]);
 var web = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 var real = new JsonlMarketBarObservationStore();
-foreach (var (symbol, first, last) in new[] { ("BB", "2026-12-31T15:37:05Z", "2026-12-31T15:44:05Z"), ("PURR", "2026-12-31T15:03:05Z", "2026-12-31T15:08:05Z") })
+foreach (var c in "NUAI:22:07:58:1 USAR:22:07:50:0 SQQQ:22:13:16:0 EROC:23:08:06:0 ANT:29:08:17:0 USAR:29:08:30:1 UAMY:29:08:30:1 RGTI:29:08:35:1 IONQ:29:08:35:1 ALOY:29:08:37:1 VELO:29:08:51:0 MRVL:29:13:37:1 SOXS:31:07:47:0 DRAM:31:08:05:1 PURR:31:08:05:0 EH:31:08:41:1 BB:31:08:41:0".Split(' '))
 {
-    var from = DateTimeOffset.Parse(first).ToUniversalTime(); var to = DateTimeOffset.Parse(last).ToUniversalTime();
+    var p = c.Split(':'); var symbol = p[0];
+    var alertBar = DateTimeOffset.Parse($"2026-12-{p[1]}T{p[2]}:{p[3]}:00-07:00").ToUniversalTime();
+    var from = alertBar.AddMinutes(-2).AddSeconds(65); var to = alertBar.AddMinutes(2).AddSeconds(65);
     if (to > DateTimeOffset.UtcNow.AddMinutes(-16)) { Console.WriteLine($"{symbol}: not 16 minutes old yet"); continue; }
     var sip = new List<MarketBar>(); string? page = null;
     do
@@ -32,7 +34,7 @@ foreach (var (symbol, first, last) in new[] { ("BB", "2026-12-31T15:37:05Z", "20
             IMarketBarObservationStore store = useSip ? new Memory(sip.Where(b => b.Timestamp.AddMinutes(1) <= t).ToArray(), Five(t)) : real;
             var j = JsonSerializer.SerializeToElement(await new HistoricalDecisionReplayService(store).ReplayAsync(symbol, "Alpaca", "iex", t, false, default, 15), web);
             var bar = t.AddMinutes(-1);
-            Console.WriteLine($"{(useSip ? "SIP" : "IEX")} {symbol} bar {bar.AddHours(-7):HH:mm} " + (printed ? "" : "FULL ") + j.GetRawText());
+            Console.WriteLine($"{(useSip ? "SIP" : "IEX")}|{c}|{(int)Math.Round((bar - alertBar).TotalMinutes - 0.08)}|" + j.GetRawText());
             printed = true;
         }
 }
