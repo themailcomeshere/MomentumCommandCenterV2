@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -10,7 +11,7 @@ namespace MomentumCommandCenterV2.API.MarketData;
 /// PURPOSE: Append-only local persistence for raw provider OHLCV observations.
 /// WHEN CALLED: The API receives provider bars during comparisons or brief generation.
 /// IMPORTANT: Identical observations are idempotent; changed values are appended as corrections.
-/// Latest observations are indexed in memory by symbol so reads do not rescan the JSONL file.
+/// The latest version of every row is indexed in memory (CompactMarketBarIndex) so reads do not rescan the JSONL file.
 /// </summary>
 public sealed class JsonlMarketBarObservationStore : IMarketBarObservationStore
 {
@@ -20,8 +21,8 @@ public sealed class JsonlMarketBarObservationStore : IMarketBarObservationStore
         ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "MomentumCommandCenterV2", "market-bars.jsonl");
 
-    private readonly Dictionary<(string Provider, string Symbol, string Timeframe, string Feed, DateTimeOffset Timestamp), MarketBarObservation> _latest = new();
-    private readonly Dictionary<string, HashSet<(string Provider, string Symbol, string Timeframe, string Feed, DateTimeOffset Timestamp)>> _keysBySymbol = new(StringComparer.OrdinalIgnoreCase);
+    private const int LoadBatchLines = 8192;
+    private readonly CompactMarketBarIndex _index = new();
     private volatile bool _loaded;
     private long _indexLoadCount;
     private long _lastIndexLoadElapsedTicks;
@@ -90,11 +91,6 @@ public sealed class JsonlMarketBarObservationStore : IMarketBarObservationStore
             foreach (var bar in bars)
             {
                 var normalized = bar with { Symbol = bar.Symbol.ToUpperInvariant(), Timeframe = NormalizeTimeframe(bar.Timeframe) };
-                var key = CreateKey(normalized);
-                var hash = Hash(normalized);
-                if (_latest.TryGetValue(key, out var previous) && previous.ContentHash == hash)
-                    continue;
-
                 var observation = new MarketBarObservation(
                     Guid.NewGuid().ToString("N"),
                     DateTimeOffset.UtcNow,
@@ -102,10 +98,18 @@ public sealed class JsonlMarketBarObservationStore : IMarketBarObservationStore
                     normalized.Symbol,
                     normalized.Timestamp,
                     normalized,
-                    hash,
-                    previous?.ObservationId);
+                    Hash(normalized),
+                    null);
+                var packed = Pack(observation);
+                if (_index.TryGetLatest(packed, out var previousId, out var sameContent))
+                {
+                    if (sameContent) continue;
+                    observation = observation with { SupersedesObservationId = previousId };
+                    packed = Pack(observation);
+                }
+
                 await writer.WriteLineAsync(JsonSerializer.Serialize(observation, JsonOptions).AsMemory(), cancellationToken);
-                IndexObservation(key, observation);
+                Index(packed);
                 appended++;
             }
             await writer.FlushAsync(cancellationToken);
@@ -151,20 +155,7 @@ public sealed class JsonlMarketBarObservationStore : IMarketBarObservationStore
         try
         {
             await EnsureIndexLoadedAsync(cancellationToken, gateWait.Elapsed, "READ");
-            if (!_keysBySymbol.TryGetValue(normalizedSymbol, out var symbolKeys))
-                return Array.Empty<MarketBarObservation>();
-
-            return symbolKeys
-                .Select(key => _latest[key])
-                .Where(observation =>
-                    (normalizedProvider is null || observation.Provider.Equals(normalizedProvider, StringComparison.OrdinalIgnoreCase)) &&
-                    (normalizedTimeframe is null || NormalizeTimeframe(observation.Bar.Timeframe).Equals(normalizedTimeframe, StringComparison.OrdinalIgnoreCase)) &&
-                    (normalizedFeed is null || string.Equals(observation.Bar.Feed, normalizedFeed, StringComparison.OrdinalIgnoreCase)) &&
-                    observation.SourceTimestamp >= fromUtc && observation.SourceTimestamp <= toUtc)
-                .OrderBy(observation => observation.SourceTimestamp)
-                .ThenBy(observation => observation.Provider, StringComparer.OrdinalIgnoreCase)
-                .TakeLast(limit)
-                .ToArray();
+            return _index.Query(normalizedSymbol, normalizedProvider, normalizedTimeframe, normalizedFeed, fromUtc, toUtc, limit);
         }
         finally
         {
@@ -199,21 +190,29 @@ public sealed class JsonlMarketBarObservationStore : IMarketBarObservationStore
                 1 << 20, FileOptions.SequentialScan);
             using var reader = new StreamReader(stream, new UTF8Encoding(false), true, 1 << 20);
             openTicks = Stopwatch.GetTimestamp() - openStart;
-            while (true)
+            var lines = new string[LoadBatchLines];
+            var parsed = new CompactMarketBarIndex.Packed?[LoadBatchLines];
+            var endOfFile = false;
+            while (!endOfFile)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var readStart = Stopwatch.GetTimestamp();
-                var line = reader.ReadLine();
+                var count = 0;
+                while (count < LoadBatchLines)
+                {
+                    var line = reader.ReadLine();
+                    if (line is null) { endOfFile = true; break; }
+                    lines[count++] = line;
+                }
                 var deserializeStart = Stopwatch.GetTimestamp();
                 readTicks += deserializeStart - readStart;
-                if (line is null) break;
-                linesRead++;
-                if (string.IsNullOrWhiteSpace(line)) continue;
-                var observation = JsonSerializer.Deserialize<MarketBarObservation>(line, JsonOptions)
-                    ?? throw new InvalidDataException("Market bar JSONL contains an empty observation.");
+                linesRead += count;
+                ParseBatch(lines, parsed, count);
                 var indexStart = Stopwatch.GetTimestamp();
                 deserializeTicks += indexStart - deserializeStart;
-                IndexObservation(CreateKey(observation.Bar), observation);
+                // Sequential and in file order, so a later correction always replaces the earlier row.
+                for (var i = 0; i < count; i++)
+                    if (parsed[i] is { } packed) Index(packed);
                 indexTicks += Stopwatch.GetTimestamp() - indexStart;
             }
         }
@@ -236,23 +235,41 @@ public sealed class JsonlMarketBarObservationStore : IMarketBarObservationStore
     private static long ToTimeSpanTicks(long stopwatchTicks) =>
         (long)(stopwatchTicks * ((double)TimeSpan.TicksPerSecond / Stopwatch.Frequency));
 
-    private void IndexObservation(
-        (string Provider, string Symbol, string Timeframe, string Feed, DateTimeOffset Timestamp) key,
-        MarketBarObservation observation)
+    /// <summary>
+    /// PURPOSE: Deserialize and compact one batch of stored lines on all processors (most of the load time).
+    /// WHEN CALLED: By EnsureIndexLoadedAsync for each batch. Blank lines yield no row.
+    /// </summary>
+    private static void ParseBatch(string[] lines, CompactMarketBarIndex.Packed?[] parsed, int count)
     {
-        if (!_latest.ContainsKey(key))
-            Interlocked.Increment(ref _indexedUniqueKeyCount);
-        _latest[key] = observation;
-        if (!_keysBySymbol.TryGetValue(key.Symbol, out var keys))
+        try
         {
-            keys = new HashSet<(string Provider, string Symbol, string Timeframe, string Feed, DateTimeOffset Timestamp)>();
-            _keysBySymbol[key.Symbol] = keys;
+            Parallel.For(0, count, i =>
+            {
+                parsed[i] = string.IsNullOrWhiteSpace(lines[i])
+                    ? null
+                    : Pack(JsonSerializer.Deserialize<MarketBarObservation>(lines[i], JsonOptions)
+                        ?? throw new InvalidDataException("Market bar JSONL contains an empty observation."));
+            });
         }
-        keys.Add(key);
+        catch (AggregateException ex)
+        {
+            // Callers handle the underlying JsonException / InvalidDataException, not the parallel wrapper.
+            ExceptionDispatchInfo.Capture(ex.InnerExceptions[0]).Throw();
+        }
     }
 
-    private static (string Provider, string Symbol, string Timeframe, string Feed, DateTimeOffset Timestamp) CreateKey(MarketBar bar) =>
-        (bar.Provider, bar.Symbol.ToUpperInvariant(), NormalizeTimeframe(bar.Timeframe), bar.Feed ?? string.Empty, bar.Timestamp);
+    /// <summary>
+    /// PURPOSE: Put one packed row in the index and keep the unique-key diagnostic current.
+    /// WHEN CALLED: During the load and after each appended line.
+    /// </summary>
+    private void Index(in CompactMarketBarIndex.Packed packed)
+    {
+        _index.Set(packed);
+        Interlocked.Exchange(ref _indexedUniqueKeyCount, _index.Count);
+    }
+
+    private static CompactMarketBarIndex.Packed Pack(MarketBarObservation observation) =>
+        CompactMarketBarIndex.Pack(observation, NormalizeTimeframe(observation.Bar.Timeframe));
 
     private static string NormalizeTimeframe(string? value) =>
         string.IsNullOrWhiteSpace(value) ? "UNKNOWN" : value.Trim().ToLowerInvariant() switch

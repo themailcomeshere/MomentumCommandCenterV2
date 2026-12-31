@@ -8,6 +8,7 @@ namespace MomentumCommandCenterV2.Tests;
 /// PURPOSE: Prove the raw market-bar store deduplicates identical observations and retains corrections.
 /// WHEN CALLED: CI executes the automated test suite.
 /// </summary>
+[Collection("MarketBarStorePath")]
 public sealed class JsonlMarketBarObservationStoreTests
 {
     [Fact]
