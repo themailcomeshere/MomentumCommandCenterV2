@@ -60,7 +60,7 @@ Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), 
 
 ## Later (not needed for "go")
 
-- [x] **[Repo]** 2026-12-31 bar log memory: compact index built (operator "Compact index"); `market-bars.jsonl` unchanged, every row still indexed. Full copy, 6,700,870 lines: load 12.9 s, 1,071 MB live, 1,570 MB private in a standalone harness (before: 41.6 s in the 2026-12-30 API log for 6,360,021 lines; 853 bytes per bar, now 170). Old and new code returned identical results on the last 1,500,000 rows (3,896 queries, 0 mismatches). 792 Debug tests passed. Memory still grows with the file (about 2.8 GB of rows in December 2026).
+- [x] **[Repo]** 2026-12-31 bar log memory: compact index built (operator "Compact index"); `market-bars.jsonl` unchanged, every row still indexed. Full copy, 6,700,870 lines: load 12.9 s, 1,071 MB live, 1,570 MB private in a standalone harness (before: 41.6 s in the 2026-12-30 API log for 6,360,021 lines; 853 bytes per bar, now 170). Old and new code returned identical results on the last 1,500,000 rows (3,896 queries, 0 mismatches). 792 Debug tests passed. Memory still grows with the file (about 2.8 GB of rows in December 2026). Running on the new build since 14:13 AZ on 2026-12-31 (Release build and 792 tests passed at `185ed66`, CI run 53038333774): startup index load 13.2 s for 6,700,912 lines, API private memory 3.16 GB just after start.
 
 - [ ] **[Operator]** Overnight screen checks (BORING OVERNIGHT)
   - regular-session capture shows usable intraday bars
