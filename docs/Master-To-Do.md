@@ -33,6 +33,7 @@ Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), 
 - [ ] **[Operator]** Thinkorswim 1M match: 12 of 21 as of 2026-12-31 (needs 90%; not met). MRVL 2026-12-29 matched on the 13:37 bar (screenshot). VELO 2026-12-29 08:51 bar recorded as a mismatch (Thinkorswim PREPARE TO SELL). ALOY 2026-12-29 matched on the 08:37 bar. Rule (operator 2026-12-29): a match means Thinkorswim is still READY on MCC's alert bar. RGTI and IONQ 2026-12-29 matched on the 08:35 bar (read from screenshots); UAMY matched on 08:30 under that rule (Thinkorswim first showed READY on 08:29). USAR 2026-12-29 matched (MCC READY and Thinkorswim bubble both on the 08:30 bar; read from the screenshot). ANT 2026-12-29 recorded as a mismatch (MCC READY on the 08:17 bar; Thinkorswim appears to show READY near 08:14, expired by 08:17; bar times read from the screenshot; not replayed). The three earlier misses are explained by IEX: [replay](Research/TOS-1M-Mismatch-IEX-vs-SIP-20261223.md).
 - [ ] **[Repo]** Intraday plan shadow: -0.41% after cost and SPY, 15 sessions (needs +0.10%).
 - [ ] **[Operator]** Overnight Stage 0: 6 of 20 sessions, 12 of 60 trades.
+- [ ] **[Operator]** Decide how the Overnight EARNINGS gate gets its data: the Nasdaq calendar has not answered since at least 2026-12-29, so every check ends DATA? (`docs/Research/Overnight-DATA-Earnings-Calendar-20261231.md`).
 
 ## Decisions waiting on you
 
