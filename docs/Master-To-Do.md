@@ -60,6 +60,8 @@ Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), 
 
 ## Later (not needed for "go")
 
+- [ ] **[Repo]** Bar log memory (measured 2026-12-31): `market-bars.jsonl` 3.32 GB, 6,618,904 rows; last startup index load 41.6 s (2026-12-30 log); 853 bytes of memory per bar; running API private memory 13.52 GB on a 31.9 GB PC; about 2.8 GB of rows added in December 2026. A recent-window load would drop rows the scorecard and replay read. A compact-index prototype used 130 bytes per bar. Waiting on the operator's choice of option.
+
 - [ ] **[Operator]** Overnight screen checks (BORING OVERNIGHT)
   - regular-session capture shows usable intraday bars
   - future-endpoint audit reads PENDING before it is available
