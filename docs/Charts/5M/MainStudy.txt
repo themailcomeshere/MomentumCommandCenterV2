@@ -1,7 +1,11 @@
 # ============================================================
 # Momentum Command Center V3.2
 # 5M Command Center — Extended Hours
-# V4.1.9 — REGULAR-SESSION VWAP (MCC parity)
+# V4.1.10 — PERMISSION RESETS EACH DAY (1M and MCC parity)
+#
+# V4.1.10 (2026-12-31, operator "Yes, add it"): permission no longer carries
+#   over from an earlier date. SOXS and PURR showed YES before the open while
+#   the 1M study and MCC, which reset each day, did not. Nothing else changed.
 #
 # V4.1.9 (2026-11-27, operator decision): dailyVWAP is the 09:30-16:00 ET
 #   session VWAP, the same as MCC, instead of vwap(period = DAY), which
@@ -590,6 +594,8 @@ def permission =
             0
         else if bullishPermissionRaw then
             1
+        else if vwapNewDayOK then
+            0
         else
             permission[1],
         0
