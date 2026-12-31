@@ -36,7 +36,7 @@ Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), 
 
 ## Decisions waiting on you
 
-- [ ] **[Operator]** Add the V4.1.10 permission reset to the installed TOS 5M study, then check that 5M PERMISSION is NO before 07:30 on the next session (not verified in Thinkorswim).
+- [x] **[Operator]** V4.1.10 permission reset added to the installed TOS 5M study 2026-12-31. Operator screenshot (CDE): the pre-market 07:20 and 07:25 bars no longer show PREPARE TO BUY arrows, and the 1M and 5M charts both read 5M PERMISSION NO at 09:58. Bars before 07:20 were off screen.
 - [x] **[Operator]** 2026-12-31 TOS comparison, CDE: **match** (MCC 09:32 bar, 11.77; TOS 1M EXECUTION READY from the 09:31 bar, still ready on 09:32, EXECUTION EXPIRED on 09:33). Count now 12 of 20 (60%): the 20-comparison minimum is reached, the 90% mark is not met.
 - [x] **[Operator]** 2026-12-31 TOS comparison, HBM second alert: **match** (MCC 09:24 bar, 20.335; TOS 1M EXECUTION READY on that bar). Count now 11 of 19.
 - [x] **[Operator]** 2026-12-31 TOS comparison, HBM: **match** (MCC 09:19 bar, 20.325; TOS 1M EXECUTION READY from the 09:18 bar, still ready on 09:19, EXECUTION EXPIRED on 09:20). Count now 10 of 18.
