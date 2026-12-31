@@ -12,11 +12,13 @@ This is the authoritative checklist. Each open item appears once, tagged **[Repo
 
 ## Next operator actions
 
-**This is the only current list (2026-12-30, after the close); it replaces every earlier one.** Times are AZ standard time.
+**This is the only current list (2026-12-31, after the close); it replaces every earlier one.** Times are AZ standard time.
 
-1. Before 07:30 on 2026-12-31: confirm MCC is running (`http://localhost:53360/` loads). Press Ctrl+F5 once to load the Top 4 refill change.
-2. 2026-12-31, **WORKSPACE** = **INTRADAY MOMENTUM**: send Thinkorswim 1M comparisons when an alert appears.
-3. 2026-12-31, **WORKSPACE** = **BORING OVERNIGHT**, 12:00-14:00: step **1** **Import TOS CSV**, then step **4 READY check**: **Use Top 4**, **Check READY now**. Check each company investor-relations page for earnings while the earnings calendar line shows DATA?.
+1. 2027-01-04, before 07:30: confirm MCC is running (`http://localhost:53360/` loads) and press Ctrl+F5 once.
+2. **WORKSPACE** = **INTRADAY MOMENTUM**: send Thinkorswim 1M comparisons when an alert appears.
+3. **WORKSPACE** = **BORING OVERNIGHT**, step **1** (13:00-14:00): **Import TOS CSV**.
+4. Same workspace, step **4 READY check**: **Use shortlist (up to 12)** (instead of Use Top 4), then **Check READY now**.
+5. On each card showing **EARNINGS DATA?**: check the company investor-relations page or Schwab; only if there is no report before the next open, tick the source and click **Confirm: no report before the next open**.
 
 2026-12-30 is **not counted** (operator "Keep it uncounted", 2026-12-30): MCC started late, at 08:16. The count stays 10 of 20 sessions.
 
