@@ -17,9 +17,15 @@ MCC alerted EXECUTION READY on the 07:47 AZ bar (41.33, IEX). The Thinkorswim (T
 - SIP results are the same with history from 2026-12-30 or from today only.
 - The SIP values projected onto the forming 07:45 bar at 41.23 (EMA9 41.076, EMA20 41.088) match the TOS 5M header (41.08, 41.09).
 
-## Not explained: why the TOS 5M chart showed YES
+## Why the TOS 5M chart showed YES: carried over from before the open
 
-With the rules in `docs/Charts/5M/MainStudy.txt`, no completed bar today set permission, and pre-market bars cannot set it. The 5M study also evaluates the forming bar; the 07:45 bar traded up to 41.61, high enough to turn it YES for a moment, but at 41.23 it should read NO. Possible causes, none checked: the study installed in TOS differs from the repository file, or TOS kept a value this rebuild does not reproduce.
+- The operator pasted the installed 5M study on 2026-12-31. Its code is identical to `docs/Charts/5M/MainStudy.txt`.
+- The screenshot shows cyan PREPARE TO BUY arrows on the pre-market 07:15, 07:20, and 07:25 bars. That state needs permission YES, so permission was already YES before the open.
+- Pre-market, the study can neither set nor release it: with no session VWAP, the bar's own close stands in, so "above VWAP" and "below VWAP" are both false.
+- After the open, no two bars closed below VWAP with EMA9 under EMA20, so nothing released it.
+- The 5M study has no new-day reset for permission. The 1M study and MCC both reset each day. The 1M study's comment assumes the 1 D 5M chart starts fresh; this screenshot shows it did not.
+
+Not checked: the exact earlier bar that set it.
 
 ## Limits
 
