@@ -37,6 +37,7 @@ Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), 
 ## Decisions waiting on you
 
 - [ ] **[Operator]** Add the V4.1.10 permission reset to the installed TOS 5M study, then check that 5M PERMISSION is NO before 07:30 on the next session (not verified in Thinkorswim).
+- [x] **[Operator]** 2026-12-31 TOS comparison, HBM second alert: **match** (MCC 09:24 bar, 20.335; TOS 1M EXECUTION READY on that bar). Count now 11 of 19.
 - [x] **[Operator]** 2026-12-31 TOS comparison, HBM: **match** (MCC 09:19 bar, 20.325; TOS 1M EXECUTION READY from the 09:18 bar, still ready on 09:19, EXECUTION EXPIRED on 09:20). Count now 10 of 18.
 - [x] **[Repo]** 2026-12-31 all 17 TOS comparisons replayed on consolidated data (operator "Yes, replay all"): 15 of 17 agree (IEX: 9 of 17). Operator "Not yet" on subscribing to consolidated data (2026-12-31); MCC stays on IEX. See `docs/Research/TOS-Match-All-Comparisons-SIP-20261231.md`.
 - [x] **[Repo]** 2026-12-31 BB and PURR replayed (operator request): both mismatches trace to IEX data; see `docs/Research/TOS-Mismatch-BB-PURR-20261231.md`. Count unchanged at 9 of 17 (it measures MCC as it runs, on IEX).
