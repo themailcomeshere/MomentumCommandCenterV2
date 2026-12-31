@@ -36,7 +36,7 @@ Full gates: [observe-only](Engineering/Observe-Only-Pass-Criteria-20261214.md), 
 
 ## Decisions waiting on you
 
-- [x] **[Operator]** 2026-12-31 TOS comparison, HBM 11:10 alert: **mismatch** (MCC 11:09 bar, 20.305, 5M permission YES on IEX; TOS showed no EXECUTION READY, 1M WAIT, 5M PERMISSION NO, SELL - CONFIRMED WEAKNESS). Count now 12 of 21 (57%). Cause not yet replayed.
+- [x] **[Operator]** 2026-12-31 TOS comparison, HBM 11:10 alert: **mismatch** (MCC 11:09 bar, 20.305, 5M permission YES on IEX; TOS showed no EXECUTION READY, 1M WAIT, 5M PERMISSION NO, SELL - CONFIRMED WEAKNESS). Count now 12 of 21 (57%). Replay: IEX reproduces it, consolidated bars give 5M permission NO like TOS (`docs/Research/TOS-Mismatch-HBM-20261231.md`).
 - [x] **[Operator]** V4.1.10 permission reset added to the installed TOS 5M study 2026-12-31. Operator screenshot (CDE): the pre-market 07:20 and 07:25 bars no longer show PREPARE TO BUY arrows, and the 1M and 5M charts both read 5M PERMISSION NO at 09:58. Bars before 07:20 were off screen.
 - [x] **[Operator]** 2026-12-31 TOS comparison, CDE: **match** (MCC 09:32 bar, 11.77; TOS 1M EXECUTION READY from the 09:31 bar, still ready on 09:32, EXECUTION EXPIRED on 09:33). Count now 12 of 20 (60%): the 20-comparison minimum is reached, the 90% mark is not met.
 - [x] **[Operator]** 2026-12-31 TOS comparison, HBM second alert: **match** (MCC 09:24 bar, 20.335; TOS 1M EXECUTION READY on that bar). Count now 11 of 19.
