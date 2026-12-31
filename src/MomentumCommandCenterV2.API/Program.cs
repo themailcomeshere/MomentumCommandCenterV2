@@ -169,6 +169,7 @@ builder.Services.AddSingleton<MomentumCommandCenterV2.API.Watchlists.PendingCata
 builder.Services.AddSingleton<MomentumCommandCenterV2.API.BoringOvernight.BoringOvernightCandidateSnapshotStore>();
 builder.Services.AddSingleton<MomentumCommandCenterV2.API.BoringOvernight.ThinkorswimDailyGapReferenceStore>();
 builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.CatalystAttestationStore());
+builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.EarningsAttestationStore());
 builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.ReadyShadowLogStore());
 builder.Services.AddSingleton(_ => new MomentumCommandCenterV2.API.BoringOvernight.OperatorBlockLogStore());
 builder.Services.AddTransient<MomentumCommandCenterV2.API.BoringOvernight.BoringOvernightReadyService>();
@@ -1836,6 +1837,17 @@ app.MapPost("/api/boring-overnight/catalyst-attestations", async (
 .WithName("AddCatalystAttestation")
 .WithSummary("Record the operator's catalyst sign-off for today's buy session")
 .WithDescription("POST { \"symbol\": \"RTO\", \"sourcesChecked\": [\"SCHWAB_NEWS\",\"SEC_EDGAR\"], \"note\": \"optional\" }. Sources: SCHWAB_NEWS, SEC_EDGAR, COMPANY_IR, OTHER (OTHER needs a note). Valid only on the buy-session day; expires at the buy deadline. Shown as OPERATOR-ATTESTED, never CLEAR.");
+
+app.MapPost("/api/boring-overnight/earnings-attestations", async (
+    MomentumCommandCenterV2.API.BoringOvernight.CatalystAttestationInput input,
+    MomentumCommandCenterV2.API.BoringOvernight.EarningsAttestationStore store,
+    CancellationToken ct) =>
+{
+    try { return Results.Ok(await store.AppendAsync(input, DateTimeOffset.UtcNow, ct)); }
+    catch (ArgumentException ex) { return Results.BadRequest(new { error = ex.Message }); }
+})
+.WithName("AddEarningsAttestation")
+.WithSummary("Record the operator's earnings confirmation for today's buy session (used only when the calendar cannot answer)");
 
 app.MapGet("/api/boring-overnight/catalyst-attestations", async (
     string? symbol,

@@ -3326,6 +3326,8 @@ function renderReadyCard(result,captureNote){
   box.append(lift,readyEl("span","muted small"," Saved in this browser only; the server still shows its own catalyst result above."));
   card.append(box);
  }else if(!nextSession&&result.catalystState!=="BLOCKED")card.append(readyNegativeCatalystForm(result));
+ // 2026-12-31 (operator "Yes, build that"): when the earnings calendar cannot answer, the operator confirms earnings here.
+ if(!nextSession&&(result.gates||[]).some(g=>g.code==="EARNINGS"&&g.state==="DATA?"))card.append(readyEarningsForm(result));
  if(!nextSession&&result.catalystState!=="OPERATOR_ATTESTED"&&result.catalystState!=="BLOCKED"&&!(manualBlock&&manualBlock.manual)){
   const form=readyEl("form","ready-signoff");
   form.append(readyEl("strong",null,"Catalyst sign-off for "+result.buySessionDate+" — tick what you checked:"));
@@ -3350,6 +3352,32 @@ function renderReadyCard(result,captureNote){
  }
  card.append(readyEl("p","muted small",result.modeNote||""));
  return card;
+}
+/// <summary>
+/// Earnings confirmation for one card (2026-12-31). Shown only while the EARNINGS gate is DATA?; the server still blocks
+/// any report the calendar does list. Called by renderReadyCard.
+/// </summary>
+function readyEarningsForm(result){
+ const form=readyEl("form","ready-signoff");
+ form.append(readyEl("strong",null,"Earnings check for "+result.symbol+": no report before the next open? Tick where you looked:"));
+ [["COMPANY_IR","Company investor relations"],["SCHWAB_NEWS","Schwab"],["OTHER","Other (name it in the note)"]].forEach(([value,label])=>{
+  const l=readyEl("label","inline-check");const box=document.createElement("input");box.type="checkbox";box.value=value;l.append(box,document.createTextNode(" "+label));form.append(l);});
+ const note=document.createElement("input");note.placeholder="Note (required for Other), e.g. next report date";note.maxLength=300;note.className="ready-note";
+ const submit=readyEl("button",null,"Confirm: no report before the next open");submit.type="submit";
+ const msg=readyEl("span","muted small","");
+ form.append(note,submit,msg);
+ form.addEventListener("submit",async event=>{
+  event.preventDefault();
+  const sources=[...form.querySelectorAll("input[type=checkbox]:checked")].map(x=>x.value);
+  submit.disabled=true;msg.textContent="Saving confirmation…";
+  try{
+   await readyPost("/api/boring-overnight/earnings-attestations",{symbol:result.symbol,sourcesChecked:sources,note:note.value});
+   msg.textContent="Saved. Re-checking…";
+   const updated=await readyPost("/api/boring-overnight/ready/evaluate",{symbol:result.symbol,operatorPrice:readyState.operatorPrices[result.symbol]??null});
+   handleReadyResult(updated,"earnings confirmed");
+  }catch(error){msg.textContent="Not saved: "+error.message;submit.disabled=false;}
+ });
+ return form;
 }
 /// <summary>All READY cards, both the live list and the "Removed from the Top 4" box. Called by handleReadyResult and readyCardBusy.</summary>
 function allReadyCards(){return [...document.querySelectorAll("#overnightReadyCards > [data-symbol], #overnightReadyRemoved [data-symbol]")];}

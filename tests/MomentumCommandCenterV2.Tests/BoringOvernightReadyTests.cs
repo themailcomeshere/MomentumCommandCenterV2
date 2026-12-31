@@ -542,6 +542,30 @@ public sealed class BoringOvernightReadyTests
         if (dayOffset == 0 && timing == EarningsTiming.BeforeOpen) Assert.Contains("already out", warning);
     }
 
+    /// <summary>A confirmation passes only when the calendar cannot answer; a listed report still blocks; it expires.</summary>
+    [Fact]
+    public void EarningsGate_OperatorConfirmation()
+    {
+        var sell = BuyDay.AddDays(1);
+        var inputs = Inputs();
+        var confirmation = CatalystAttestationStore.CreateRecord(new CatalystAttestationInput("TEST", new[] { "COMPANY_IR" }, null), inputs.NowUtc);
+
+        var down = EarningsOvernightGate.Evaluate("TEST", BuyDay, sell, null, "timeout", confirmation);
+        Assert.Equal("PASS", down.Gate.State);
+        Assert.StartsWith(EarningsOvernightGate.OperatorConfirmedPrefix, down.Gate.Detail);
+        Assert.NotNull(down.Warning);
+
+        var listed = EarningsDays(BuyDay, BuyDay, (BuyDay, "TEST", EarningsTiming.AfterClose));
+        Assert.Equal("BLOCKED", EarningsOvernightGate.Evaluate("TEST", BuyDay, sell, listed, null, confirmation).Gate.State);
+
+        var unconfirmed = BoringOvernightReadyEvaluator.Evaluate(inputs with { EarningsDays = null, EarningsError = "timeout" });
+        Assert.Equal("DATA?", unconfirmed.Gates.Single(g => g.Code == "EARNINGS").State);
+        var confirmed = BoringOvernightReadyEvaluator.Evaluate(inputs with { EarningsDays = null, EarningsError = "timeout", EarningsAttestation = confirmation });
+        Assert.Equal("PASS", confirmed.Gates.Single(g => g.Code == "EARNINGS").State);
+        var other = BoringOvernightReadyEvaluator.Evaluate(inputs with { EarningsDays = null, EarningsAttestation = confirmation with { Symbol = "OTHER" } });
+        Assert.Equal("DATA?", other.Gates.Single(g => g.Code == "EARNINGS").State);
+    }
+
     /// <summary>EARNINGS gate: not listed = PASS; calendar error or a missing date = DATA?; a BLOCKED gate makes READY BLOCKED.</summary>
     [Fact]
     public void EarningsGate_NotListedErrorsAndReadyBlocked()

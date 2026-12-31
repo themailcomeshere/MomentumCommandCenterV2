@@ -134,8 +134,13 @@ public static class BoringOvernightReadyEvaluator
 
         // 4b. Earnings overnight (operator decision 2026-11-17): a scheduled report between the buy-day close and the
         // sell-day open is a known overnight gap risk, so READY is BLOCKED. Source: Nasdaq earnings calendar.
+        var earningsConfirmed = input.EarningsAttestation is { } confirmation &&
+            CatalystAttestationStore.IsValidFor(confirmation, symbol, input.Clock.OvernightBuySessionDate, input.NowUtc)
+            ? confirmation : null;
         var earnings = EarningsOvernightGate.Evaluate(symbol, input.Clock.OvernightBuySessionDate, input.Clock.OvernightSellSessionDate,
-            input.EarningsDays, input.EarningsError);
+            input.EarningsDays, input.EarningsError, earningsConfirmed);
+        if (earnings.Gate.State == GateData)
+            actions.Add("Confirm earnings below, after checking the company's IR page or Schwab: the calendar could not answer.");
         gates.Add(earnings.Gate);
         if (earnings.Warning is not null) warnings.Add(earnings.Warning);
 
@@ -418,7 +423,8 @@ public sealed record ReadyInputs(
     PendingCatalystEntry? PendingCatalyst = null,
     bool PendingCatalystListUnreadable = false,
     IReadOnlyList<EarningsDay>? EarningsDays = null,
-    string? EarningsError = null);
+    string? EarningsError = null,
+    CatalystAttestation? EarningsAttestation = null);
 
 /// <summary>
 /// TYPE: ReadySellEvidence
@@ -518,22 +524,30 @@ public sealed record ReadyHistorySummary(
 /// no time supplied (could be after the close); on any date strictly between B and S; or on S before the open or with no
 /// time supplied. A report on B before the open is already priced: PASS with a warning. A report on S after the close is
 /// after the sell: PASS. Not listed: PASS, naming the source (coverage not guaranteed). Calendar unavailable or a date
-/// missing: DATA? (fail closed).
+/// missing: DATA? (fail closed), unless the operator confirmed this symbol for this buy session (2026-12-31): then PASS
+/// labelled OPERATOR-CONFIRMED with a warning. A confirmation never overrides a report the calendar lists.
 /// WHEN CALLED: By BoringOvernightReadyEvaluator.Evaluate.
 /// </summary>
 public static class EarningsOvernightGate
 {
+    /// <summary>Start of the gate detail when the pass comes from the operator, not the calendar.</summary>
+    public const string OperatorConfirmedPrefix = "OPERATOR-CONFIRMED";
+
     /// <summary>PURPOSE: Applies the rules above. WHEN CALLED: Once per READY evaluation.</summary>
     public static (ReadyGate Gate, string? Warning) Evaluate(string symbol, DateOnly buyDate, DateOnly sellDate,
-        IReadOnlyList<EarningsDay>? days, string? error)
+        IReadOnlyList<EarningsDay>? days, string? error, CatalystAttestation? confirmation = null)
     {
         const string code = "EARNINGS";
-        if (days is null)
-            return (new(code, BoringOvernightReadyEvaluator.GateData,
-                "Earnings calendar unavailable" + (error is null ? "" : $": {error}") + ". Check the company's IR events page."), null);
-        for (var d = buyDate; d <= sellDate; d = d.AddDays(1))
+        string? unavailable = days is null
+            ? "Earnings calendar unavailable" + (error is null ? "" : $": {error}")
+            : null;
+        for (var d = buyDate; days is not null && unavailable is null && d <= sellDate; d = d.AddDays(1))
             if (!days.Any(x => x.Date == d))
-                return (new(code, BoringOvernightReadyEvaluator.GateData, $"Earnings calendar has no data for {d:yyyy-MM-dd}."), null);
+                unavailable = $"Earnings calendar has no data for {d:yyyy-MM-dd}";
+        if (unavailable is not null && confirmation is null)
+            return (new(code, BoringOvernightReadyEvaluator.GateData,
+                unavailable + ". Check the company's IR events page."), null);
+        days ??= Array.Empty<EarningsDay>();
 
         var blocked = new List<string>();
         string? warning = null;
@@ -559,6 +573,12 @@ public static class EarningsOvernightGate
         if (blocked.Count > 0)
             return (new(code, BoringOvernightReadyEvaluator.GateBlocked,
                 $"Earnings overnight: {string.Join("; ", blocked)}. An overnight hold would carry the report. Source: Nasdaq earnings calendar."), warning);
+        if (unavailable is not null)
+        {
+            var detail = $"{OperatorConfirmedPrefix}: you checked {string.Join(", ", confirmation!.SourcesChecked)} and found no report before the sell-day open. {unavailable}.";
+            return (new(code, BoringOvernightReadyEvaluator.GatePass, detail),
+                "Earnings are confirmed by you only; the calendar did not answer.");
+        }
         return (new(code, BoringOvernightReadyEvaluator.GatePass,
             $"No report listed from {buyDate:yyyy-MM-dd} to {sellDate:yyyy-MM-dd} on the Nasdaq earnings calendar (coverage not guaranteed; your IR check still applies)."), warning);
     }

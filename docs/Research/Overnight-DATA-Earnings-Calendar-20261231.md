@@ -17,3 +17,5 @@ Final-hour checks where EARNINGS was the only non-passing gate (these show the o
 | 2026-12-31 | 152 | 57 | ALHC, DT |
 
 No code changed. A fix changes how a safety gate gets its data, so it needs an operator decision.
+
+Fix (operator decision 2026-12-31): per-symbol operator confirmation, used only when the calendar cannot answer.

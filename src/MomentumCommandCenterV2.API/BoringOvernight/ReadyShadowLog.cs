@@ -30,7 +30,8 @@ public sealed class ReadyShadowLogStore(string? path = null)
             evaluation.Gates.Where(g => g.State != BoringOvernightReadyEvaluator.GatePass).Select(g => g.Code).ToArray(),
             evaluation.EntryWindow,
             evaluation.History?.MedianPct20 is { } median ? decimal.Round((decimal)median, 4) : null,
-            scanDate, pool);
+            scanDate, pool,
+            evaluation.Gates.Any(g => g.Code == "EARNINGS" && g.Detail.StartsWith(EarningsOvernightGate.OperatorConfirmedPrefix, StringComparison.Ordinal)));
         await _gate.WaitAsync(ct);
         try
         {
@@ -179,7 +180,8 @@ public sealed record ReadyShadowEntry(
     string? EntryWindow = null,
     decimal? MedianOvernightPct20 = null,
     string? ScanDate = null,
-    string? Pool = null)
+    string? Pool = null,
+    bool EarningsOperatorConfirmed = false)
 {
     /// <summary>
     /// True when the symbol list came from a Thinkorswim scan dated on another day than this buy session. Null ScanDate

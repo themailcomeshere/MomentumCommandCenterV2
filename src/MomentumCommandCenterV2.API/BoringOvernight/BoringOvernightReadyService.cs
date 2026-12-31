@@ -22,6 +22,7 @@ public sealed class BoringOvernightReadyService(
     PendingCatalystStore pendingCatalystStore,
     CatalystHumanReviewStore reviewStore,
     CatalystAttestationStore attestationStore,
+    EarningsAttestationStore earningsAttestationStore,
     IMarketBarObservationStore barStore,
     IThinkorswimAtrObservationStore atrStore,
     AlpacaMarketDataAdapter alpaca,
@@ -128,12 +129,14 @@ public sealed class BoringOvernightReadyService(
         var (earningsDays, earningsError) = await earningsCalendar.GetRangeAsync(
             clock.OvernightBuySessionDate, clock.OvernightSellSessionDate, nowUtc, ct);
 
+        var earningsAttestation = await earningsAttestationStore.GetValidAsync(symbol, clock.OvernightBuySessionDate, nowUtc, ct);
+
         var loggedSessions = ReadyShadowSummary.CountLoggedSessions(await shadowLog.GetCountedAsync(ct));
         var evaluation = BoringOvernightReadyEvaluator.Evaluate(new ReadyInputs(
             symbol, nowUtc, clock, snapshot, excluded, reviews, attestation, sellLimit, sellLimitError,
             RequestedMode, loggedSessions, trade?.Price, trade?.TimestampUtc, trade?.Feed,
             regularClose, regularCloseSource, UntestedLimitPct, operatorPrice, pendingCatalyst, pendingUnreadable,
-            earningsDays, earningsError));
+            earningsDays, earningsError, earningsAttestation));
 
         if (clock.OvernightBuyWindowOpen || clock.OvernightLateBuyWindowOpen)
             await shadowLog.AppendAsync(evaluation, ct, scanDate, pool);
