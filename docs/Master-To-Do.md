@@ -12,13 +12,11 @@ This is the authoritative checklist. Each open item appears once, tagged **[Repo
 
 ## Next operator actions
 
-**This is the only current list (2027-01-02); it replaces every earlier one.** Times are AZ standard time.
+**This is the only current list (2027-01-02); it replaces every earlier one.** The operator leaves the PC idle 2027-01-04 to 2027-01-07.
 
-1. 2027-01-04, before 07:30: wake the PC, confirm MCC is running (`http://localhost:53360/` loads) and press Ctrl+F5 once. Leave the PC on with the lid open; from 07:00 MCC holds it awake until 15:00 (`http://localhost:53360/api/keep-awake` shows `holding: true`). It cannot wake a sleeping PC.
-2. **WORKSPACE** = **INTRADAY MOMENTUM**: send Thinkorswim 1M comparisons when an alert appears.
-3. **WORKSPACE** = **BORING OVERNIGHT**, step **1** (13:00-14:00): **Import TOS CSV**.
-4. Same workspace, step **4 READY check**: **Use shortlist (up to 12)** (instead of Use Top 4), then **Check READY now**.
-5. On each card showing **EARNINGS DATA?**: check the company investor-relations page or Schwab; only if there is no report before the next open, tick the source and click **Confirm: no report before the next open**.
+1. **[Operator]** Before leaving: PC on, plugged in, lid open; leave the Claude app running. No `powercfg` change is needed: MCC holds the PC awake, nights included, until 2027-01-07 15:00 AZ.
+2. **[Operator]** On return (2027-01-08): read `docs/Research/Daily-Gainers-20270104-07.md` (the scheduled task "MCC daily gainers report" writes it at about 14:25 AZ each day) and decide which of 01-04 to 01-07 to count as sessions.
+3. **[Operator]** Overnight while away: only 2027-01-04 has a saved list (LSEGY, DT, ALHC, DG, ABT, from the 12-31 scan). Nothing is imported for 01-05 to 01-07, so no Overnight checks run on those days. Earnings are not confirmed by anyone while away.
 
 2026-12-30 is **not counted** (operator "Keep it uncounted", 2026-12-30): MCC started late, at 08:16. The count stood at 10 of 20 sessions that day (11 after 2026-12-31).
 
