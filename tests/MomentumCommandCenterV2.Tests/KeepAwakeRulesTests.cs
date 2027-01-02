@@ -1,4 +1,4 @@
-﻿using MomentumCommandCenterV2.API.Hosting;
+using MomentumCommandCenterV2.API.Hosting;
 using Xunit;
 
 namespace MomentumCommandCenterV2.Tests;
@@ -19,4 +19,14 @@ public sealed class KeepAwakeRulesTests
     [InlineData("2027-01-01T16:00:00Z", false)] // New Year's Day
     public void InWindow_FollowsTradingSessions(string utc, bool expected) =>
         Assert.Equal(expected, KeepAwakeRules.InWindow(DateTimeOffset.Parse(utc, System.Globalization.CultureInfo.InvariantCulture)));
+
+    /// <summary>PURPOSE: The one-off override holds through a night and then expires. WHEN CALLED: By the test runner.</summary>
+    [Fact]
+    public void ShouldHold_OverrideCoversNightsThenExpires()
+    {
+        var until = new DateTimeOffset(2027, 1, 7, 22, 0, 0, TimeSpan.Zero);
+        Assert.True(KeepAwakeRules.ShouldHold(new(2027, 1, 5, 7, 0, 0, TimeSpan.Zero), until));
+        Assert.False(KeepAwakeRules.ShouldHold(new(2027, 1, 8, 7, 0, 0, TimeSpan.Zero), until));
+        Assert.False(KeepAwakeRules.ShouldHold(new(2027, 1, 5, 7, 0, 0, TimeSpan.Zero), null));
+    }
 }

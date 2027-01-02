@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.InteropServices;
 using MomentumCommandCenterV2.API.BoringOvernight;
 
@@ -25,6 +26,13 @@ public static class KeepAwakeRules
         var end = UsEquitiesSessionCalendar.GetRegularClose(date).Add(MarketData.MarketSessionClock.LateBuyWindow);
         return time >= Start && time < end;
     }
+
+    /// <summary>
+    /// PURPOSE: InWindow, or before a one-off "stay awake until" time set for unattended days (nights included). The
+    /// override expires by itself. WHEN CALLED: Each worker check and unit tests.
+    /// </summary>
+    public static bool ShouldHold(DateTimeOffset nowUtc, DateTimeOffset? continuousUntilUtc) =>
+        (continuousUntilUtc is { } until && nowUtc < until) || InWindow(nowUtc);
 }
 
 /// <summary>PURPOSE: What the keep-awake worker is doing now. WHEN CALLED: Returned by GET /api/keep-awake.</summary>
@@ -70,12 +78,14 @@ public sealed class KeepAwakeWorker(KeepAwakeStatus status, IConfiguration confi
             return;
         }
 
+        DateTimeOffset? until = DateTimeOffset.TryParse(configuration["KeepAwake:ContinuousUntilUtc"],
+            CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var parsed) ? parsed : null;
         var holding = false;
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                var wanted = KeepAwakeRules.InWindow(DateTimeOffset.UtcNow);
+                var wanted = KeepAwakeRules.ShouldHold(DateTimeOffset.UtcNow, until);
                 if (wanted != holding)
                 {
                     var ok = wanted ? PowerSetRequest(request, SystemRequired) : PowerClearRequest(request, SystemRequired);
@@ -83,7 +93,9 @@ public sealed class KeepAwakeWorker(KeepAwakeStatus status, IConfiguration confi
                     else logger.LogWarning("Keep-awake change failed: {Message}", new Win32Exception().Message);
                 }
                 status.Current = new(true, holding, holding
-                    ? "Holding the PC awake until 60 minutes after the close."
+                    ? DateTimeOffset.UtcNow < until
+                        ? $"Holding the PC awake, nights included, until {until.Value.UtcDateTime:yyyy-MM-dd HH:mm} UTC."
+                        : "Holding the PC awake until 60 minutes after the close."
                     : "Not holding. Runs on trading days from 09:00 ET (07:00 AZ in standard time) to 60 minutes after the close.");
                 try { await Task.Delay(TimeSpan.FromSeconds(30), stoppingToken); }
                 catch (OperationCanceledException) { break; }
