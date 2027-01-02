@@ -90,6 +90,9 @@ builder.Services.AddHostedService<PremarketGapWorker>();
 builder.Services.AddSingleton<ReadyWatchStore>();
 builder.Services.AddSingleton<IReadyAlertSink, WindowsReadyAlertSink>();
 builder.Services.AddHostedService<ReadyWatchWorker>();
+// Keep the PC awake around market hours so the watchers can alert (operator "Yes, build it" 2027-01-02).
+builder.Services.AddSingleton<MomentumCommandCenterV2.API.Hosting.KeepAwakeStatus>();
+builder.Services.AddHostedService<MomentumCommandCenterV2.API.Hosting.KeepAwakeWorker>();
 // End of Day check of the Day's Winners against MCC's own logs (operator request 2026-12-07). No provider request.
 builder.Services.AddSingleton(sp => new DayWinnersService(
     Environment.GetEnvironmentVariable("MCC_SCANNER_DISCOVERY_PATH")
@@ -1730,6 +1733,10 @@ app.MapGet("/api/research/similar-nights", (
 .WithName("GetSimilarPastNights")
 .WithSummary("Research: what happened on past nights that looked like this one (history, not a forecast)")
 .WithDescription("GET ?winRatePct=70&avg20=0.7&avg5=1.06&prevPct=0.4. Matches nights in the newest History export by previous-overnight-move band and READY history-gate state. Returns count, win rate, mean, median and an approximate 95% range with a small-sample warning. Never READY, a quote or a trade instruction.");
+
+app.MapGet("/api/keep-awake", (MomentumCommandCenterV2.API.Hosting.KeepAwakeStatus status) => Results.Ok(status.Current))
+.WithName("GetKeepAwake")
+.WithSummary("Whether MCC is holding the PC awake for market hours");
 
 app.MapGet("/api/market-data/ready-watch", (ReadyWatchStore store) => Results.Ok(store.Snapshot(DateTimeOffset.UtcNow)))
 .WithName("GetReadyWatch")
